@@ -4,7 +4,7 @@
 #include <stddef.h>
 
 // The room as "key=value" lines, each ended by '\n', into out (always NUL-terminated); returns the length. "" when this run has no co-op node (DM_COOP unset).
-// v=1, role=host|station, phase=none|open|joined|left, reason=<the module's disconnect reason> (only with phase=left), looking=1 (while an auto node's game
+// v=2 (Peanuts Online's lines below; v=1 had the rest), role=host|station, phase=none|open|joined|left, reason=<the module's disconnect reason> (only with phase=left), looking=1 (while an auto node's game
 // looks for rooms, between its scans too), port=<the control port this device
 // listens on, 0 when it does not host>, max=<NodeCountMax> and count=<connected nodes> (0 without a network), self=<own node index, -1 without a network>, then
 // node=<i>\t<a.b.c.d>\t<name> for each connected node (0 = the host; the room's virtual 169.254 address; the name as the game set it, UTF-8, cut at its first
@@ -19,6 +19,29 @@ __attribute__((visibility("default"))) int nxhost_peanuts_local_kick(int node);
 // lines: the co-op node's station dials them while the game looks for rooms (coop_disc_set). Each call replaces the last set; "" forgets them. Returns how many
 // were kept, -1 without a co-op node yet (the game has not used local wireless or sockets): the app sends them again
 __attribute__((visibility("default"))) int nxhost_peanuts_local_hosts(const char *spec);
+
+// Peanuts Online (v=2 of the room lines adds these; a reader skips keys it does not know):
+//   code=<16 symbols>                 host, internet play: its room code (the start's DM_COOP_ROOM)
+//   access=lan|code|public            host: who can join (DM_COOP_ACCESS, then nxhost_peanuts_online)
+//   relay=off|down|up                 host: its room at the relay (off: no relay, no internet play, no room, or access lan); relay_ms=<ms> its RTT there
+//   closed=1                          both: the game takes no joins (its accept policy)
+//   link=<ms>\t<loss>\t<route>\t<lost ms>   station, joined: its link to the host; ms -1 until measured, loss per mille over the last 256 datagrams,
+//                                     route lan|relay|direct, lost ms 0 while up, else how long it has been down (given up at 10 s: phase=left)
+//   node=<i>\t<ip>\t<name>\t<uid>\t<ms>\t<loss>\t<route>\t<joined s>   uid: the player ID as DM_UID writes it (32 lowercase hex digits). The host fills
+//                                     every node (its own: ms 0, loss 0, route self); a station its own and the host's (the host's uid and joined:
+//                                     - and -1); a node this device knows nothing of: -, -1, -1, -, -1
+// Hosts lines (nxhost_peanuts_local_hosts) take a 4th field, the room's code from its beacon: with internet play the station speaks the encrypted
+// protocol to it and can come back to it through the relay.
+// Who can join this device's room, at once for new joins: access 0 this network only, 1 anyone with the code, 2 everyone (through the relay only);
+// flags 1 (hide): no direct path for this device. 0, -1 without a co-op node, -2 bad values
+__attribute__((visibility("default"))) int nxhost_peanuts_online(int access, int flags);
+// The blocked player IDs, one 32-hex-digit ID per line: refused at join and at a resume. How many are kept (at most 256), -1 without a node
+__attribute__((visibility("default"))) int nxhost_peanuts_block(const char *uids);
+// The online rooms for the game's room list: "<code>\t<relay a.b.c.d:port>\t<NetworkInfo base64>" lines (the NetworkInfo may be empty: a typed code,
+// dialled while the game looks); each call replaces the last set, "" forgets them. How many are kept (at most 8), -1 without a node, -2 without internet play
+__attribute__((visibility("default"))) int nxhost_peanuts_rooms(const char *spec);
+// This device's open room's NetworkInfo (0x480 bytes) as base64 into out (NUL-terminated) for the lobby; its length, 0 ("") without an open room
+__attribute__((visibility("default"))) size_t nxhost_peanuts_netinfo(char *out, size_t cap);
 
 // The length of a network address to take out of a co-op log line at p (line: the line's start), else 0. Run logs are shared on issues (DESIGN 4.4 of
 // Peanuts Local), and the module logs the devices' own addresses ("mp: joining a.b.c.d:47600"). A dotted IPv4 of four parts 0..255, not after a letter,
@@ -37,6 +60,22 @@ static inline size_t pn_local_ipv4_at(const char *line, const char *p) {
     if ((*q >= '0' && *q <= '9') || (*q == '.' && q[1] >= '0' && q[1] <= '9')) return 0;   // a longer number (a version a.b.c.d.e)
     if (o[0] == 127 || (o[0] == 169 && o[1] == 254) || (o[0] == 0 && o[1] == 0 && o[2] == 0 && o[3] == 0)) return 0;
     return (size_t)(q - p);
+}
+// The same for a room code (Peanuts Online): 16 symbols of its alphabet (upper case Crockford base32, 0-9 A-Z without I L O U), together or as four
+// groups of four joined by '-', not after or before a letter, digit, '-' or '_'. The module never logs one; this keeps one out of a log line anyway.
+// Lower case hex (build IDs, Uids, mods values) never matches
+static inline int pn_local_code_sym(char c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z' && c != 'I' && c != 'L' && c != 'O' && c != 'U'); }
+static inline int pn_local_word_char(char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-' || c == '_'; }
+static inline size_t pn_local_code_at(const char *line, const char *p) {
+    if (p > line && pn_local_word_char(p[-1])) return 0;
+    const char *q = p;   // the reads stop at the first byte that is not a symbol, the line's NUL among them
+    int grouped = pn_local_code_sym(q[0]) && pn_local_code_sym(q[1]) && pn_local_code_sym(q[2]) && pn_local_code_sym(q[3]) && q[4] == '-';
+    for (int k = 0; k < 16; k++) {
+        if (grouped && k && k % 4 == 0) { if (*q != '-') return 0; q++; }
+        if (!pn_local_code_sym(*q)) return 0;
+        q++;
+    }
+    return pn_local_word_char(*q) ? 0 : (size_t)(q - p);
 }
 
 // The room's text as UTF-16 for the JNI's NewString (peanuts_jni.c): its names are UTF-8 of any plane, which NewStringUTF's modified UTF-8 does not take as it is.

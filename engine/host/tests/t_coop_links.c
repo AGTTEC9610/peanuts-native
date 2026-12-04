@@ -124,12 +124,12 @@ static tl tl_host(coop_node *n, int state) {
     fcntl(sv[0], F_SETFL, O_NONBLOCK); fcntl(sv[1], F_SETFL, O_NONBLOCK);
     conn *c = NULL;
     for (int i = HOST_CONNS - 1; i >= 0 && !c; i--) if (n->hc[i].state == CONN_FREE) c = &n->hc[i];
-    conn_init(c, sv[0], state); c->peer_ip = 0x7F000009u; c->peer_port = 1;
+    conn_init(n, c, sv[0], state); c->peer_ip = 0x7F000009u; c->peer_port = 1;
     return (tl){n, c, NULL, sv[1]};
 }
 static void tl_free(tl *t) {
     if (!t->p && t->c->node > 0) cmp_host_drop(t->n, t->c);
-    close(t->c->s); conn_init(t->c, CSOCK_BAD, CONN_FREE); close(t->far);
+    close(t->c->s); conn_init(t->n, t->c, CSOCK_BAD, CONN_FREE); close(t->far);
     if (t->p) { t->p->used = 0; }
 }
 static void tl_feed(tl *t, const void *b, size_t n) { if (n && send(t->far, b, n, MSG_NOSIGNAL) < 0) {} conn_read(t->n, t->c, t->p); }
@@ -191,7 +191,7 @@ static tl tl_station(coop_node *n, int state) {
     int sv[2]; socketpair(AF_UNIX, SOCK_STREAM, 0, sv);
     fcntl(sv[0], F_SETFL, O_NONBLOCK); fcntl(sv[1], F_SETFL, O_NONBLOCK);
     peer *p = &n->pr[0]; p->used = 1; p->ip = 0x7F000001u; p->port = 1; p->udp_port = 0; p->compat = 0;
-    conn_init(&p->c, sv[0], state); p->c.peer_ip = p->ip; p->c.peer_port = 1;
+    conn_init(n, &p->c, sv[0], state); p->c.peer_ip = p->ip; p->c.peer_port = 1; p->c.proto = MP_PROTO;
     return (tl){n, &p->c, p, sv[1]};
 }
 static void station_reset(coop_node *s) {   // back to a station that scanned the host and waits for its ACCEPT
@@ -339,7 +339,7 @@ static void t_stalled(void) {
     int sv[2]; socketpair(AF_UNIX, SOCK_STREAM, 0, sv); fcntl(sv[0], F_SETFL, O_NONBLOCK);
     int small = 4096; setsockopt(sv[0], SOL_SOCKET, SO_SNDBUF, &small, sizeof small); setsockopt(sv[1], SOL_SOCKET, SO_RCVBUF, &small, sizeof small);
     cnode_lock(sn);
-    peer *p = &sn->pr[0]; p->used = 1; p->ip = 0x7F000001u; conn_init(&p->c, sv[0], CONN_READY);
+    peer *p = &sn->pr[0]; p->used = 1; p->ip = 0x7F000001u; conn_init(sn, &p->c, sv[0], CONN_READY);
     sn->ls = COOP_LS_STATION_CONNECTED; sn->upi = 0; sn->self = 1; sn->subnet = 0xA9FE0500u;
     size_t most = 0;
     for (int i = 0; i < 3000; i++) { cmp_route(sn, 1, 0xA9FE0502u, 5000, 0xA9FE0501u, 5000, dg, sizeof dg); if (p->c.txn > most) most = p->c.txn; }
@@ -347,7 +347,7 @@ static void t_stalled(void) {
     uint8_t r[LDN_NETINFO] = {0}; size_t was = p->c.txn;
     cmp_send_frame(sn, &p->c, M_SYNC, r, LDN_NETINFO);
     CHECK(p->c.txn == was + 5 + LDN_NETINFO && !p->c.closing, "control frames still queue past it");
-    close(sv[0]); conn_init(&p->c, CSOCK_BAD, CONN_FREE); p->used = 0; sn->ls = COOP_LS_NONE; sn->upi = -1;
+    close(sv[0]); conn_init(sn, &p->c, CSOCK_BAD, CONN_FREE); p->used = 0; sn->ls = COOP_LS_NONE; sn->upi = -1;
     cnode_unlock(sn);
     close(sv[1]); coop_destroy(sn);
 }

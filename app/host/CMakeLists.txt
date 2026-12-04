@@ -66,6 +66,9 @@ if(EXISTS "${NX_COOP_VENDOR_DIR}/coop.h")
     list(APPEND COOP_C "${NX_COOP_VENDOR_DIR}/coop_${part}.c")
   endforeach()
   list(APPEND HOST_C ${COOP_C})
+  # Peanuts Online: the module may play beyond the LAN when a start asks for it (DM_COOP_INTERNET=1, only with the player's consent): such links
+  # prove the room code and are encrypted (coop protocol 4). Without the define the module ignores the switch and stays on the LAN
+  set_source_files_properties(${COOP_C} PROPERTIES COMPILE_DEFINITIONS COOP_INTERNET_PLAY)
   set(NX_COOP_VENDOR 1)
 else()
   message(STATUS "co-op module not found at ${NX_COOP_VENDOR_DIR}: local wireless stays offline (NX_COOP_VENDOR=0)")

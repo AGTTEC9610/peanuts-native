@@ -182,7 +182,8 @@ static void lost(coop_node *n, const char *name, uint32_t ifi) {
 }
 static void clear_entries(coop_node *n) { cplat_lock(&n->dlk); memset(n->disc.e, 0, sizeof n->disc.e); cplat_unlock(&n->dlk); }
 // coop_disc_set (coop.h). No TXT: the protocol, build and mods are checked when the station links, as for a configured host
-int coop_disc_set(coop_node *n, const char *const *names, const uint32_t *ips, const uint16_t *ports, int count) {
+int coop_disc_set(coop_node *n, const char *const *names, const uint32_t *ips, const uint16_t *ports, int count) { return coop_disc_set_ex(n, names, ips, ports, NULL, count); }
+int coop_disc_set_ex(coop_node *n, const char *const *names, const uint32_t *ips, const uint16_t *ports, const char *const *codes, int count) {
     if (!n) return -1;
     cdisc_entry e[DISC_MAX]; int k = 0, was = 0;
     memset(e, 0, sizeof e);
@@ -191,6 +192,7 @@ int coop_disc_set(coop_node *n, const char *const *names, const uint32_t *ips, c
         cdisc_entry *t = &e[k++];
         t->used = 1; snprintf(t->name, sizeof t->name, "%s", names[i]);
         t->ip = t->addrs[0] = ips[i]; t->naddrs = 1; t->port = ports[i];
+        if (codes && codes[i] && !coop_room_normalize(codes[i], t->room)) t->room[0] = 0;   // a bad code: the host still, without one
     }
     cplat_lock(&n->dlk);
     for (int i = 0; i < DISC_MAX; i++) was += n->disc.e[i].used;
@@ -307,7 +309,7 @@ void cdisc_tick(coop_node *n) {
     if (d->adv_want && !a->reg) {
         uint8_t txt[200]; uint32_t ips[DISC_ADDRS];   // mDNSResponder publishes an A record per interface itself; the TXT lists them all
         int k = host_addrs(ips, a->addrs, sizeof a->addrs);
-        size_t tl = cdisc_txt_make(txt, sizeof txt, n->proto, n->build, n->mods, ips, k);
+        size_t tl = cdisc_txt_make(txt, sizeof txt, MP_PROTO, n->build, n->mods, ips, k);   // the LAN's protocol (a station with the room code speaks 4)
         make_instance(a->inst, sizeof a->inst);
         a->reg = a->conn; a->reg_port = d->adv_port;
         DNSServiceErrorType e = DNSServiceRegister(&a->reg, kDNSServiceFlagsShareConnection, kDNSServiceInterfaceIndexAny, a->inst, COOP_SERVICE, NULL, NULL,
@@ -489,7 +491,7 @@ void cdisc_tick(coop_node *n) {
             make_instance(w->inst_name, sizeof w->inst_name);
             swprintf(inst, 96, L"%hs%ls", w->inst_name, k_wtype);
             swprintf(host, 48, L"pokopia-%hs.local", w->inst_name + 8);   // a name of its own: the computer's name is not published
-            snprintf(v[0], 80, "%d", n->proto); snprintf(v[1], 80, "%s", n->build[0] ? n->build : "-"); snprintf(v[2], 80, "%016llx", (unsigned long long)n->mods);
+            snprintf(v[0], 80, "%d", MP_PROTO); snprintf(v[1], 80, "%s", n->build[0] ? n->build : "-"); snprintf(v[2], 80, "%016llx", (unsigned long long)n->mods);
             addr_list(v[3], 80, ips, 1); addr_list(v[4], 80, ips + 1, k - 1);
             for (int i = 0; i < 5; i++) swprintf(wv[i], 80, L"%hs", v[i]);
             PCWSTR keys[5] = {L"p", L"b", L"m", L"a", L"x"}, vals[5] = {wv[0], wv[1], wv[2], wv[3], wv[4]};

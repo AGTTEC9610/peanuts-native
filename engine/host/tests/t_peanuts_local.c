@@ -12,6 +12,7 @@ static void quiet(void *u, const char *l) { (void)u; (void)l; }
 static char room[1024];
 static const char *R(coop_node *n) { local_room(n, room, sizeof room); return room; }
 static int has(const char *line) { char want[128]; snprintf(want, sizeof want, "%s\n", line); return strstr(room, want) != NULL; }
+static int has_node(const char *line) { char want[128]; snprintf(want, sizeof want, "%s\t", line); return strstr(room, want) != NULL; }   // v=2: more fields after the name
 static const char *name_of(const char *in, size_t n) { static char out[33]; clean_name(out, (const uint8_t *)in, n); return out; }
 
 int main(void) {
@@ -62,7 +63,7 @@ int main(void) {
     h.discovery = s.discovery = 0; h.hooks.log = s.hooks.log = quiet;
     coop_node *H = coop_create(&h), *S = coop_create(&s);
     assert(H && S);
-    R(H); CHECK(!strcmp(room, "v=1\nrole=host\nphase=none\nport=0\nmax=0\ncount=0\nself=-1\n"), "a host before the game hosts");
+    R(H); CHECK(!strcmp(room, "v=2\nrole=host\nphase=none\nport=0\nmax=0\ncount=0\nself=-1\naccess=lan\nrelay=off\n"), "a host before the game hosts (LAN only: no code, no relay)");
     R(S); CHECK(has("role=station") && has("phase=none") && has("self=-1"), "a station before it joins");
 
     // the rooms the app found (local_hosts, coop_disc_set): a name, a LAN address and a port per line; each set replaces the last
@@ -88,7 +89,7 @@ int main(void) {
     uint32_t iph = 0, ips = 0, mask = 0; coop_ldn_ipv4(H, &iph, &mask);
     char line[96];
     R(H); snprintf(line, sizeof line, "node=0\t169.254.%u.1\tHost one", iph >> 8 & 0xFF);
-    CHECK(has("role=host") && has("phase=open") && has("port=47697") && has("max=8") && has("count=1") && has("self=0") && has(line), "the host's open room");
+    CHECK(has("role=host") && has("phase=open") && has("port=47697") && has("max=8") && has("count=1") && has("self=0") && has_node(line), "the host's open room");
     uint64_t gen = H->info_gen, seen = H->info_seen;
     for (int i = 0; i < 3; i++) R(H);
     CHECK(H->info_gen == gen && H->info_seen == seen && seen != gen, "reading the room does not mark the NetworkInfo as read by the game (a held ACCEPT stays held)");
@@ -99,10 +100,10 @@ int main(void) {
     CHECK(coop_ldn_connect(S, found_info, sec, us, 1, 0) == 0 && coop_ldn_state(S) == COOP_LS_STATION_CONNECTED, "the station joins");
     coop_ldn_ipv4(S, &ips, &mask);
     R(H); snprintf(line, sizeof line, "node=1\t169.254.%u.2\tStation", ips >> 8 & 0xFF);
-    CHECK(has("count=2") && has(line), "the host lists the station");
-    R(S); CHECK(has("role=station") && has("phase=joined") && has("port=0") && has("max=8") && has("count=2") && has("self=1") && has(line), "the station's room");
+    CHECK(has("count=2") && has_node(line), "the host lists the station");
+    R(S); CHECK(has("role=station") && has("phase=joined") && has("port=0") && has("max=8") && has("count=2") && has("self=1") && has_node(line), "the station's room");
 
-    CHECK(local_room(H, room, 10) == 4 && !strcmp(room, "v=1\n"), "a short buffer gets whole lines only");
+    CHECK(local_room(H, room, 10) == 4 && !strcmp(room, "v=2\n"), "a short buffer gets whole lines only");
     CHECK(local_kick(S, 1) == (int)COOP_LDN_INVALID_STATE, "a station cannot kick");
     CHECK(local_kick(H, 0) == (int)COOP_LDN_INVALID_ARGUMENT && local_kick(H, 8) == (int)COOP_LDN_INVALID_ARGUMENT && local_kick(H, -1) == (int)COOP_LDN_INVALID_ARGUMENT,
           "node 0 and nodes out of range are refused");
@@ -110,7 +111,7 @@ int main(void) {
     uint8_t smac[6]; memcpy(smac, H->info + 0x50 + 0x18 + 0x40 + 4, 6);   // node 1's MacAddress in the host's NetworkInfo (Ldn at 0x50, its nodes at 0x18)
     CHECK(local_kick(H, 1) == 0, "the host removes node 1");
     for (int i = 0; i < 50 && coop_ldn_state(S) == COOP_LS_STATION_CONNECTED; i++) usleep(100000);
-    R(S); CHECK(!strcmp(room, "v=1\nrole=station\nphase=left\nreason=5\nport=0\nmax=0\ncount=0\nself=-1\n"), "the station left, rejected (reason 5)");
+    R(S); CHECK(!strcmp(room, "v=2\nrole=station\nphase=left\nreason=5\nport=0\nmax=0\ncount=0\nself=-1\n"), "the station left, rejected (reason 5)");
     R(H); CHECK(has("count=1") && !strstr(room, "node=1"), "the host's room without it");
 
     // A private network (a session the station knows in advance) and the accept filter

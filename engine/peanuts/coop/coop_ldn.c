@@ -10,6 +10,7 @@ static const uint64_t k_uid_default[2] = {0x78626c0000000001ull, 0x53574e4154495
 #define SCAN_LINK_INET_MS 1500   // internet play: round trips are longer and each link proves the room code (a relay pairs it first)
 #define BROWSE_GRACE_MS 1500 // the first scans after DNS-SD browsing starts wait up to this long from its start for hosts to be found
 #define CONNECT_MS 4000      // nn::ldn's connect timeout is about this
+#define CONNECT_LINK_ROOM_MS 5000   // an online room listed from the lobby: the relay, its pairing and the handshake first
 
 void coop_logf(coop_node *n, const char *fmt, ...) {
     if (!n->cfg.hooks.log) return;
@@ -134,7 +135,7 @@ int coop_cfg_parse_ex(coop_cfg *c, const char *coop, const char *uid, const char
     unsigned long port;
     int inet = 0;
     if (internet && *internet && strcmp(internet, "0") && strcmp(internet, "off")) {
-        if (strcmp(internet, "1") && strcmp(internet, "on")) { snprintf(err, errn, "DM_COOP_INTERNET=%s: 1 (internet play) or 0 wanted", internet); return -1; }
+        if (strcmp(internet, "1") && strcmp(internet, "on")) { snprintf(err, errn, "DM_COOP_INTERNET: 1 (internet play) or 0 wanted"); return -1; }
         inet = 1;
     }
     if (!strcmp(coop, "auto") || !strncmp(coop, "auto:", 5)) {
@@ -166,7 +167,7 @@ int coop_cfg_parse_ex(coop_cfg *c, const char *coop, const char *uid, const char
     c->auth = 1;
     if (c->role == COOP_ROLE_AUTO) c->scope = COOP_SCOPE_INTERNET;   // host: links from anywhere (port forwarding); join: any address. host: stays 127.0.0.1
     if (room && *room) {
-        if (!coop_room_normalize(room, c->room)) { snprintf(err, errn, "DM_COOP_ROOM: a room code is 16 letters and digits, XXXX-XXXX-XXXX-XXXX as the host's log shows it"); return -1; }
+        if (!coop_room_normalize(room, c->room)) { snprintf(err, errn, "DM_COOP_ROOM: a room code is 16 letters and digits, XXXX-XXXX-XXXX-XXXX"); return -1; }
     } else if (c->role == COOP_ROLE_JOIN) { snprintf(err, errn, "DM_COOP_INTERNET=1: joining needs the host's room code (DM_COOP_ROOM=XXXX-XXXX-XXXX-XXXX)"); return -1; }
     else { coop_room_new(c->room); c->room_new = 1; }
     if (relay && *relay) {
@@ -176,9 +177,47 @@ int coop_cfg_parse_ex(coop_cfg *c, const char *coop, const char *uid, const char
             snprintf(err, errn, "DM_COOP_RELAY=%s: <IPv4>[:<port>] wanted", relay); return -1;
         }
         if (c->role != COOP_ROLE_AUTO) { snprintf(err, errn, "DM_COOP_RELAY needs DM_COOP=auto: it hosts through the relay while the game hosts and joins its room while the game scans"); return -1; }
-        c->relay_port = (uint16_t)port; c->discovery = 0;   // the relay is the meeting place: no DNS-SD
+        c->relay_port = (uint16_t)port;   // LAN players keep finding the room as before: one room, two ways in
     }
+    c->access = COOP_ACCESS_CODE;   // friends with the code, the default; DM_COOP_ACCESS or coop_online_set say otherwise
     return 1;
+}
+int coop_access_parse(const char *s) {
+    if (!s) return -1;
+    if (!strcmp(s, "lan") || !strcmp(s, "0")) return COOP_ACCESS_LAN;
+    if (!strcmp(s, "code") || !strcmp(s, "1")) return COOP_ACCESS_CODE;
+    if (!strcmp(s, "public") || !strcmp(s, "2")) return COOP_ACCESS_PUBLIC;
+    return -1;
+}
+int coop_online_set(coop_node *n, int access, int flags) {
+    if (!n) return -1;
+    if (access < COOP_ACCESS_LAN || access > COOP_ACCESS_PUBLIC || (flags & ~COOP_ONLINE_HIDE)) return -2;
+    cnode_lock(n);
+    if (!n->cfg.auth) access = COOP_ACCESS_LAN;   // without internet play there is nothing else
+    if (n->access != access || n->oflags != flags || !n->oset)
+        coop_logf(n, "online: who can join: %s%s", access == COOP_ACCESS_LAN ? "this network only" : access == COOP_ACCESS_CODE ? "anyone with the code" :
+                  "everyone (through the relay)", flags & COOP_ONLINE_HIDE ? "; this device's address stays hidden (no direct path)" : "");
+    n->access = access; n->oflags = flags; n->oset = 1;   // the I/O thread follows: the relay room (rc_timers), the direct path (x_tick)
+    cnode_unlock(n);
+    return 0;
+}
+int coop_block_set(coop_node *n, const uint8_t (*uids)[16], int count) {
+    if (!n) return -1;
+    cnode_lock(n);
+    int k = 0;
+    for (int i = 0; i < count && k < BLOCK_MAX; i++) {
+        static const uint8_t zero[16];
+        if (!memcmp(uids[i], zero, 16)) continue;
+        memcpy(n->block[k++], uids[i], 16);
+    }
+    if (k != n->nblock) coop_logf(n, "online: %d blocked player ID(s)", k);
+    n->nblock = k;
+    cnode_unlock(n);
+    return k;
+}
+int cldn_blocked(coop_node *n, const uint8_t uid[16]) {
+    for (int i = 0; i < n->nblock; i++) if (!memcmp(n->block[i], uid, 16)) return 1;
+    return 0;
 }
 int coop_env_uid(uint8_t out[16]) {
     const char *c = getenv("DM_COOP"), *u = getenv("DM_UID");
@@ -190,9 +229,10 @@ coop_node *coop_env_node(const coop_hooks *hooks) {
     if (!done) {
         done = 1;
         coop_cfg c; char err[320] = "", jm[96], msg[360];
-        const char *mode = getenv("DM_COOP"), *inet = getenv("DM_COOP_INTERNET"), *room = getenv("DM_COOP_ROOM"), *relay = getenv("DM_COOP_RELAY");
+        const char *mode = getenv("DM_COOP"), *inet = getenv("DM_COOP_INTERNET"), *room = getenv("DM_COOP_ROOM"), *relay = getenv("DM_COOP_RELAY"),
+                   *access = getenv("DM_COOP_ACCESS");
 #ifndef COOP_INTERNET_PLAY
-        // LAN only unless built with COOP_INTERNET_PLAY: neither the app, the environment nor a game pack turns on unencrypted internet play or the relay.
+        // LAN only unless built with COOP_INTERNET_PLAY (the APK is): a build without it never reaches beyond the LAN, whatever the environment says
         if (inet && *inet && strcmp(inet, "0") && hooks && hooks->log) hooks->log(hooks->user, "DM_COOP_INTERNET ignored: this build plays on the LAN only");
         inet = NULL; relay = NULL;
 #endif
@@ -203,6 +243,10 @@ coop_node *coop_env_node(const coop_hooks *hooks) {
         const char *t = getenv("DM_COOP_TCP"), *d = getenv("DM_COOP_DISCOVERY");
         c.tcp_only = t && *t && strcmp(t, "0");
         if (d && !strcmp(d, "0")) c.discovery = 0;
+        if (r > 0 && c.auth && access && *access) {
+            int a = coop_access_parse(access);
+            if (a < 0) { snprintf(err, sizeof err, "DM_COOP_ACCESS: lan, code or public wanted"); r = -1; } else c.access = a;
+        }
         if (hooks) c.hooks = *hooks;
         if (r < 0 && joined) { snprintf(msg, sizeof msg, "DM_COOP_JOIN (the Join address): %s", err); snprintf(err, sizeof err, "%s", msg); }
         if (r < 0 && hooks && hooks->log) hooks->log(hooks->user, err);
@@ -215,15 +259,12 @@ coop_node *coop_env_node(const coop_hooks *hooks) {
                       c.scope == COOP_SCOPE_LOOPBACK ? "loopback only" : c.scope == COOP_SCOPE_INTERNET ? "any address that proves the room code" : "loopback, private and link-local addresses only",
                       (unsigned long long)get64(u), (unsigned long long)get64(u + 8), getenv("DM_UID") ? "" : " (the constant: DM_UID unset)",
                       c.tcp_only ? ", game datagrams over the control link (DM_COOP_TCP)" : "");
-            if (c.auth) {
-                char shown[COOP_ROOM_SHOWN]; coop_room_format(c.room, shown);
-                if (c.room_new) coop_logf(node, "internet play: this session's room code is %s; visitors need it (set DM_COOP_ROOM to keep one code across sessions)", shown);
-                else coop_logf(node, "internet play: room code %s", shown);
-                if (c.relay_ip) coop_logf(node, "internet play: through the relay %u.%u.%u.%u:%u (hosting opens the room there, scanning asks it for the room's host)",
-                                          c.relay_ip >> 24, c.relay_ip >> 16 & 0xFF, c.relay_ip >> 8 & 0xFF, c.relay_ip & 0xFF, c.relay_port);
-                coop_logf(node, "internet play: every link proves the room code and every message is tagged against changes, but nothing is encrypted: "
-                                "anyone on the way (a relay too) can read the game's traffic");
-            } else if ((room && *room) || (relay && *relay)) coop_logf(node, "DM_COOP_ROOM / DM_COOP_RELAY ignored: internet play is off (DM_COOP_INTERNET=1 turns it on)");
+            if (c.auth) {   // never the code itself: run logs are shared on issues
+                coop_logf(node, "internet play: %s room code (%s); who can join: %s; %s", c.room_new ? "a new" : "the given", c.role == COOP_ROLE_JOIN ? "the host's" : "this host's",
+                          c.access == COOP_ACCESS_LAN ? "this network only" : c.access == COOP_ACCESS_CODE ? "anyone with the code" : "everyone (through the relay)",
+                          c.relay_ip ? "a relay is set (hosting opens the room there)" : "no relay");
+                coop_logf(node, "internet play: links with the room code prove it and encrypt every message (coop protocol 4); LAN players without it keep protocol 2");
+            } else if ((room && *room) || (relay && *relay) || (access && *access)) coop_logf(node, "DM_COOP_ROOM / DM_COOP_RELAY / DM_COOP_ACCESS ignored: internet play is off");
         }
     }
     cplat_unlock(&once);
@@ -237,8 +278,8 @@ coop_node *coop_create(const coop_cfg *c) {
     n->cfg = *c;
     cplat_mutex_init(&n->lk); cplat_mutex_init(&n->life); cplat_mutex_init(&n->dlk);
     n->lsock = n->husock = n->susock = CSOCK_BAD; n->upi = -1; n->join_peer = -1;
-    n->proto = c->auth ? MP_PROTO_INET : MP_PROTO; n->uhdr = c->auth ? MP_UDP_HDR3 : MP_UDP_HDR;
-    if (c->auth) croom_keys(n->cfg.room, n->k_auth, n->room_id);
+    if (c->auth && n->cfg.room[0]) croom_keys(n->cfg.room, n->k_auth, n->room_id);
+    n->access = c->auth ? c->access : COOP_ACCESS_LAN; n->rc_rtt = -1;
     n->rc.s = CSOCK_BAD;
     for (int i = 0; i < HOST_CONNS; i++) n->hc[i].s = CSOCK_BAD;
     for (int i = 0; i < PEERS; i++) n->pr[i].c.s = CSOCK_BAD;
@@ -292,8 +333,8 @@ void cldn_host_rebuild(coop_node *n) {
     int count = 1;
     node_info(n, l + 0x18, 0, n->cfg.uid, n->user, n->self_lcv, n->cfg.platform);
     for (int i = 0; i < HOST_CONNS; i++) {
-        conn *c = &n->hc[i];
-        if (c->state != CONN_READY || c->node <= 0) continue;
+        conn *c = &n->hc[i];   // a parked station is still in the room: the game sees nothing while it comes back
+        if ((c->state != CONN_READY && c->state != CONN_PARKED) || c->node <= 0) continue;
         node_info(n, l + 0x18 + 0x40 * c->node, c->node, c->uid, c->user, c->lcv, c->platform); count++;
     }
     l[0x17] = (uint8_t)count;                      // NodeCount
@@ -352,11 +393,12 @@ uint32_t cldn_host_join(coop_node *n, conn *c, const uint8_t *netid, const uint8
         return COOP_LDN_CONNECT_REJECTED;
     }
     int used = 1, taken[LDN_NODES] = {1};
-    for (int i = 0; i < HOST_CONNS; i++) if (n->hc[i].state == CONN_READY && n->hc[i].node > 0) { used++; taken[n->hc[i].node] = 1; }
+    for (int i = 0; i < HOST_CONNS; i++) if ((n->hc[i].state == CONN_READY || n->hc[i].state == CONN_PARKED) && n->hc[i].node > 0) { used++; taken[n->hc[i].node] = 1; }
     if (used >= n->netcfg[0x12] || used >= LDN_NODES) return COOP_LDN_TOO_MANY_PLAYERS;
     int id = 1; while (taken[id]) id++;
     c->node = id; c->lcv = lcv; memcpy(c->user, user, 0x30); c->user[0x20] = 0;
     cplat_random(&c->token, sizeof c->token);
+    cplat_random(c->rtok, sizeof c->rtok); c->has_rtok = 1; c->joined_at = cplat_now_ms(); c->leaving = 0;
     cldn_host_rebuild(n); cldn_notify(n);
     return 0;
 }
@@ -364,6 +406,7 @@ void cldn_station_lost(coop_node *n, int reason) {
     if (n->ls != COOP_LS_STATION_CONNECTED) return;
     coop_logf(n, "ldn: left the network (disconnect reason %d)", reason);
     n->reason = reason; n->have_info = 0; n->subnet = 0; n->token = 0; n->udp_ok = 0; n->self = 0; n->upi = -1;
+    cwipe(n->rtok, sizeof n->rtok); n->has_rtok = 0; n->lost_since = 0;
     cldn_set_state(n, COOP_LS_STATION);
 }
 
@@ -425,7 +468,7 @@ static uint32_t create(coop_node *n, const void *netcfg, const void *sec, const 
     else { cplat_random(n->session, 16); cplat_random(n->server_random, 16); }
     cplat_random(&n->challenge, 8);
     n->subnet = VIP_PREFIX | (uint32_t)(1 + n->session[0] % 254) << 8;
-    n->self = 0; n->self_lcv = get16(cf + 0x14);
+    n->self = 0; n->self_lcv = get16(cf + 0x14); n->net_at = cplat_now_ms();
     cldn_host_rebuild(n);
     coop_logf(n, "ldn: CreateNetwork%s: NodeCountMax %u, LocalCommunicationVersion %u, network 169.254.%u.0/24%s", secparam ? "Private" : "", cf[0x12],
               n->self_lcv, n->subnet >> 8 & 0xFF, n->cfg.role == COOP_ROLE_JOIN ? " (DM_COOP is join: nobody can reach this network)" : "");
@@ -492,7 +535,7 @@ uint32_t coop_ldn_scan(coop_node *n, void *out, int *count, int max, const void 
         int ready = 0, waiting = 0; int64_t now = cplat_now_ms();
         for (int i = 0; i < PEERS; i++) {
             peer *p = &n->pr[i];
-            if (!p->used || p->compat == -2) continue;
+            if (!p->used || p->compat == -2 || p->listed) continue;   // an online room with the lobby's NetworkInfo needs no link to be listed
             if (p->c.state == CONN_READY && !p->c.closing) ready++;
             else if (now >= p->dead_until) waiting++;
         }
@@ -504,6 +547,7 @@ uint32_t coop_ldn_scan(coop_node *n, void *out, int *count, int max, const void 
     for (int i = 0; i < PEERS; i++) {
         peer *p = &n->pr[i];
         p->scan_wait = 0;
+        if (p->used && p->listed && p->compat != -2) { p->scan_wait = p->scan_done = p->scan_has = 1; continue; }   // scan_info is the lobby's
         if (!p->used || p->compat == -2 || p->c.state != CONN_READY || p->c.closing) continue;
         p->scan_wait = 1; p->scan_done = 0; p->scan_has = 0;
         cmp_send_frame(n, &p->c, M_SCAN_REQ, NULL, 0);
@@ -549,9 +593,11 @@ uint32_t coop_ldn_connect(coop_node *n, const void *info, const void *sec, const
         cnode_unlock(n); return COOP_LDN_CONNECT_NOT_FOUND;
     }
     if (p->compat < 0) { coop_logf(n, "ldn: Connect: that host runs another build or other mods"); cnode_unlock(n); return COOP_LDN_CONNECT_REJECTED; }
-    int64_t until = cplat_now_ms() + (n->cfg.auth ? SCAN_LINK_INET_MS : SCAN_LINK_MS);
-    while ((p->c.state != CONN_READY || p->c.closing) && n->io_on && cplat_now_ms() < until) cldn_wait(n, 2000000);
-    if (p->c.state != CONN_READY || p->c.closing) { cnode_unlock(n); return COOP_LDN_CONNECT_NOT_FOUND; }
+    n->join_peer = (int)(p - n->pr);   // an online room listed from the lobby is dialled now (coop_mpnet.c station_timers)
+    int64_t until = cplat_now_ms() + (p->listed ? CONNECT_LINK_ROOM_MS : n->cfg.auth ? SCAN_LINK_INET_MS : SCAN_LINK_MS);
+    while ((p->c.state != CONN_READY || p->c.closing) && n->io_on && p->used && cplat_now_ms() < until) cldn_wait(n, 2000000);
+    if (!p->used || p->c.state != CONN_READY || p->c.closing) { n->join_peer = -1; cnode_unlock(n); return COOP_LDN_CONNECT_NOT_FOUND; }
+    if (p->compat < 0) { n->join_peer = -1; coop_logf(n, "ldn: Connect: that host runs another build or other mods"); cnode_unlock(n); return COOP_LDN_CONNECT_REJECTED; }
     cldn_ident(n);   // cheats may have changed since the scan
     uint8_t m[MP_JOIN_LEN];
     memcpy(m, info, 0x20);

@@ -86,7 +86,7 @@ static inline int bucket_take(bucket *b, int64_t now, int64_t rate, int64_t burs
     b->milli -= n * 1000; return 1;
 }
 
-// ---------- internet play's message authentication (coop_auth.c): SHA-256, HMAC-SHA256, HKDF-SHA256 ----------
+// ---------- internet play (coop_auth.c): SHA-256, HMAC-SHA256, HKDF-SHA256 for the handshake and keys, ChaCha20-Poly1305 for every message ----------
 typedef struct { uint32_t h[8]; uint64_t len; uint8_t buf[64]; size_t n; } csha;
 typedef struct { csha in, out; } chmac;   // a key's hashed inner and outer pads
 void csha_init(csha *s);
@@ -102,12 +102,31 @@ int chkdf_expand(const uint8_t prk[32], const void *info, size_t infon, uint8_t 
 int cct_eq(const void *a, const void *b, size_t n);      // constant time
 void cwipe(void *p, size_t n);
 void croom_keys(const char *norm, uint8_t k_auth[32], uint8_t room_id[16]);
-#define CAUTH_TAG 16   // tag bytes on every frame and datagram (HMAC-SHA256 cut to 128 bits, as RFC 4868)
-#define CAUTH_NONCE 16
+#define CAUTH_TAG 16   // the Poly1305 tag on every frame and datagram of protocol 4
+#define CAUTH_NONCE 16 // the handshake's nonces
+#define CAUTH_RTOK 16  // a resume token
+typedef struct { uint32_t k[8]; } caead;   // a ChaCha20-Poly1305 key as its eight words
+void caead_key(caead *a, const uint8_t key[32]);
+// RFC 8439 2.8: in and out may be the same buffer; open checks the tag first and writes out only when it holds (1), else 0
+void caead_seal(const caead *a, const uint8_t nonce[12], const uint8_t *ad, size_t adn, const uint8_t *in, uint8_t *out, size_t n, uint8_t tag[CAUTH_TAG]);
+int caead_open(const caead *a, const uint8_t nonce[12], const uint8_t *ad, size_t adn, const uint8_t *in, uint8_t *out, size_t n, const uint8_t tag[CAUTH_TAG]);
+void cauth_nonce(uint8_t n[12], uint32_t label, uint64_t seq);   // a 4-byte label, then the u64 sequence number
+void cpoly1305(const uint8_t key[32], const uint8_t *m, size_t n, uint8_t mac[16]);                                    // the RFC's vectors (tests)
+void cchacha20(const uint8_t key[32], uint32_t ctr, const uint8_t nonce[12], const uint8_t *in, uint8_t *out, size_t n); // the RFC's vectors (tests)
+// The nonce labels, one per direction and path ("Fs2h": frames from the station to the host, "Dh2s": datagrams from the host, ...)
+#define CAUTH_L_FS2H 0x68327346u
+#define CAUTH_L_FH2S 0x73326846u
+#define CAUTH_L_DS2H 0x68327344u
+#define CAUTH_L_DH2S 0x73326844u
+// Datagrams lost on a link: the gaps in the sequence numbers received, over the last 256 (bit i: hi - i arrived)
+typedef struct { uint64_t hi, first, bits[4]; } closs;
+void closs_seen(closs *l, uint64_t seq);
+int closs_permille(const closs *l);
 
 // One TCP control link: on the host, a station's (a scanner until it joins); on a station, its link to one host. RELAY: a station's link to a relay,
-// waiting for it to pair the visitor with the host. AUTH: internet play's room-code handshake (host: waiting for the proof; station: for the answer)
-enum { CONN_FREE, CONN_CONNECTING, CONN_RELAY, CONN_HELLO, CONN_AUTH, CONN_READY };
+// waiting for it to pair the visitor with the host. AUTH: internet play's room-code handshake (host: waiting for the proof; station: for the answer).
+// PARKED (host): a joined station's link went down; its node stays in the room until park_until for the station to come back (M_RESUME)
+enum { CONN_FREE, CONN_CONNECTING, CONN_RELAY, CONN_HELLO, CONN_AUTH, CONN_READY, CONN_PARKED };
 typedef struct conn {
     int state;
     csock s;
@@ -117,8 +136,9 @@ typedef struct conn {
     int closing;          // 1: flush tx, then close; 2: close now (an error); 3: closed by the peer (the I/O thread does all three)
     int64_t close_by;     // closing 1: closed by then even with bytes unsent
     bucket frames, dgrams, bytes;           // what the other end may send (coop_mpnet.c RATE_*)
-    bucket scans, joins;                    // SCAN_REQ and JOIN have their own, tighter limits
+    bucket scans, joins, probes;            // SCAN_REQ, JOIN and RESUME, direct probes: their own, tighter limits
     uint64_t drops; int64_t drop_log;
+    int proto;            // the coop protocol this link speaks: MP_PROTO (2, the LAN's) or MP_PROTO_INET (4, the room code and encryption)
     // host side, once joined
     int node;             // node id 1..7, -1 before JOIN
     uint8_t uid[16], platform, user[0x30];
@@ -127,12 +147,18 @@ typedef struct conn {
     uint32_t udp_ip; uint16_t udp_port;   // the station's UDP endpoint, learned from its UHELLO; 0 until then
     int accept_pending;   // joined, ACCEPT held until the host's game has read a NetworkInfo listing it (or ACCEPT_WAIT_MS)
     uint64_t accept_gen; int64_t accept_due;
+    uint8_t rtok[CAUTH_RTOK]; int has_rtok;   // the resume token its ACCEPT gave the station
+    int64_t joined_at, park_until;
+    int leaving;          // LEAVE or KICK said: its node goes with the link, it is never parked
+    // link stats: RTT from the timed M_PING / M_PONG (srtt8: ms * 8, smoothed as TCP's), datagrams lost
+    int64_t ping_at; int32_t srtt8; closs loss;
     // internet play: the handshake's nonces, then the link's keys (coop_auth.c cauth_link_keys) and sequence numbers
     uint8_t ns[CAUTH_NONCE], nh[CAUTH_NONCE];   // the station's and the host's nonce
     uint8_t hello[17];    // the station's HELLO platform and Uid, which its proof binds
-    int keyed;            // frames and datagrams carry tags from here on
-    chmac ktx, krx, kutx, kurx;                  // TCP and UDP, each direction
-    uint64_t seq_tx, seq_rx;                     // frames sent and received since keyed (never sent: part of each tag)
+    int keyed;            // frames and datagrams are sealed from here on
+    caead ktx, krx, kutx, kurx;                  // TCP and UDP, each direction
+    uint32_t ltx, lrx, lutx, lurx;               // their nonce labels
+    uint64_t seq_tx, seq_rx;                     // frames sent and received since keyed (never sent: each frame's nonce)
     uint64_t useq_tx, useq_max, uwin;            // datagrams: the last sent, the highest received and the replay window below it
     // the relay: host side, a link the host dialled for one visitor (rly_id, rly_cookie from the relay); station side, its link through the relay
     int relay; uint32_t rly_id, rly_cookie;
@@ -140,17 +166,20 @@ typedef struct conn {
     // the relay's token before the first frame; x_rtok the token (0: none, the relay or the other end does not do it); x_peer the other end
     // offered it (M_X_RUDP); x_bound the relay said both ends bound; x_on datagrams go this way; binds at x_next, the first ones until x_fast
     int x_rflag, x_rpend, x_peer, x_bound, x_on; uint64_t x_rtok; int64_t x_next, x_fast;
+    // the direct path (coop_mpnet.c d_*): the other end's public UDP endpoint from the relay's X_PEER; d_on once a probe was answered, datagrams go
+    // there while direct traffic keeps coming (d_last_rx); probes at d_next
+    uint32_t d_ip; uint16_t d_port; int d_on; int64_t d_last_rx, d_next, d_since;
 } conn;
 void cauth_proof(const uint8_t k_auth[32], int host, const uint8_t ns[16], const uint8_t nh[16], const uint8_t *hello, size_t hn, uint8_t out[32]);
 void cauth_link_keys(conn *c, const uint8_t k_auth[32], const uint8_t ns[16], const uint8_t nh[16], int host);
-void cauth_frame_tag(const chmac *k, uint64_t seq, const uint8_t *hdr5, const uint8_t *body, size_t n, uint8_t tag[CAUTH_TAG]);
-void cauth_udp_tag(const chmac *k, const uint8_t *pkt, size_t n, uint8_t tag[CAUTH_TAG]);
+void cauth_wipe(conn *c);
 int cauth_replay_ok(uint64_t *max, uint64_t *win, uint64_t seq);
 
-// A host a station knows: the configured one (JOIN) or one DNS-SD found (AUTO). Its link carries scans, the join and, once joined, the session
-#define PEERS 8
+// A host a station knows: the configured one (JOIN), one DNS-SD or the app found on the LAN (AUTO), or an online room (coop_rooms_set). Its link
+// carries scans, the join and, once joined, the session
+#define PEERS 24
 #define DISC_ADDRS 4              // a DNS-SD host's addresses kept (a PC on two networks, or a phone's Wi-Fi and its USB link)
-enum { PEER_CFG = 1, PEER_DISC };
+enum { PEER_CFG = 1, PEER_DISC, PEER_ROOM };
 typedef struct peer {
     int used, src;
     uint32_t ip; uint16_t port;
@@ -161,11 +190,15 @@ typedef struct peer {
     char build[17]; uint64_t mods;    // the host's
     uint16_t udp_port;                // the host's UDP port (WELCOME; 0: none)
     int scan_wait, scan_done, scan_has;
-    uint8_t scan_info[LDN_NETINFO];   // the host's NetworkInfo from its last SCAN_RESP, checked sane
-    char name[64];                    // the DNS-SD instance (logs)
-    int relay;                        // the relay (DM_COOP_RELAY): every dial asks it for the room's host
+    uint8_t scan_info[LDN_NETINFO];   // the host's NetworkInfo from its last SCAN_RESP (or the lobby's, an online room's), checked sane
+    char name[64];                    // the DNS-SD instance (logs); never a room code
+    int relay;                        // an online room: every dial goes to the relay (ip, port) and asks it for the room's host
+    int listed;                       // an online room with the lobby's NetworkInfo: scans list it without a link, Connect dials
     uint32_t alt[DISC_ADDRS]; int nalt, alti;   // DNS-SD: the host's addresses, the one on this machine's subnet first; a failed dial tries the next
     int said;                         // the last relay or room-code problem logged (a line when it changes)
+    // the room code this station has for the host (a LAN host's beacon, an online room, DM_COOP_ROOM for join): protocol 4 with its keys, else 2
+    char room[COOP_ROOM_LEN + 1]; uint8_t k_auth[32], room_id[16];
+    int via_relay;                    // this dial goes to the relay (an online room, or a LAN room's resume tried through the relay)
 } peer;
 
 // DNS-SD (coop_disc.c). The I/O thread starts and stops the backend as adv_want / browse_want say; found hosts land in e[] under the node's dlk
@@ -179,6 +212,7 @@ typedef struct cdisc_entry {
     uint32_t txt_ip;      // the TXT's a=: the host's best LAN address (used when no A record answers)
     uint32_t txt_x[DISC_ADDRS - 1]; int txt_nx;   // the TXT's x=: its other LAN addresses, best first
     int64_t seen;         // Windows: last reported (stale entries expire); Apple: 0, gone on its remove event
+    char room[COOP_ROOM_LEN + 1];   // the room code the app read from the host's beacon (coop_disc_set_ex), normalized; "" none
 } cdisc_entry;
 typedef struct cdisc {
     int adv_want, browse_want;   // under the node lock
@@ -190,9 +224,13 @@ typedef struct cdisc {
 } cdisc;
 
 #define HOST_CONNS 16
-#define MP_UDP_HDR 16   // u32 magic, u8 type, 3 reserved, u64 token
+#define MP_UDP_HDR 16   // u32 magic, u8 type, u24 sequence number (protocol 2's reserved bytes: 0 from older builds), u64 token
 #define MP_DG_HDR 12    // u32 source address, u32 destination address, u16 source port, u16 destination port (virtual, host order)
-#define MP_UDP_HDR3 24  // internet play: u32 magic, u8 type, 3 reserved, u64 token, u64 sequence number; the tag follows the body
+#define MP_UDP_HDR4 24  // protocol 4: u32 magic, u8 type, 3 reserved, u64 token, u64 sequence number (the associated data); the body is sealed, the tag follows
+#define DG_OFF MP_UDP_HDR4   // where a datagram's plain header and payload sit in n->scratch: room before it for either UDP header
+#define BLOCK_MAX 256   // coop_block_set's player IDs
+#define ROOMS_MAX 8     // coop_rooms_set's online rooms
+#define KICKED_MAX 8    // resume tokens of stations removed lately: a resume that races the kick learns it was removed
 
 struct coop_node {
     coop_cfg cfg;
@@ -213,25 +251,29 @@ struct coop_node {
     int seen_count;                             // NodeCount the game last read
     uint8_t session[16], server_random[16];
     uint32_t subnet;      // 169.254.S.0, host order; 0 when no network
+    int64_t net_at;       // host: when the game created the network (the host's "joined" time)
     int self;             // own node id
     uint16_t self_lcv;
     // transport
     int io_on, io_stop;
     int64_t stop_until;
     cthread io;
-    uint8_t scratch[MP_UDP_HDR3 + MP_DG_HDR + COOP_DGRAM_MAX + CAUTH_TAG];   // packet assembly under the lock: game threads' stacks can be small
-    // internet play (cfg.auth): the coop protocol spoken (MP_PROTO, or MP_PROTO_INET with the handshake and tags) and the room's keys
-    int proto;
-    size_t uhdr;          // a datagram's header: MP_UDP_HDR, or MP_UDP_HDR3 with its sequence number
+    uint8_t scratch[DG_OFF + MP_DG_HDR + COOP_DGRAM_MAX + CAUTH_TAG];   // packet assembly under the lock: game threads' stacks can be small
+    // internet play (cfg.auth): protocol 4 besides the LAN's 2, per link; the node's own room code's keys (hosting)
     uint8_t k_auth[32], room_id[16];
     bucket fail_all;      // failed proofs, every link (a budget per minute)
     struct { uint32_t ip; bucket b; } fail_ip[16];   // and per address (links through the relay all come from it: only the first limit)
-    uint64_t auth_ok, auth_fail, bad_tag, replays;
+    uint64_t auth_ok, auth_fail, bad_tag, replays, resumes, resume_fails;
     int64_t log_auth_at, log_roam_at;
-    // host through a relay (cfg.relay_ip): the control link that keeps its room open while the game hosts
+    // who may join (coop_online_set): access COOP_ACCESS_*, flags COOP_ONLINE_HIDE; oset: the app said so at least once (no direct path before)
+    int access, oflags, oset;
+    uint8_t block[BLOCK_MAX][16]; int nblock;   // coop_block_set: refused at JOIN and RESUME
+    struct { uint8_t tok[CAUTH_RTOK]; int reason; int64_t until; } kicked[KICKED_MAX];
+    // host through a relay (cfg.relay_ip): the control link that keeps its room open while the game hosts and access lets the internet in
     conn rc;
     int rc_open;          // the relay said the room is open
     int64_t rc_next, rc_said_at; int rc_fails, rc_said;
+    int64_t rc_ping_at; int32_t rc_rtt;   // the relay's PONG: the host's RTT to it (relay_ms, the lobby's host_ms); -1 unknown
     // host: listening only while the game hosts (CreateNetwork to DestroyNetwork / CloseAccessPoint / Finalize)
     int hosting;
     csock lsock, husock;  // the listener and the host's UDP socket
@@ -243,6 +285,8 @@ struct coop_node {
     int upi;              // the peer joined, -1 none
     csock susock;         // the station's UDP socket (opened at the first join)
     uint64_t token;       // its token from ACCEPT
+    uint8_t rtok[CAUTH_RTOK]; int has_rtok;   // the resume token from ACCEPT (newer hosts): a link silent LOST_MS is dialled again and resumed
+    int64_t lost_since, joined_at;            // lost_since: the link is down and being resumed since (0: up)
     int udp_ok;           // UACK seen
     int64_t next_uhello, uhello_until;
     int scan_busy, join_wait, join_done, join_peer; uint32_t join_result;
@@ -260,9 +304,10 @@ struct coop_node {
     vsock sk[COOP_FD_MAX];
     uint16_t next_eph;
     uint64_t log_dgrams;
-    // relay UDP extension: one UDP socket for every link with a relay token, and a buffer to put the relay's header in front
+    // relay UDP extension: one UDP socket for every link with a relay token (the direct path's too), and a buffer for a sealed datagram with room
+    // for the relay's header in front (no copy or allocation per datagram beyond sealing scratch into it)
     csock x_rsock;
-    uint8_t x_buf[16 + MP_UDP_HDR3 + MP_DG_HDR + COOP_DGRAM_MAX + CAUTH_TAG];
+    uint8_t pkt[16 + MP_UDP_HDR4 + MP_DG_HDR + COOP_DGRAM_MAX + CAUTH_TAG];   // 16: RLY_X_HDR
 };
 
 // coop_ldn.c
@@ -276,6 +321,7 @@ uint32_t cldn_host_join(coop_node *n, conn *c, const uint8_t *netid, const uint8
 void cldn_station_lost(coop_node *n, int reason);
 void cldn_wait(coop_node *n, int64_t ns);     // releases the lock around one sleep slice
 void cldn_ident(coop_node *n);                // refresh build and mods from the hooks (lock held)
+int cldn_blocked(coop_node *n, const uint8_t uid[16]);   // coop_block_set lists it (lock held)
 int cldn_info_sane(uint8_t *info, char *why, size_t n);   // a NetworkInfo from the network: 1 when the game may read it; unused node slots and advertise bytes are zeroed
 void cldn_name(char *out, const uint8_t *p, size_t n);         // printable copy of an untrusted name for logs
 static inline int vip_is_bcast(const coop_node *n, uint32_t ip) { return ip == 0xFFFFFFFFu || (n->subnet && ip == (n->subnet | 0xFF)); }
@@ -301,6 +347,11 @@ void cmp_host_accepts(coop_node *n);          // host: send the ACCEPTs that wer
 int cmp_src_ok(coop_node *n, uint32_t ip);    // the scope accepts this peer address (counts and logs a refusal)
 int cmp_peer_cfg(coop_node *n);               // station: the configured host as peer 0 (JOIN)
 peer *cmp_up(coop_node *n);                   // station: the joined peer, or NULL
+// The room's links for the app (peanuts_local.c), lock held: per node its RTT, datagrams lost, route ("lan", "relay", "direct"; "self" for this
+// device) and how long it has been in the room; has 0 where this device knows nothing of it (a station knows only its own link to the host)
+typedef struct { int has, ms, loss; const char *route; int64_t joined_s; int has_uid; uint8_t uid[16]; } clink_stat;
+void cmp_node_stats(coop_node *n, clink_stat st[LDN_NODES]);
+int cmp_relay_state(coop_node *n);            // host: 0 off (no relay, no internet play, access LAN), 1 down (wanted, not open), 2 up
 
 // coop_disc.c
 void cdisc_init(coop_node *n);                // at create
@@ -318,25 +369,34 @@ int cdisc_host_addrs(const caddr *mine, int n, uint32_t route, uint32_t *out, in
 int cdisc_pick(const uint32_t *cand, int n, const caddr *mine, int nm);
 int cdisc_name_ok(const char *s, size_t max);  // an instance name from the network: printable, terminated, short enough
 
-// TCP frames: u32 length of (type + body), u8 type, body. UDP packets: u32 magic, u8 type, 3 reserved, u64 token, body
+// TCP frames: u32 length of (type + body), u8 type, body. UDP packets: u32 magic, u8 type, u24 sequence number (protocol 2), u64 token, body
 enum { M_HELLO = 1, M_WELCOME, M_SCAN_REQ, M_SCAN_RESP, M_JOIN, M_ACCEPT, M_REFUSE, M_SYNC, M_LEAVE, M_KICK, M_DGRAM, M_PING, M_PONG };
-enum { U_HELLO = 1, U_ACK, U_DGRAM };
+enum { U_HELLO = 1, U_ACK, U_DGRAM, U_PROBE, U_PROBE_ACK };   // PROBE / PROBE_ACK: protocol 4's direct path only
 #define MP_MAGIC 0x31504350u     // "PCP1"
 #define MP_UMAGIC 0x31554350u    // "PCU1"
-#define MP_PROTO 2               // 2: WELCOME, SCAN_RESP and JOIN carry the build and mods fingerprint
+#define MP_PROTO 2               // 2: WELCOME, SCAN_RESP and JOIN carry the build and mods fingerprint (the LAN's protocol, Peanuts Local's)
 #define MP_FRAME_MAX 0x4000
 #define MP_HELLO_LEN 23          // magic, protocol, platform, Uid
 #define MP_WELCOME_LEN 32        // magic, protocol, UDP port, build (16 hex digits), mods
 #define MP_IDENT_LEN 24          // build (16 hex digits) + mods (u64)
 #define MP_JOIN_LEN (0x5A + MP_IDENT_LEN)   // NetworkId 0x20, UserConfig 0x30, version u16, passphrase hash u64, identity
-// Protocol 3 (internet play): HELLO adds the station's nonce; the host answers AUTH_CHAL (its nonce), the station AUTH_PROOF
-// (HMAC over both nonces and its HELLO), the host AUTH_OK (its own proof) or AUTH_FAIL. From AUTH_OK on, every frame ends in a tag and every
-// datagram has a sequence number and a tag (MP_UMAGIC3). The rest of protocol 2 is unchanged inside the tagged frames
-#define MP_PROTO_INET 3
-#define MP_HELLO3_LEN (MP_HELLO_LEN + CAUTH_NONCE)
+#define MP_ACCEPT_LEN (9 + LDN_NETINFO)     // node id, UDP token, NetworkInfo; newer hosts add a 16-byte resume token (older stations read past it)
+#define MP_PING_LEN 8            // M_PING's body: the sender's u64 send time (ms), which M_PONG echoes (older builds send and echo none)
+// Protocol 4 (internet play, a room code): HELLO adds the station's nonce; the host answers AUTH_CHAL (its nonce), the station AUTH_PROOF
+// (HMAC over both nonces and its HELLO), the host AUTH_OK (its own proof) or AUTH_FAIL. From AUTH_OK on, every frame is sealed with
+// ChaCha20-Poly1305 (u32 length, u8 type: the associated data; the body encrypted; the tag after it; nonce: the direction's label and the frame's
+// number, never sent) and every datagram too (MP_UMAGIC4: its 24-byte header is the associated data, the body encrypted, the tag after it; nonce:
+// the label and the header's sequence number). The rest of protocol 2 is unchanged inside. Protocol 3 (HMAC tags, never shipped) is gone
+#define MP_PROTO_INET 4
+#define MP_HELLO4_LEN (MP_HELLO_LEN + CAUTH_NONCE)
 #define MP_CHAL_LEN (6 + CAUTH_NONCE)     // magic, protocol, the host's nonce
-#define MP_UMAGIC3 0x33554350u   // "PCU3"
+#define MP_UMAGIC4 0x34554350u   // "PCU4"
 enum { M_AUTH_CHAL = 0x20, M_AUTH_PROOF, M_AUTH_OK, M_AUTH_FAIL };
+// Resume (both protocols, hosts that gave a resume token in ACCEPT): a station whose link went silent dials again and, after the handshake, sends
+// M_RESUME (its resume token); the host gives the same node back on the new link with M_RESUMED (node id, a new UDP token, a new resume token,
+// the NetworkInfo), or M_KICK with why it was removed, or M_REFUSE. Older hosts never gave a token, so they never see M_RESUME
+enum { M_RESUME = 0x30, M_RESUMED };
+#define MP_RESUMED_LEN (1 + 8 + CAUTH_RTOK + LDN_NETINFO)
 
 // The relay (tools/coop-relay, the same values as its coop_relay.h): a link's first 32 bytes say what it is (magic, kind, version 1, 2 reserved,
 // room id, visitor id, cookie); the relay answers in 16-byte messages (magic, type, code, 2 reserved, arg, cookie), and once it pairs a visitor's
@@ -353,13 +413,20 @@ enum { RLY_E_NOROOM = 1, RLY_E_TAKEN, RLY_E_FULL, RLY_E_LIMIT, RLY_E_TIMEOUT, RL
 // relay hello byte 6 (wants relay UDP; theirs sends 0 and their relay ignores it), relay message type (arg, cookie = the link's u64 token,
 // low and high; theirs never gets it: it is sent only to links that asked), and the tagged frame M_X_RUDP (empty body: "I have a relay
 // token for this link"; sent only on links that got a token, so only to builds with the extension; others ignore unknown frame types anyway).
-// UDP to the relay: u32 RLY_X_UMAGIC, u8 type, u8 flags, 2 reserved, u64 the relay token, then for DATA the PCU3 datagram as sent directly
-// (token, sequence number, tag: end to end, the relay only forwards it)
+// UDP to the relay: u32 RLY_X_UMAGIC, u8 type, u8 flags, 2 reserved, u64 the relay token, then for DATA the PCU4 datagram as sent directly
+// (token, sequence number, sealed body, tag: end to end, the relay only forwards it)
 #define RLY_X_UDP 0xC5
 #define M_X_RUDP 0xC5
 #define RLY_X_UMAGIC 0x31555250u   // "PRU1"
 #define RLY_X_HDR 16
-enum { RLY_XU_BIND = 1, RLY_XU_BOUND, RLY_XU_DATA };
+enum { RLY_XU_BIND = 1, RLY_XU_BOUND, RLY_XU_DATA, RLY_XU_PEER };
+// The direct path (protocol 4, online rooms with a code; the relay's side is described in the notes for the relay). BIND's flags bit 0
+// (RLY_XU_DIRECT): this end wants the direct path. Only when both ends of a pair ask does the relay answer BIND with X_PEER (RLY_XU_PEER, 24 bytes):
+// the header with the receiving end's own token, then the other end's public IPv4 (network order), its UDP port (network order), 2 bytes 0. Both
+// ends then send U_PROBE to each other from the relay UDP socket; an answered probe (U_PROBE_ACK, sealed like every datagram) switches the
+// datagrams there; the control link stays on the relay; after DIRECT_IDLE_MS without direct traffic datagrams go through the relay again
+#define RLY_XU_DIRECT 1
+#define RLY_X_PEER_LEN 24
 
 static inline void put16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 static inline void put32(uint8_t *p, uint32_t v) { put16(p, v); put16(p + 2, v >> 16); }

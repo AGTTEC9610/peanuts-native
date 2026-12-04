@@ -1013,6 +1013,7 @@ run: pn-net-coop   # online play beside local wireless over IP (t_pn_net_coop.c)
 run: pn-ssl-destroy   # nn::ssl's Destroy with calls in flight (t_pn_ssl_destroy.c)
 run: coop-links   # Peanuts Co-op's links: a stalled station, links that never join, malformed frames (t_coop_links.c)
 endif
+run: coop-online     # Peanuts Online: protocol 4, the relay, the direct path, the resume (t_coop_online.c; 127.0.0.1 and an in-test relay)
 endif
 # Peanuts Local (engine/peanuts/peanuts_local.c) against the module; plain C, no host headers
 $(B)/t_peanuts_local: t_peanuts_local.c ../../peanuts/peanuts_local.c ../../peanuts/peanuts_local.h ../hle_coop.h $(COOP_TEST_SRC) | $(B)
@@ -1020,6 +1021,12 @@ $(B)/t_peanuts_local: t_peanuts_local.c ../../peanuts/peanuts_local.c ../../pean
 .PHONY: peanuts-local
 peanuts-local: $(B)/t_peanuts_local
 	$(B)/t_peanuts_local
+# Peanuts Online: the module's internet play (protocol 4, the relay, the direct path, the resume) against an in-test relay on 127.0.0.1; about a minute
+$(B)/t_coop_online: t_coop_online.c ../../peanuts/peanuts_local.c ../../peanuts/peanuts_local.h ../hle_coop.h $(COOP_TEST_SRC) | $(B)
+	$(CLANG) -O1 -g -Wall -Wno-unused-function -D_GNU_SOURCE -DNX_COOP_VENDOR=1 -DCOOP_INTERNET_PLAY -I.. -I$(COOP_DIR) -o $@ t_coop_online.c $(COOP_TEST_SRC) -lpthread $(COOP_TEST_LIBS)
+.PHONY: coop-online
+coop-online: $(B)/t_coop_online
+	$(B)/t_coop_online
 # Peanuts Co-op's own checks; plain C against the module, no host headers, so they also build off Android
 $(B)/t_coop_sec_hash: t_coop_sec_hash.c $(COOP_TEST_SRC) | $(B)
 	$(CLANG) -O1 -g -Wall -Wno-unused-function -D_GNU_SOURCE -I$(COOP_DIR) -o $@ t_coop_sec_hash.c $(filter-out %/coop_ldn.c,$(COOP_TEST_SRC)) -lpthread $(COOP_TEST_LIBS)

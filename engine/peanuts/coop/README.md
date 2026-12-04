@@ -8,7 +8,7 @@ Peanuts Co-op carries a game's local wireless mode between devices on the same n
 | `coop_ldn.c` | the nn::ldn state machine and the 0x480-byte NetworkInfo the host builds; scan and connect over the transport |
 | `coop_vnet.c` | the game's UDP sockets on a virtual 169.254.S.0/24 (descriptors 0x100 and up; the host is .1, a station with node id k is .k+1) |
 | `coop_mpnet.c` | the transport between the devices: a star of TCP control links around the host, game datagrams over UDP |
-| `coop_auth.c` | internet play's room code and message authentication (SHA-256, HMAC-SHA256, HKDF) |
+| `coop_auth.c` | internet play's room code, handshake and encryption (SHA-256, HMAC-SHA256, HKDF, ChaCha20-Poly1305), link loss counting |
 | `coop_disc.c` | DNS-SD discovery (Apple and Windows; Peanuts Local finds rooms through the app's own beacon instead) |
 | `coop_plat.c` | sockets, threads, locks, time and randomness |
 | `coop_int.h` | what the files share; not for the host |
@@ -22,6 +22,10 @@ Peanuts Co-op carries a game's local wireless mode between devices on the same n
 - Peanuts Local (`dev.peanuts.local`) writes the start lines: `DM_COOP=auto` to host or `join:<address>:<port>` to join, `DM_UID` (each
   device its own player), `DM_COOP_MODS` (the mods value) and `DM_COOP_DISCOVERY=0`. `engine/peanuts/peanuts_local.c` reads the room for the
   app (`Bridge.localRoom`, the in-game Players tab) and carries out the host's kick.
+- Peanuts Online adds, only with the player's consent: `DM_COOP_INTERNET=1`, `DM_COOP_ROOM` (a new code each start), `DM_COOP_RELAY`
+  (the relay's IPv4 and port) and `DM_COOP_ACCESS=lan|code|public`. While the game runs the app sets who can join, the blocked player IDs
+  and the online rooms for the game's room list, and reads the room's NetworkInfo for the lobby (`Bridge.onlineSet`, `onlineBlock`,
+  `onlineRooms`, `onlineNetinfo`; `peanuts_local.h` describes the calls and the room lines).
 
 ## The protocol
 
@@ -40,9 +44,28 @@ Peanuts Co-op carries a game's local wireless mode between devices on the same n
   advance; `ConnectPrivate` scans and joins the network of that session and local communication id,
   and waits up to 4 seconds (nn::ldn's connect timeout) when no host answers yet. `AddAcceptFilterEntry` lists devices for
   the BlackList and WhiteList policies: a station is matched by its MAC's first 4 bytes, which name the device in every network.
-- **Protection.** Links and packets only from loopback and LAN addresses, unless internet play is on (`DM_COOP_INTERNET=1`, only in a
-  build with `COOP_INTERNET_PLAY` defined; the APK plays on the LAN only and logs that it ignores the switch): then every link proves the room code and every frame and datagram carries a tag. Through a relay, the relay UDP extension (marked in `coop_int.h` and
-  `coop_mpnet.c`) sends game datagrams over UDP when the host, the visitor and the relay all support it; on the LAN it does nothing.
+- **Protection.** Links and packets only from loopback and LAN addresses (coop protocol 2), unless internet play is on (`DM_COOP_INTERNET=1`,
+  only in a build with `COOP_INTERNET_PLAY` defined, as the APK is). Then a station that has a room's code speaks coop protocol 4 to it: the
+  station proves the code, the host proves it back, and every frame and datagram is sealed with ChaCha20-Poly1305 (RFC 8439) under keys
+  of that link alone, with a nonce of a direction label and the message's number, so nothing on the way can read, change, repeat or drop a
+  message unnoticed. Keys are wiped when a link closes; a link whose numbers run out closes before a nonce could come twice. The host takes
+  protocol 2 only from LAN addresses and protocol 4 from wherever its access mode lets players in.
+- **One room, two ways in.** A host with a relay listens on the LAN and keeps its room open at the relay at the same time (while access is
+  `code` or `public`); LAN players and online players sit in one room. A station is given online rooms by the app (`coop_rooms_set`): with
+  the lobby's NetworkInfo a scan lists them without a link, and Connect dials the relay with the room's code.
+- **Link stats.** Every link pings each second with its send time (older builds answer without it): the RTT, smoothed. Each datagram's
+  sequence number shows the gaps, over the last 256: the loss. The route is `lan`, `relay` or `direct`.
+- **Resume.** A host gives each station a resume token in ACCEPT. A station whose link is silent for 2 s dials again at once (its room's
+  relay, or with a code every other try through the relay: it may have left the network) and asks for its node with the token; the host
+  kept the node's place for 10 s and gives it back on new keys, and the game sees nothing. A station removed or blocked meanwhile learns it
+  when it comes back. After 10 s it is lost as before.
+- **Direct path.** For a room with a code (not one open to everyone), when neither end hides its address, the relay tells each end the
+  other's public UDP endpoint (`X_PEER`), both send sealed probes, and once one is answered the datagrams go end to end; the control link
+  stays on the relay, and after 2 s without direct traffic the datagrams go through the relay again.
+- **Block list.** Player IDs the app lists are refused at JOIN (the station's Connect gets `CONNECT_REJECTED`) and at a resume.
+- **Logs** never hold a room code or a key; `hle_coop.c` takes addresses and anything that looks like a code out of each line as well.
+- Through a relay, the relay UDP extension (marked in `coop_int.h` and `coop_mpnet.c`) sends game datagrams over UDP when the host, the
+  visitor and the relay all support it; on the LAN it does nothing.
 
 ## The passphrase hash
 
@@ -66,5 +89,10 @@ are zero hashes the same either way, so other builds of the protocol agree for s
 - `coop-links` (`t_coop_links.c`, Linux, with ASan and UBSan): a station that stops reading (its datagrams dropped past 64 KiB, the link kept),
   links that never join (4 per address; in a full host the address with the most of them gives up its oldest, at most 8 a poll), and malformed frames and NetworkInfos fed straight to
   `host_frame`, `station_frame`, `conn_read` and `cldn_info_sane`; then a 3 s fuzz. `coop-fuzz SECS=60` fuzzes longer.
+- `coop-online` (`t_coop_online.c`, about a minute): ChaCha20-Poly1305 against RFC 8439's vectors, the loss count, the log scrubber, then
+  nodes on 127.0.0.1 with a minimal relay of the test's own: protocol 4 beside protocol 2, an online room listed without a link, the
+  direct path, the resume and what races it (a kick, a block, a wrong token, another player's ID, a new address, the relay gone), access
+  switched while a room is open, 8 players and a ninth refused, hostile input, counters at their end, and a game payload that never shows
+  in clear on the relay. `tests/test_coop_online.py` builds and runs it with the system's C compiler.
 
 `LICENSE` is in this folder. The relay UDP extension parts come from Recompia (GPL-3.0); the folder ships as part of the GPL-3.0-or-later APK.

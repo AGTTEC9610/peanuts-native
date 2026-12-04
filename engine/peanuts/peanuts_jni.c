@@ -98,7 +98,7 @@ JNIEXPORT jint JNICALL Java_dev_peanuts_Bridge_haptic(JNIEnv *env, jclass cls) {
 // The room's "key=value" lines; "" without a co-op node or without the host's entry point. Made from UTF-16 (pn_local_utf16): the names can hold any character
 JNIEXPORT jstring JNICALL Java_dev_peanuts_Bridge_localRoom(JNIEnv *env, jclass cls) {
     (void)cls;
-    char buf[2048] = "";
+    char buf[4096] = "";   // v=2: eight node lines of up to about 130 bytes, the online lines
     jchar u[sizeof buf];
     if (nxhost_peanuts_local_room) nxhost_peanuts_local_room(buf, sizeof buf);
     return (*env)->NewString(env, u, (jsize)pn_local_utf16(buf, u, sizeof u / sizeof *u));
@@ -120,4 +120,38 @@ JNIEXPORT jint JNICALL Java_dev_peanuts_Bridge_localHosts(JNIEnv *env, jclass cl
     int r = nxhost_peanuts_local_hosts(s);
     (*env)->ReleaseStringUTFChars(env, spec, s);
     return r;
+}
+
+// Peanuts Online (peanuts_local.h). Weak as the rest: a host without them answers -1 (or "")
+#pragma weak nxhost_peanuts_online
+#pragma weak nxhost_peanuts_block
+#pragma weak nxhost_peanuts_rooms
+#pragma weak nxhost_peanuts_netinfo
+
+// Who can join this device's room now (0 this Wi-Fi only, 1 friends with the code, 2 everyone; flags 1 hide): 0, below 0 without a node or entry point
+JNIEXPORT jint JNICALL Java_dev_peanuts_Bridge_onlineSet(JNIEnv *env, jclass cls, jint access, jint flags) {
+    (void)env; (void)cls;
+    return nxhost_peanuts_online ? nxhost_peanuts_online(access, flags) : -1;
+}
+
+// A Java string handed to one of the calls below as the modified UTF-8 the JNI gives; every one is ASCII (hex, codes, addresses, base64)
+static jint online_text(JNIEnv *env, jstring spec, int (*call)(const char *)) {
+    if (!call || !spec) return -1;
+    const char *s = (*env)->GetStringUTFChars(env, spec, NULL);
+    if (!s) return -1;
+    int r = call(s);
+    (*env)->ReleaseStringUTFChars(env, spec, s);
+    return r;
+}
+// The blocked player IDs, one per line: how many are kept, -1 without a node or the host's entry point
+JNIEXPORT jint JNICALL Java_dev_peanuts_Bridge_onlineBlock(JNIEnv *env, jclass cls, jstring uids) { (void)cls; return online_text(env, uids, nxhost_peanuts_block); }
+// The online rooms for the game's room list: how many are kept, -1 without a node or the host's entry point, -2 without internet play
+JNIEXPORT jint JNICALL Java_dev_peanuts_Bridge_onlineRooms(JNIEnv *env, jclass cls, jstring spec) { (void)cls; return online_text(env, spec, nxhost_peanuts_rooms); }
+
+// This device's open room's NetworkInfo as base64 for the lobby; "" without one
+JNIEXPORT jstring JNICALL Java_dev_peanuts_Bridge_onlineNetinfo(JNIEnv *env, jclass cls) {
+    (void)cls;
+    char buf[1600] = "";   // 0x480 bytes are 1,536 characters
+    if (nxhost_peanuts_netinfo) nxhost_peanuts_netinfo(buf, sizeof buf);
+    return (*env)->NewStringUTF(env, buf);   // base64 is ASCII
 }

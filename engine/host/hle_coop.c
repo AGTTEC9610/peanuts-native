@@ -24,8 +24,8 @@ static void c_log(void *u, const char *line) {
     fputs(red ? "[dm] [RED] coop: " : "[dm] coop: ", stderr);
     if (red) line += 6;
     for (const char *p = line; *p;) {
-        size_t n = pn_local_ipv4_at(line, p);
-        if (n) { fputs("<lan>", stderr); p += n; } else fputc(*p++, stderr);
+        size_t n = pn_local_ipv4_at(line, p), k = n ? 0 : pn_local_code_at(line, p);   // and never a room code (Peanuts Online)
+        if (n) { fputs("<lan>", stderr); p += n; } else if (k) { fputs("<code>", stderr); p += k; } else fputc(*p++, stderr);
     }
     fputc('\n', stderr);
     funlockfile(stderr);

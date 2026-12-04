@@ -1,9 +1,10 @@
-// Peanuts Co-op, auth: internet play's room code and message authentication. SHA-256 as FIPS 180-4 §6.2 specifies
-// it, HMAC-SHA256 as RFC 2104 / FIPS 198-1, HKDF as RFC 5869.
-// Integrity and authentication only: nothing here encrypts (encryption would take a vetted library such as Monocypher).
+// Peanuts Co-op, auth: internet play's room code, handshake and encryption (coop protocol 4). SHA-256 as FIPS 180-4 §6.2 specifies
+// it, HMAC-SHA256 as RFC 2104 / FIPS 198-1, HKDF as RFC 5869, ChaCha20-Poly1305 as RFC 8439 (portable C, checked against the RFC's vectors in
+// engine/host/tests/t_coop_online.c).
 // - Room code: 16 symbols of Crockford's base32 (0-9 and A-Z without I, L, O, U), 80 bits from the system's random source, shown XXXX-XXXX-XXXX-XXXX.
 // - Keys: prk = HKDF-Extract(the protocol's salt, the 16 symbols); k_auth = Expand(prk, "auth"); room id = Expand(prk, "relay room id", 16), the
-//   only thing a relay sees (it cannot get the code or k_auth back from it). A link's keys: HKDF over k_auth with both nonces as the salt.
+//   only thing a relay sees (it cannot get the code or k_auth back from it). A link's keys: HKDF over k_auth with both nonces as the salt, one key
+//   per direction and path; every frame and datagram is sealed with its key and a nonce of a 4-byte label and its u64 sequence number.
 #include "coop_int.h"
 
 // ---------- SHA-256 ----------
@@ -141,11 +142,124 @@ void croom_keys(const char *norm, uint8_t k_auth[32], uint8_t room_id[16]) {
     cwipe(prk, sizeof prk);
 }
 
+// ---------- ChaCha20 (RFC 8439 2.3, 2.4) ----------
+#define ROTL(x, n) ((x) << (n) | (x) >> (32 - (n)))
+#define QR(a, b, c, d) (a += b, d ^= a, d = ROTL(d, 16), c += d, b ^= c, b = ROTL(b, 12), a += b, d ^= a, d = ROTL(d, 8), c += d, b ^= c, b = ROTL(b, 7))
+static void cc_block(const uint32_t key[8], uint32_t ctr, const uint8_t nonce[12], uint8_t out[64]) {
+    uint32_t s[16] = {0x61707865, 0x3320646e, 0x79622d32, 0x6b206574, key[0], key[1], key[2], key[3], key[4], key[5], key[6], key[7], ctr,
+                      get32(nonce), get32(nonce + 4), get32(nonce + 8)}, x[16];
+    memcpy(x, s, sizeof x);
+    for (int i = 0; i < 10; i++) {
+        QR(x[0], x[4], x[8], x[12]); QR(x[1], x[5], x[9], x[13]); QR(x[2], x[6], x[10], x[14]); QR(x[3], x[7], x[11], x[15]);
+        QR(x[0], x[5], x[10], x[15]); QR(x[1], x[6], x[11], x[12]); QR(x[2], x[7], x[8], x[13]); QR(x[3], x[4], x[9], x[14]);
+    }
+    for (int i = 0; i < 16; i++) put32(out + 4 * i, x[i] + s[i]);
+    cwipe(x, sizeof x); cwipe(s, sizeof s);
+}
+static void cc_xor(const uint32_t key[8], uint32_t ctr, const uint8_t nonce[12], const uint8_t *in, uint8_t *out, size_t n) {   // in may be out
+    uint8_t ks[64];
+    while (n) {
+        cc_block(key, ctr++, nonce, ks);
+        size_t k = n < 64 ? n : 64;
+        for (size_t i = 0; i < k; i++) out[i] = in[i] ^ ks[i];
+        in += k; out += k; n -= k;
+    }
+    cwipe(ks, sizeof ks);
+}
+
+// ---------- Poly1305 (RFC 8439 2.5): 26-bit limbs, 64-bit products ----------
+typedef struct { uint32_t r[5], h[5], pad[4]; uint8_t buf[16]; size_t n; } cpoly;
+static void poly_init(cpoly *p, const uint8_t key[32]) {
+    p->r[0] = get32(key) & 0x3ffffff;           p->r[1] = get32(key + 3) >> 2 & 0x3ffff03; p->r[2] = get32(key + 6) >> 4 & 0x3ffc0ff;
+    p->r[3] = get32(key + 9) >> 6 & 0x3f03fff;  p->r[4] = get32(key + 12) >> 8 & 0x00fffff;   // r clamped
+    for (int i = 0; i < 5; i++) p->h[i] = 0;
+    for (int i = 0; i < 4; i++) p->pad[i] = get32(key + 16 + 4 * i);
+    p->n = 0;
+}
+static void poly_blocks(cpoly *p, const uint8_t *m, size_t bytes, uint32_t hibit) {   // whole 16-byte blocks; hibit 1 << 24 (the 2^128 bit), 0 for a padded last one
+    const uint32_t r0 = p->r[0], r1 = p->r[1], r2 = p->r[2], r3 = p->r[3], r4 = p->r[4], s1 = r1 * 5, s2 = r2 * 5, s3 = r3 * 5, s4 = r4 * 5;
+    uint32_t h0 = p->h[0], h1 = p->h[1], h2 = p->h[2], h3 = p->h[3], h4 = p->h[4];
+    for (; bytes >= 16; m += 16, bytes -= 16) {
+        h0 += get32(m) & 0x3ffffff; h1 += get32(m + 3) >> 2 & 0x3ffffff; h2 += get32(m + 6) >> 4 & 0x3ffffff; h3 += get32(m + 9) >> 6 & 0x3ffffff;
+        h4 += get32(m + 12) >> 8 | hibit;
+        uint64_t d0 = (uint64_t)h0 * r0 + (uint64_t)h1 * s4 + (uint64_t)h2 * s3 + (uint64_t)h3 * s2 + (uint64_t)h4 * s1;
+        uint64_t d1 = (uint64_t)h0 * r1 + (uint64_t)h1 * r0 + (uint64_t)h2 * s4 + (uint64_t)h3 * s3 + (uint64_t)h4 * s2;
+        uint64_t d2 = (uint64_t)h0 * r2 + (uint64_t)h1 * r1 + (uint64_t)h2 * r0 + (uint64_t)h3 * s4 + (uint64_t)h4 * s3;
+        uint64_t d3 = (uint64_t)h0 * r3 + (uint64_t)h1 * r2 + (uint64_t)h2 * r1 + (uint64_t)h3 * r0 + (uint64_t)h4 * s4;
+        uint64_t d4 = (uint64_t)h0 * r4 + (uint64_t)h1 * r3 + (uint64_t)h2 * r2 + (uint64_t)h3 * r1 + (uint64_t)h4 * r0;
+        uint32_t c = (uint32_t)(d0 >> 26); h0 = (uint32_t)d0 & 0x3ffffff;
+        d1 += c; c = (uint32_t)(d1 >> 26); h1 = (uint32_t)d1 & 0x3ffffff;
+        d2 += c; c = (uint32_t)(d2 >> 26); h2 = (uint32_t)d2 & 0x3ffffff;
+        d3 += c; c = (uint32_t)(d3 >> 26); h3 = (uint32_t)d3 & 0x3ffffff;
+        d4 += c; c = (uint32_t)(d4 >> 26); h4 = (uint32_t)d4 & 0x3ffffff;
+        h0 += c * 5; c = h0 >> 26; h0 &= 0x3ffffff; h1 += c;
+    }
+    p->h[0] = h0; p->h[1] = h1; p->h[2] = h2; p->h[3] = h3; p->h[4] = h4;
+}
+static void poly_update(cpoly *p, const uint8_t *m, size_t n) {
+    if (p->n) {
+        size_t k = 16 - p->n < n ? 16 - p->n : n;
+        memcpy(p->buf + p->n, m, k); p->n += k; m += k; n -= k;
+        if (p->n < 16) return;
+        poly_blocks(p, p->buf, 16, 1u << 24); p->n = 0;
+    }
+    size_t whole = n & ~(size_t)15;
+    if (whole) { poly_blocks(p, m, whole, 1u << 24); m += whole; n -= whole; }
+    if (n) { memcpy(p->buf, m, n); p->n = n; }
+}
+static void poly_pad16(cpoly *p) { if (p->n) { memset(p->buf + p->n, 0, 16 - p->n); poly_blocks(p, p->buf, 16, 1u << 24); p->n = 0; } }   // AEAD's zero padding
+static void poly_final(cpoly *p, uint8_t mac[16]) {
+    if (p->n) { p->buf[p->n] = 1; memset(p->buf + p->n + 1, 0, 15 - p->n); poly_blocks(p, p->buf, 16, 0); }
+    uint32_t h0 = p->h[0], h1 = p->h[1], h2 = p->h[2], h3 = p->h[3], h4 = p->h[4], c;
+    c = h1 >> 26; h1 &= 0x3ffffff; h2 += c; c = h2 >> 26; h2 &= 0x3ffffff; h3 += c; c = h3 >> 26; h3 &= 0x3ffffff;
+    h4 += c; c = h4 >> 26; h4 &= 0x3ffffff; h0 += c * 5; c = h0 >> 26; h0 &= 0x3ffffff; h1 += c;
+    uint32_t g0 = h0 + 5, g1, g2, g3, g4;   // h - p, kept when h >= p (constant time)
+    c = g0 >> 26; g0 &= 0x3ffffff; g1 = h1 + c; c = g1 >> 26; g1 &= 0x3ffffff; g2 = h2 + c; c = g2 >> 26; g2 &= 0x3ffffff;
+    g3 = h3 + c; c = g3 >> 26; g3 &= 0x3ffffff; g4 = h4 + c - (1u << 26);
+    uint32_t mask = (g4 >> 31) - 1;
+    h0 = (h0 & ~mask) | (g0 & mask); h1 = (h1 & ~mask) | (g1 & mask); h2 = (h2 & ~mask) | (g2 & mask); h3 = (h3 & ~mask) | (g3 & mask); h4 = (h4 & ~mask) | (g4 & mask);
+    h0 = h0 | h1 << 26; h1 = h1 >> 6 | h2 << 20; h2 = h2 >> 12 | h3 << 14; h3 = h3 >> 18 | h4 << 8;
+    uint64_t f = (uint64_t)h0 + p->pad[0]; put32(mac, (uint32_t)f);
+    f = (uint64_t)h1 + p->pad[1] + (f >> 32); put32(mac + 4, (uint32_t)f);
+    f = (uint64_t)h2 + p->pad[2] + (f >> 32); put32(mac + 8, (uint32_t)f);
+    f = (uint64_t)h3 + p->pad[3] + (f >> 32); put32(mac + 12, (uint32_t)f);
+    cwipe(p, sizeof *p);
+}
+void cpoly1305(const uint8_t key[32], const uint8_t *m, size_t n, uint8_t mac[16]) { cpoly p; poly_init(&p, key); poly_update(&p, m, n); poly_final(&p, mac); }
+void cchacha20(const uint8_t key[32], uint32_t ctr, const uint8_t nonce[12], const uint8_t *in, uint8_t *out, size_t n) {
+    caead a; caead_key(&a, key); cc_xor(a.k, ctr, nonce, in, out, n); cwipe(&a, sizeof a);
+}
+
+// ---------- AEAD_CHACHA20_POLY1305 (RFC 8439 2.8) ----------
+void caead_key(caead *a, const uint8_t key[32]) { for (int i = 0; i < 8; i++) a->k[i] = get32(key + 4 * i); }
+static void aead_tag(const caead *a, const uint8_t nonce[12], const uint8_t *ad, size_t adn, const uint8_t *ct, size_t n, uint8_t tag[16]) {
+    uint8_t otk[64], len[16]; cpoly p;
+    cc_block(a->k, 0, nonce, otk);   // the one-time Poly1305 key: block 0's first 32 bytes
+    poly_init(&p, otk);
+    poly_update(&p, ad, adn); poly_pad16(&p); poly_update(&p, ct, n); poly_pad16(&p);
+    put64(len, adn); put64(len + 8, n); poly_update(&p, len, 16);
+    poly_final(&p, tag);
+    cwipe(otk, sizeof otk);
+}
+void caead_seal(const caead *a, const uint8_t nonce[12], const uint8_t *ad, size_t adn, const uint8_t *in, uint8_t *out, size_t n, uint8_t tag[CAUTH_TAG]) {
+    cc_xor(a->k, 1, nonce, in, out, n);
+    aead_tag(a, nonce, ad, adn, out, n, tag);
+}
+int caead_open(const caead *a, const uint8_t nonce[12], const uint8_t *ad, size_t adn, const uint8_t *in, uint8_t *out, size_t n, const uint8_t tag[CAUTH_TAG]) {
+    uint8_t t[16];
+    aead_tag(a, nonce, ad, adn, in, n, t);
+    int ok = cct_eq(t, tag, 16);
+    cwipe(t, sizeof t);
+    if (ok) cc_xor(a->k, 1, nonce, in, out, n);   // nothing is decrypted before the tag holds
+    return ok;
+}
+void cauth_nonce(uint8_t n[12], uint32_t label, uint64_t seq) { put32(n, label); put64(n + 4, seq); }
+
 // ---------- a link's handshake and keys ----------
 // The station proves the code first and the host answers only after checking it, so a stranger who dials a host learns nothing it could guess
 // the code from offline. Both proofs bind both nonces; the station's also binds its HELLO (platform and Uid)
 void cauth_proof(const uint8_t k_auth[32], int host, const uint8_t ns[16], const uint8_t nh[16], const uint8_t *hello, size_t hn, uint8_t out[32]) {
-    static const char ls[] = "PKP3 station proof", lh[] = "PKP3 host proof";
+    static const char ls[] = "PKP4 station proof", lh[] = "PKP4 host proof";
     chmac k; csha s; chmac_key(&k, k_auth, 32); chmac_start(&k, &s);
     if (host) csha_update(&s, lh, sizeof lh - 1); else csha_update(&s, ls, sizeof ls - 1);
     csha_update(&s, ns, 16); csha_update(&s, nh, 16);
@@ -157,28 +271,20 @@ void cauth_link_keys(conn *c, const uint8_t k_auth[32], const uint8_t ns[16], co
     uint8_t salt[32], prk[32], k[32];
     memcpy(salt, ns, 16); memcpy(salt + 16, nh, 16);
     chkdf_extract(salt, 32, k_auth, 32, prk);
-    // each direction and each path its own key: a frame cannot be reflected back or replayed as a datagram
-    chkdf_expand(prk, host ? "tcp h2s" : "tcp s2h", 7, k, 32); chmac_key(&c->ktx, k, 32);
-    chkdf_expand(prk, host ? "tcp s2h" : "tcp h2s", 7, k, 32); chmac_key(&c->krx, k, 32);
-    chkdf_expand(prk, host ? "udp h2s" : "udp s2h", 7, k, 32); chmac_key(&c->kutx, k, 32);
-    chkdf_expand(prk, host ? "udp s2h" : "udp h2s", 7, k, 32); chmac_key(&c->kurx, k, 32);
+    // each direction and each path its own key (and nonce label): a frame cannot be reflected back or replayed as a datagram
+    chkdf_expand(prk, host ? "p4 tcp h2s" : "p4 tcp s2h", 10, k, 32); caead_key(&c->ktx, k);
+    chkdf_expand(prk, host ? "p4 tcp s2h" : "p4 tcp h2s", 10, k, 32); caead_key(&c->krx, k);
+    chkdf_expand(prk, host ? "p4 udp h2s" : "p4 udp s2h", 10, k, 32); caead_key(&c->kutx, k);
+    chkdf_expand(prk, host ? "p4 udp s2h" : "p4 udp h2s", 10, k, 32); caead_key(&c->kurx, k);
+    c->ltx = host ? CAUTH_L_FH2S : CAUTH_L_FS2H; c->lrx = host ? CAUTH_L_FS2H : CAUTH_L_FH2S;
+    c->lutx = host ? CAUTH_L_DH2S : CAUTH_L_DS2H; c->lurx = host ? CAUTH_L_DS2H : CAUTH_L_DH2S;
     c->seq_tx = c->seq_rx = 0; c->useq_tx = 0; c->useq_max = 0; c->uwin = 0;
     c->keyed = 1;
-    cwipe(prk, sizeof prk); cwipe(k, sizeof k);
+    cwipe(prk, sizeof prk); cwipe(k, sizeof k); cwipe(salt, sizeof salt);
 }
-// A TCP frame's tag: the first 16 bytes of HMAC(key, seq || length || type || body). seq is each direction's frame count since the keys were made,
-// known to both ends and never sent, so a frame dropped, repeated or moved fails the next check
-void cauth_frame_tag(const chmac *k, uint64_t seq, const uint8_t *hdr5, const uint8_t *body, size_t n, uint8_t tag[CAUTH_TAG]) {
-    uint8_t sq[8], t[32]; csha s;
-    put64(sq, seq);
-    chmac_start(k, &s); csha_update(&s, sq, 8); csha_update(&s, hdr5, 5); if (n) csha_update(&s, body, n); chmac_end(k, &s, t);
-    memcpy(tag, t, CAUTH_TAG);
-}
-// A datagram's tag: over its whole header (with its sequence number) and body
-void cauth_udp_tag(const chmac *k, const uint8_t *pkt, size_t n, uint8_t tag[CAUTH_TAG]) {
-    uint8_t t[32]; csha s;
-    chmac_start(k, &s); csha_update(&s, pkt, n); chmac_end(k, &s, t);
-    memcpy(tag, t, CAUTH_TAG);
+void cauth_wipe(conn *c) {   // a link's keys and handshake state, when it closes
+    cwipe(&c->ktx, sizeof c->ktx); cwipe(&c->krx, sizeof c->krx); cwipe(&c->kutx, sizeof c->kutx); cwipe(&c->kurx, sizeof c->kurx);
+    cwipe(c->ns, sizeof c->ns); cwipe(c->nh, sizeof c->nh); cwipe(c->rtok, sizeof c->rtok); c->keyed = 0;
 }
 // Datagrams arrive unordered: a 64-packet window below the highest sequence number seen; a number seen before or older than the window is refused
 int cauth_replay_ok(uint64_t *max, uint64_t *win, uint64_t seq) {
@@ -188,4 +294,27 @@ int cauth_replay_ok(uint64_t *max, uint64_t *win, uint64_t seq) {
     if (d >= 64 || (*win >> d & 1)) return 0;
     *win |= 1ull << d;
     return 1;
+}
+
+// ---------- link stats: datagrams lost, from the gaps in their sequence numbers over the last 256 ----------
+void closs_seen(closs *l, uint64_t seq) {
+    if (!seq) return;
+    if (!l->hi) { l->hi = l->first = seq; l->bits[0] = 1; l->bits[1] = l->bits[2] = l->bits[3] = 0; return; }
+    if (seq > l->hi) {   // shift the window up: bit i is hi - i
+        uint64_t d = seq - l->hi;
+        if (d >= 256) { l->bits[0] = 1; l->bits[1] = l->bits[2] = l->bits[3] = 0; }
+        else {
+            for (; d >= 64; d -= 64) { l->bits[3] = l->bits[2]; l->bits[2] = l->bits[1]; l->bits[1] = l->bits[0]; l->bits[0] = 0; }
+            if (d) { for (int i = 3; i > 0; i--) l->bits[i] = l->bits[i] << d | l->bits[i - 1] >> (64 - d); l->bits[0] <<= d; }
+            l->bits[0] |= 1;
+        }
+        l->hi = seq;
+    } else if (l->hi - seq < 256) { uint64_t d = l->hi - seq; l->bits[d / 64] |= 1ull << (d % 64); }
+    if (seq < l->first) l->first = seq;
+}
+int closs_permille(const closs *l) {
+    if (!l->hi) return 0;
+    uint64_t span = l->hi - l->first + 1; int got = 0, n = span < 256 ? (int)span : 256;
+    for (int i = 0; i < n; i++) got += (int)(l->bits[i / 64] >> (i % 64) & 1);
+    return (n - got) * 1000 / n;
 }

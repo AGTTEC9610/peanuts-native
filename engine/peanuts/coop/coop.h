@@ -4,8 +4,9 @@
 // and `disc` (DNS-SD on the LAN: Apple dns_sd, Windows DnsService*, nothing elsewhere).
 // BSD sockets (macOS, iOS, Android, Linux) or Winsock (Windows). Every entry point is thread-safe; each node has one lock and one I/O thread.
 // Peers are loopback or LAN addresses, configured by DM_COOP / DM_COOP_TCP / DM_UID; internet play is an
-// explicit opt-in (DM_COOP_INTERNET=1): every link proves the host's room code and every frame and datagram carries a tag (coop_auth.c), but
-// nothing is encrypted. DM_COOP_RELAY names a relay players host themselves (tools/coop-relay).
+// explicit opt-in (DM_COOP_INTERNET=1, in a build with COOP_INTERNET_PLAY): links to a room whose code a station has speak coop protocol 4, which
+// proves the room code and encrypts every frame and datagram (ChaCha20-Poly1305, coop_auth.c); the LAN's protocol 2 stays for LAN players without
+// it. DM_COOP_RELAY names the relay an online room opens at.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -48,12 +49,13 @@ typedef struct coop_cfg {
     uint64_t lcid;       // LocalCommunicationId that replaces the SDK's -1 ("this application") in NetworkConfig, ScanFilter and Connect; 0: keep -1
     uint8_t platform;    // NodeInfo.Platform (1: Switch 2)
     int tcp_only;        // game datagrams over the control link instead of UDP
-    // internet play (coop_cfg_parse_ex): every link proves the room code, frames and datagrams carry tags
-    int auth;            // 1: internet play (coop protocol 3); 0: LAN links
-    char room[COOP_ROOM_LEN + 1];   // the room code, normalized (coop_room_normalize)
-    int room_new;        // the code was made here (the host shows it: coop_env_node logs it)
-    uint32_t relay_ip;   // the relay, host order (0: none): auto hosts through it while the game hosts and joins its room while the game scans
+    // internet play (coop_cfg_parse_ex): links with a room code speak protocol 4 (the code proven, everything encrypted)
+    int auth;            // 1: internet play (coop protocol 4 besides 2); 0: LAN links only
+    char room[COOP_ROOM_LEN + 1];   // the room code, normalized (coop_room_normalize): an auto node's own (hosting), join's the host's
+    int room_new;        // the code was made here
+    uint32_t relay_ip;   // the relay, host order (0: none): an auto node's room opens there while the game hosts and access lets the internet in
     uint16_t relay_port;
+    int access;          // COOP_ACCESS_*: who may join this node's room (coop_online_set changes it while the game runs)
     coop_hooks hooks;
 } coop_cfg;
 
@@ -71,8 +73,28 @@ void coop_room_new(char out[COOP_ROOM_LEN + 1]);   // 80 bits from the system's 
 void coop_room_format(const char *norm, char out[COOP_ROOM_SHOWN]);
 // The process's node from DM_COOP / DM_UID, created on first call (thread-safe); NULL when DM_COOP is unset, off or invalid (logged once).
 // DM_COOP_TCP=1 sets tcp_only (game datagrams over the control link: a TCP-only path such as an SSH tunnel; a station's choice, the host follows it).
-// DM_COOP_INTERNET=1, DM_COOP_ROOM=<code>, DM_COOP_RELAY=<IPv4>[:<port>]: internet play (coop_cfg_parse_ex); a host's new room code is logged.
+// DM_COOP_INTERNET=1, DM_COOP_ROOM=<code>, DM_COOP_RELAY=<IPv4>[:<port>], DM_COOP_ACCESS=lan|code|public: internet play (coop_cfg_parse_ex). No
+// log line ever holds a room code or a key.
 coop_node *coop_env_node(const coop_hooks *hooks);
+// Who may join a node's room. LAN: players on this network (protocol 2, or 4 with the code); CODE: also anyone with the code, through the relay
+// or directly; PUBLIC: the same, but only through the relay (the room is listed: nobody learns the host's address). COOP_ONLINE_HIDE: no direct path
+// for this device (host or station): every online link stays on the relay
+enum { COOP_ACCESS_LAN, COOP_ACCESS_CODE, COOP_ACCESS_PUBLIC };
+#define COOP_ONLINE_HIDE 1
+int coop_access_parse(const char *s);   // "lan", "code", "public" (or 0, 1, 2) -> COOP_ACCESS_*, -1 otherwise
+// At once for new joins (players in the room stay): the relay room is open while access is CODE or PUBLIC (internet play with a relay, while
+// the game hosts). No direct path is tried before the first call. 0, or -1 without a node, -2 for a bad access or flag
+int coop_online_set(coop_node *n, int access, int flags);
+// Player IDs (Uids as DM_UID gives them, 16 bytes as they lie in memory) refused at JOIN (the station's Connect gets CONNECT_REJECTED) and at a
+// resume; the set replaces the last one, count 0 clears it. Players in the room stay (the app removes them itself). Kept count (at most
+// BLOCK_MAX, 256), -1 without a node
+int coop_block_set(coop_node *n, const uint8_t (*uids)[16], int count);
+// Online rooms for an auto node's station (internet play): each a room code, its relay and, optionally, the room's NetworkInfo from the lobby. With
+// the NetworkInfo (checked as a host's would be), a scan lists the room without a link and Connect dials the relay; without it (a code typed
+// in), the room is dialled while the game looks, as a LAN host is. The set replaces the last one, count 0 forgets them; a room the station is in
+// stays until it leaves. Returns how many are kept (at most 8), -1 without a node, -2 without internet play
+typedef struct coop_room { char code[COOP_ROOM_LEN + 1]; uint32_t relay_ip; uint16_t relay_port; const uint8_t *info; } coop_room;
+int coop_rooms_set(coop_node *n, const coop_room *rooms, int count);
 // The Uid DM_UID names when DM_COOP is set: 1 and out filled, else 0 (the host keeps its constant).
 int coop_env_uid(uint8_t out[16]);
 
@@ -80,6 +102,9 @@ int coop_env_uid(uint8_t out[16]);
 // An auto node's station dials them while the game scans, as DNS-SD's. names[i] tells hosts apart (the service name), ips host order; the set replaces the
 // last one, count 0 forgets them. Hosts outside the LAN scope and bad names are left out. Returns how many are kept (at most 16), -1 without a node
 int coop_disc_set(coop_node *n, const char *const *names, const uint32_t *ips, const uint16_t *ports, int count);
+// The same with each host's room code from its beacon (codes[i] NULL or "": none): with internet play, the station speaks protocol 4 to a host
+// whose code it has (encrypted, and resumable through the relay), else protocol 2. A code that is not 16 symbols is ignored, the host kept
+int coop_disc_set_ex(coop_node *n, const char *const *names, const uint32_t *ips, const uint16_t *ports, const char *const *codes, int count);
 
 coop_node *coop_create(const coop_cfg *c);
 void coop_destroy(coop_node *n);
@@ -101,6 +126,10 @@ typedef struct coop_stats {
     uint64_t bad_tag;       // frames and datagrams whose tag did not verify (changed, replayed in a stream, another key): link closed or dropped
     uint64_t replays;       // datagrams refused as repeats or older than the window
     int relay_up;           // host: its room is open at the relay
+    uint64_t resumes;       // links resumed (host: stations back on their node; station: back in the room)
+    uint64_t resume_fails;  // resumes refused or given up
+    int direct;             // links whose datagrams go the direct path now
+    int encrypted;          // links that speak protocol 4
 } coop_stats;
 void coop_get_stats(coop_node *n, coop_stats *s);
 
