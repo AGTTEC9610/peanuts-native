@@ -463,7 +463,7 @@ static void host_resume(coop_node *n, conn *c, const uint8_t *tok) {
     // the node moves to c, with new keys (c's handshake), a new UDP token and a new resume token; nothing in the NetworkInfo changes
     c->node = x->node; c->lcv = x->lcv; c->platform = x->platform; memcpy(c->user, x->user, sizeof c->user); c->joined_at = x->joined_at;
     if (c->srtt8 < 0) c->srtt8 = x->srtt8;
-    cplat_random(&c->token, sizeof c->token); cplat_random(c->rtok, sizeof c->rtok); c->has_rtok = 1; c->accept_pending = 0;
+    cplat_random(&c->token, sizeof c->token); cplat_random(c->rtok, sizeof c->rtok); c->has_rtok = 1; c->accept_pending = 0; c->newer = 1;
     unjoin(x);   // the old link goes without a word
     if (x->state == CONN_PARKED) conn_init(n, x, CSOCK_BAD, CONN_FREE); else x->closing = 2;
     uint8_t *m = n->scratch;
@@ -489,6 +489,8 @@ static void host_frame(coop_node *n, conn *c, int type, const uint8_t *b, size_t
         }
         if (len < (proto == MP_PROTO_INET ? MP_HELLO4_LEN : MP_HELLO_LEN)) { bad_input(n, c, "a link from", "a short HELLO"); return; }
         c->proto = proto; c->platform = b[6]; memcpy(c->uid, b + 7, 16);
+        size_t hl = proto == MP_PROTO_INET ? MP_HELLO4_LEN : MP_HELLO_LEN;   // a flags byte after it from newer builds (older hosts read past it)
+        c->newer = proto == MP_PROTO_INET || (len > hl && (b[hl] & MP_HELLO_F_RESUME));
         if (proto == MP_PROTO_INET) {   // the station proves the room code before anything else is said
             if (!auth_allowed(n, c)) { c->closing = 2; return; }
             memcpy(c->hello, b + 6, 17); memcpy(c->ns, b + MP_HELLO_LEN, CAUTH_NONCE);
@@ -712,10 +714,12 @@ static uint32_t refuse_code(uint32_t r) {   // a host's REFUSE: only nn::ldn's C
     }
 }
 static void station_hello(coop_node *n, peer *p, conn *c) {   // the link is up (or the relay paired it): HELLO in this link's protocol
-    uint8_t h[MP_HELLO4_LEN]; put32(h, MP_MAGIC); put16(h + 4, (uint32_t)c->proto); h[6] = n->cfg.platform; memcpy(h + 7, n->cfg.uid, 16);
+    uint8_t h[MP_HELLO4_LEN + 1]; put32(h, MP_MAGIC); put16(h + 4, (uint32_t)c->proto); h[6] = n->cfg.platform; memcpy(h + 7, n->cfg.uid, 16);
     if (c->proto == MP_PROTO_INET) { memcpy(c->hello, h + 6, 17); cplat_random(c->ns, CAUTH_NONCE); memcpy(h + MP_HELLO_LEN, c->ns, CAUTH_NONCE); }
+    size_t hl = c->proto == MP_PROTO_INET ? MP_HELLO4_LEN : MP_HELLO_LEN;
+    h[hl] = MP_HELLO_F_RESUME;   // this build comes back after a drop: the host keeps its place
     c->state = CONN_HELLO; c->opened = cplat_now_ms();
-    cmp_send_frame(n, c, M_HELLO, h, c->proto == MP_PROTO_INET ? MP_HELLO4_LEN : MP_HELLO_LEN);
+    cmp_send_frame(n, c, M_HELLO, h, hl + 1);
     (void)p;
 }
 static void station_give_up(coop_node *n, const char *why) {   // a resume that cannot work: lost as before the resume existed
@@ -999,7 +1003,7 @@ static void x_read(coop_node *n) {
 // A host's station link that went down: the node keeps its place for the station to come back (RESUME_MS from its last word); the game sees nothing
 static int host_park(coop_node *n, conn *c, const char *why) {
     int64_t now = cplat_now_ms(), until = c->last_rx + RESUME_MS;
-    if (c->node <= 0 || !c->has_rtok || c->leaving || c->accept_pending || !n->hosting || n->ls != COOP_LS_AP_CREATED || now >= until) return 0;
+    if (c->node <= 0 || !c->has_rtok || !c->newer || c->leaving || c->accept_pending || !n->hosting || n->ls != COOP_LS_AP_CREATED || now >= until) return 0;
     int node = c->node, proto = c->proto, relay = c->relay; uint8_t uid[16], user[0x30], plat = c->platform, rtok[CAUTH_RTOK]; uint16_t lcv = c->lcv;
     int64_t joined = c->joined_at; int32_t srtt8 = c->srtt8; uint32_t pip = c->peer_ip;
     memcpy(uid, c->uid, 16); memcpy(user, c->user, sizeof user); memcpy(rtok, c->rtok, sizeof rtok);
@@ -1374,7 +1378,7 @@ static void rc_timers(coop_node *n, int64_t now) {
     else if (c->state == CONN_READY && !c->closing) {
         if (now - c->last_tx >= RELAY_PING_MS) {
             uint8_t m[RLY_MSG_LEN] = {0}; put32(m, RLY_MAGIC); m[4] = RLY_PING; conn_raw(c, m, sizeof m); c->last_tx = now;
-            if (!n->rc_ping_at) n->rc_ping_at = now;
+            n->rc_ping_at = now;   // a PONG that never came does not stretch the next sample
         }
         if (now - c->last_rx >= RELAY_TIMEOUT_MS) rc_close(n, "the relay went silent", 0);
     }
@@ -1549,8 +1553,9 @@ int coop_rooms_set(coop_node *n, const coop_room *rooms, int count) {
             peer_code(p, norm);
         }
         snprintf(p->name, sizeof p->name, "online room %d", i + 1);   // logs: never the code
+        if ((int)(p - n->pr) == n->upi) { keep[p - n->pr] = 1; k++; continue; }   // the room this station is in keeps what it had
         p->listed = 0;
-        if (r->info && (int)(p - n->pr) != n->upi) {
+        if (r->info) {
             uint8_t *info = n->scratch; char why[96];
             memcpy(info, r->info, LDN_NETINFO);
             if (cldn_info_sane(info, why, sizeof why)) { memcpy(p->scan_info, info, LDN_NETINFO); p->listed = 1; }
@@ -1560,7 +1565,10 @@ int coop_rooms_set(coop_node *n, const coop_room *rooms, int count) {
     }
     for (int j = 0; j < PEERS; j++) {
         peer *p = &n->pr[j];
-        if (p->used && p->src == PEER_ROOM && !keep[j] && j != n->upi && j != n->join_peer && !p->scan_wait) peer_free(n, p);
+        if (p->used && p->src == PEER_ROOM && !keep[j] && j != n->upi && j != n->join_peer && !p->scan_wait) {
+            if (p->c.state != CONN_FREE) { zap(n, p->c.s); p->c.s = CSOCK_BAD; }   // the app's thread: the I/O thread may be polling it
+            peer_free(n, p);
+        }
     }
     if (k != was) coop_logf(n, "online: %d online room(s) from the app (were %d)", k, was);
     cnode_unlock(n);

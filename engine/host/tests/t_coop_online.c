@@ -470,6 +470,20 @@ int main(int argc, char **argv) {
     CHECK(sawlost, "meanwhile its link line said how long it was lost");
     WAIT_FOR((R_(SR), link_lost(room) == 0), 2000);
     CHECK(xfer(SR, fr, H, fh, pay, 300) && xfer(H, fh, SR, fr, pay, 300), "datagrams again after the resume");
+    // protocol 2 on the LAN resumes too; an older guest (no timed ping, so no resume) is dropped at once as before
+    {
+        uint64_t r0 = st(H).resumes;
+        cnode_lock(S2); cmp_up(S2)->c.closing = 2; cnode_unlock(S2);
+        WAIT_FOR(st(H).resumes > r0, 6000);
+        CHECK(st(H).resumes == r0 + 1 && coop_ldn_state(S2) == COOP_LS_STATION_CONNECTED && xfer(S2, f2, H, fh, pay, 200), "a protocol 2 guest comes back on the LAN");
+        int k = node_of(S2);
+        cnode_lock(H); for (int i = 0; i < HOST_CONNS; i++) if (H->hc[i].node == k) H->hc[i].newer = 0; cnode_unlock(H);
+        cnode_lock(S2); S2->has_rtok = 0; cmp_up(S2)->c.closing = 2; cnode_unlock(S2);   // and, as an older build, it does not try to come back
+        WAIT_FOR(!strstr(R_(H), "\tMara\t"), 1500);
+        CHECK(!strstr(room, "\tMara\t") && !parked(H), "an older guest's node goes at once, nothing parked");
+        coop_ldn_close_station(S2); coop_ldn_open_station(S2);
+        CHECK(join(S2, "Mara") == 0, "it joins again");
+    }
     // the station comes back from another address: its LAN path gone, every other dial goes through the relay
     {
         uint64_t r1 = st(H).resumes;

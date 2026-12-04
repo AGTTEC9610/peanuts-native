@@ -594,11 +594,11 @@ uint32_t coop_ldn_connect(coop_node *n, const void *info, const void *sec, const
         cnode_unlock(n); return COOP_LDN_CONNECT_NOT_FOUND;
     }
     if (p->compat < 0) { coop_logf(n, "ldn: Connect: that host runs another build or other mods"); cnode_unlock(n); return COOP_LDN_CONNECT_REJECTED; }
-    n->join_peer = (int)(p - n->pr);   // an online room listed from the lobby is dialled now (coop_mpnet.c station_timers)
+    n->join_wait = 1; n->join_done = 0; n->join_peer = (int)(p - n->pr);   // an online room listed from the lobby is dialled now (station_timers)
     int64_t until = cplat_now_ms() + (p->listed ? CONNECT_LINK_ROOM_MS : n->cfg.auth ? SCAN_LINK_INET_MS : SCAN_LINK_MS);
     while ((p->c.state != CONN_READY || p->c.closing) && n->io_on && p->used && cplat_now_ms() < until) cldn_wait(n, 2000000);
-    if (!p->used || p->c.state != CONN_READY || p->c.closing) { n->join_peer = -1; cnode_unlock(n); return COOP_LDN_CONNECT_NOT_FOUND; }
-    if (p->compat < 0) { n->join_peer = -1; coop_logf(n, "ldn: Connect: that host runs another build or other mods"); cnode_unlock(n); return COOP_LDN_CONNECT_REJECTED; }
+    if (!p->used || p->c.state != CONN_READY || p->c.closing) { n->join_wait = 0; n->join_peer = -1; cnode_unlock(n); return COOP_LDN_CONNECT_NOT_FOUND; }
+    if (p->compat < 0) { n->join_wait = 0; n->join_peer = -1; coop_logf(n, "ldn: Connect: that host runs another build or other mods"); cnode_unlock(n); return COOP_LDN_CONNECT_REJECTED; }
     cldn_ident(n);   // cheats may have changed since the scan
     uint8_t m[MP_JOIN_LEN];
     memcpy(m, info, 0x20);

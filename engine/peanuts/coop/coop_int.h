@@ -150,6 +150,7 @@ typedef struct conn {
     uint8_t rtok[CAUTH_RTOK]; int has_rtok;   // the resume token its ACCEPT gave the station
     int64_t joined_at, park_until;
     int leaving;          // LEAVE or KICK said: its node goes with the link, it is never parked
+    int newer;            // the station's HELLO said it resumes (MP_HELLO_F_RESUME, every protocol 4 one): its node is parked; an older one's goes at once
     // link stats: RTT from the timed M_PING / M_PONG (srtt8: ms * 8, smoothed as TCP's), datagrams lost
     int64_t ping_at; int32_t srtt8; closs loss;
     // internet play: the handshake's nonces, then the link's keys (coop_auth.c cauth_link_keys) and sequence numbers
@@ -376,7 +377,8 @@ enum { U_HELLO = 1, U_ACK, U_DGRAM, U_PROBE, U_PROBE_ACK };   // PROBE / PROBE_A
 #define MP_UMAGIC 0x31554350u    // "PCU1"
 #define MP_PROTO 2               // 2: WELCOME, SCAN_RESP and JOIN carry the build and mods fingerprint (the LAN's protocol, Peanuts Local's)
 #define MP_FRAME_MAX 0x4000
-#define MP_HELLO_LEN 23          // magic, protocol, platform, Uid
+#define MP_HELLO_LEN 23          // magic, protocol, platform, Uid (protocol 4: and the nonce); newer builds add a flags byte, which older hosts read past
+#define MP_HELLO_F_RESUME 1      // the flags byte: this station resumes after a drop (M_RESUME)
 #define MP_WELCOME_LEN 32        // magic, protocol, UDP port, build (16 hex digits), mods
 #define MP_IDENT_LEN 24          // build (16 hex digits) + mods (u64)
 #define MP_JOIN_LEN (0x5A + MP_IDENT_LEN)   // NetworkId 0x20, UserConfig 0x30, version u16, passphrase hash u64, identity

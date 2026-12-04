@@ -58,7 +58,9 @@ Peanuts Co-op carries a game's local wireless mode between devices on the same n
 - **Resume.** A host gives each station a resume token in ACCEPT. A station whose link is silent for 2 s dials again at once (its room's
   relay, or with a code every other try through the relay: it may have left the network) and asks for its node with the token; the host
   kept the node's place for 10 s and gives it back on new keys, and the game sees nothing. A station removed or blocked meanwhile learns it
-  when it comes back. After 10 s it is lost as before.
+  when it comes back. After 10 s it is lost as before. Only stations whose HELLO says they resume (a flags byte older hosts read past) have their place kept;
+  an older guest's node goes when its link does. On protocol 2 the token travels in clear, as everything there does: anyone on the LAN can
+  join such a room anyway.
 - **Direct path.** For a room with a code (not one open to everyone), when neither end hides its address, the relay tells each end the
   other's public UDP endpoint (`X_PEER`), both send sealed probes, and once one is answered the datagrams go end to end; the control link
   stays on the relay, and after 2 s without direct traffic the datagrams go through the relay again.
