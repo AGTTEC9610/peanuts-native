@@ -91,6 +91,19 @@ public final class Bridge {
     public static native int localHosts(String spec);
     /** localHosts, -1 when the host has no such entry point (an older libnxhost, not loaded yet) */
     public static int localHostsSafe(String spec) { try { return localHosts(spec); } catch (UnsatisfiedLinkError e) { return -1; } }
+    /** Peanuts Online: who can join this device's room now, OnlinePrefs.ACCESS_* (0 this Wi-Fi only, 1 friends with the code, 2 everyone), flags OnlinePrefs.FLAG_HIDE; 0, or below 0 */
+    public static native int onlineSet(int access, int flags);
+    /** Peanuts Online: the blocked player IDs, one 32-digit hex ID per line (BlockList.ids); "" none. How many are kept, or below 0 */
+    public static native int onlineBlock(String uids);
+    /** Peanuts Online: the online rooms for the game's room list, "&lt;code&gt; TAB &lt;relay a.b.c.d:port&gt; TAB &lt;NetworkInfo base64&gt;" lines; "" forgets them. Kept, or -1 */
+    public static native int onlineRooms(String spec);
+    /** Peanuts Online: this device's open room's NetworkInfo as base64 for the lobby; "" without one */
+    public static native String onlineNetinfo();
+    /** onlineSet, -1 when the host has no such entry point (an older libnxhost, not loaded yet) */
+    public static int onlineSetSafe(int access, int flags) { try { return onlineSet(access, flags); } catch (UnsatisfiedLinkError e) { return -1; } }
+    public static int onlineBlockSafe(String uids) { try { return onlineBlock(uids); } catch (UnsatisfiedLinkError e) { return -1; } }
+    public static int onlineRoomsSafe(String spec) { try { return onlineRooms(spec); } catch (UnsatisfiedLinkError e) { return -1; } }
+    public static String onlineNetinfoSafe() { try { return onlineNetinfo(); } catch (UnsatisfiedLinkError e) { return ""; } }
     /** localRoom() parsed; RoomState.NONE when there is no room or the host has no such entry point (an older libnxhost, not loaded yet) */
     public static dev.peanuts.local.RoomState localRoomSafe() {
         try { return dev.peanuts.local.RoomState.parse(localRoom()); } catch (UnsatisfiedLinkError e) { return dev.peanuts.local.RoomState.NONE; }
