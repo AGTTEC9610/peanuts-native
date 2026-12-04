@@ -42,7 +42,16 @@ public final class ConsentPage {
             if (after != null) after.run();
         }));
         p.button(p.keys, "B", OnlineText.NOT_NOW, PUi.Kind.TONAL, Feel.button(v -> p.close()));
-        p.show(on);
+        show(p, on);
+    }
+
+    /**
+     * Shows a page with its first focus on first, also when its window opens in touch mode (seen on the AYN Thor: nothing had the focus, and the first D-pad
+     * press went to the first view, Back): first is the window's default focus, which the first press out of touch mode takes
+     */
+    static void show(LocalPage p, View first) {
+        if (first != null) first.setFocusedByDefault(true);
+        p.show(first);
     }
 
     /** A WHO SEES WHAT row: its icon, who or what in bold, and what they see; one sentence for TalkBack */
@@ -64,7 +73,7 @@ public final class ConsentPage {
         t.setPadding(0, PUi.dp(a, 3), 0, 0);
         words.addView(t);
         r.addView(words, PUi.weight());
-        r.setScreenReaderFocusable(true);
+        r.setFocusable(true);   // a focus stop, so the D-pad scrolls the column to the rows under the fold (the Thor's top screen shows two of the three)
         r.setContentDescription(who + ". " + what);
         return r;
     }

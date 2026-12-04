@@ -57,7 +57,7 @@ public final class BlockedPage {
             list.addView(row[0]);
         }
         shown.run();
-        p.show(list.getChildCount() > 0 ? list.getChildAt(0) : null);
+        ConsentPage.show(p, list.getChildCount() > 0 ? list.getChildAt(0) : back);
     }
 
     /** One blocked player: the initial on the tint, the name (cut short with an ellipsis), Unblock at the end; the whole row unblocks */

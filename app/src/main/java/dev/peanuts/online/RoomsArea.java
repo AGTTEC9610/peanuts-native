@@ -128,6 +128,7 @@ public final class RoomsArea {
             if (said[0] != null) said[0].run();
         });
         sw.view.setOnClickListener(v -> sw.toggle.toggle());
+        oneSwitch(sw);
         card.addView(sw.view);
         card.addView(whoRow.view);
         usable(whoRow.view, OnlinePrefs.allowed(a, titleId));
@@ -147,8 +148,7 @@ public final class RoomsArea {
         check.value.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);   // TalkBack reads the result when it comes
         java.util.function.Consumer<String> shows = line -> {   // null: a check runs
             boolean busy = line == null;
-            wait.setVisibility(busy ? View.VISIBLE : View.GONE);
-            check.view.setEnabled(!busy);
+            wait.setVisibility(busy ? View.VISIBLE : View.GONE);   // the row stays enabled, so the focus stays on it: a press while it runs does nothing
             if (!busy) check.value(line);
             check.view.setContentDescription(OnlineText.CHECK + (busy || line.isEmpty() ? "" : ". " + line));
         };
@@ -168,6 +168,7 @@ public final class RoomsArea {
         Runnable[] said = new Runnable[1];
         hide.toggle(a, OnlinePrefs.hide(a), (b, on) -> { Feel.toggled(b, on); OnlinePrefs.setHide(a, on); if (said[0] != null) said[0].run(); });
         hide.view.setOnClickListener(v -> hide.toggle.toggle());
+        oneSwitch(hide);
         card.addView(hide.view);
         at.explain(check.view, "signal", OnlineText.CHECK, OnlineText.CHECK_HELP, null);
         said[0] = at.explain(hide.view, "shield", OnlineText.HIDE, OnlineText.HIDE_LINE + " " + OnlineText.HIDE_HELP, hide.toggle);
@@ -215,7 +216,7 @@ public final class RoomsArea {
         });
         PUi.add(p.main, cards, 4);
         p.backButton(p.keys);
-        p.show(cards.findViewWithTag(WhoCards.CHOSEN));
+        ConsentPage.show(p, cards.findViewWithTag(WhoCards.CHOSEN));
     }
 
     /** A row of the area: its Peanuts icon on the tile, its title; the click set by the caller */
@@ -223,6 +224,19 @@ public final class RoomsArea {
         PUi.Setting r = new PUi.Setting(a, "", title, l);
         Icons.tile((TextView) r.view.getChildAt(0), icon);
         return r;
+    }
+
+    /** A switch row is one stop for TalkBack, read as a switch with its title, its line and whether it is on (the switch itself is not a stop of its own) */
+    private static void oneSwitch(PUi.Setting r) {
+        r.toggle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        r.view.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(Switch.class.getName());
+                info.setCheckable(true);
+                info.setChecked(r.toggle.isChecked());
+            }
+        });
     }
 
     /** A row that does nothing now (Who can join while the game's rooms stay on this Wi-Fi): faded, skipped by the D-pad, still read by TalkBack */

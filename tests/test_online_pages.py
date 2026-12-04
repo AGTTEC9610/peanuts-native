@@ -54,7 +54,9 @@ class Consent(unittest.TestCase):
         self.assertIn('p.button(p.keys, "B", OnlineText.NOT_NOW, PUi.Kind.TONAL, Feel.button(v -> p.close()));', c, 'Not now changes nothing')
         self.assertIn('if (OnlinePrefs.consent(a)) { if (after != null) after.run(); return; }', c, 'asked once per device')
         self.assertIn('new LocalPage(a, OnlineText.CONSENT_TITLE, OnlineText.CONSENT_SUB, true)', c, 'two panes on a wide landscape screen')
-        self.assertIn('p.show(on);', c, 'Turn on has the first focus: A presses it')
+        self.assertIn('show(p, on);', c, 'Turn on has the first focus: A presses it')
+        self.assertIn('if (first != null) first.setFocusedByDefault(true);', c, 'the first press out of touch mode takes the main button, not Back')
+        self.assertIn('r.setFocusable(true);', c, 'the D-pad reaches the rows under the fold')
 
     def test_never_at_a_game_start(self):
         # the page opens only from a press: the tile, the area's switch and Check connection, Settings' switch (and the quick menu's row, online-ingame's)
@@ -139,7 +141,7 @@ class Pages(unittest.TestCase):
         w = src('WhoCards.java')
         self.assertIn('info.setClassName(android.widget.RadioButton.class.getName());', w, 'a card reads as a radio button')
         self.assertIn('r.setFocusable(true);', w)
-        self.assertIn('p.show(cards.findViewWithTag(WhoCards.CHOSEN));', src('RoomsArea.java'), 'the chosen card has the first focus')
+        self.assertIn('ConsentPage.show(p, cards.findViewWithTag(WhoCards.CHOSEN));', src('RoomsArea.java'), 'the chosen card has the first focus')
         b = src('BlockedPage.java')
         self.assertIn('r.setContentDescription(OnlineText.blockedSentence(name));', b, 'a row is one sentence')
         self.assertIn('n.setEllipsize(TextUtils.TruncateAt.END);', b, 'a long name is cut, not wrapped')
@@ -148,6 +150,8 @@ class Pages(unittest.TestCase):
         a = src('RoomsArea.java')
         self.assertIn('row.setOnFocusChangeListener((v, has) -> { if (has) say[0].run(); });', a, 'each row explains itself on the second screen')
         self.assertIn("for (View v = now; v != null && v != onlineBody;", src('GamePage.java', UI))
+        self.assertEqual(a.count('oneSwitch('), 3, "both switch rows read as one switch each (seen on the AYN Thor: the row had no words of its own)")
+        self.assertNotIn('check.view.setEnabled(', a, 'Check connection keeps the focus while it runs')
 
     def test_reusable_who_cards(self):
         w = src('WhoCards.java')
