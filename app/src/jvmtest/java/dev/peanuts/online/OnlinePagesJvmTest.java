@@ -51,7 +51,7 @@ public final class OnlinePagesJvmTest {
         eq(OnlineText.checked(true, -1, false), "Today: internet ok, room server not reachable", "server down");
 
         // the room server's host as a test build names it
-        eq(Ping.host(" 192.168.1.20 \n"), "192.168.1.20", "an address");
+        eq(Ping.host(" 203.0.113.20 \n"), "203.0.113.20", "an address (TEST-NET-3)");
         eq(Ping.host("Lobby.Example.org"), "lobby.example.org", "a name");
         eq(Ping.host("host:47620"), null, "no port");
         eq(Ping.host("http://x"), null, "no URL");
