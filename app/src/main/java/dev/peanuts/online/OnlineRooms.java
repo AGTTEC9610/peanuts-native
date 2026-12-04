@@ -16,7 +16,7 @@ import dev.peanuts.local.RoomCompat;
 public final class OnlineRooms {
     private OnlineRooms() {}
 
-    /** The protocol generation the lobby's "peanuts" field carries: rooms of another one cannot be joined (Other Peanuts) */
+    /** The online protocol generation, as the lobby's "peanuts" field carries it ("4"): rooms of another one cannot be joined (Other Peanuts) */
     public static final int PEANUTS = 4;
     public static final int FAR_MS = 150, ROWS = 20;
     /** shortcut: the game's own list takes this many fed rooms for every game; a per-game count when a game is found that shows fewer */
@@ -24,13 +24,12 @@ public final class OnlineRooms {
 
     /** One public room from the lobby (GET /v1/rooms), checked: every field fits or the room is left out (Lobby) */
     public static final class Room {
-        public final String id, title, build, mods, name, code, info;   // build and mods 16 lowercase hex, code 16 symbols, info base64 (may be "")
-        public final int peanuts, count, max, hostMs;                    // hostMs: the host's RTT to the relay, -1 when not known
+        public final String title, build, mods, name, code, info;   // build and mods 16 lowercase hex, code 16 symbols (the room's identity), info base64
+        public final int peanuts, count, max, hostMs;                // peanuts: the protocol, -1 when the lobby's value is none; hostMs: the host's RTT to the relay, -1 not known
         public final boolean closed;
 
-        public Room(String id, String title, String build, String mods, int peanuts, String name, int count, int max, boolean closed, String code, String info,
-                    int hostMs) {
-            this.id = id; this.title = title; this.build = build; this.mods = mods; this.peanuts = peanuts; this.name = name; this.count = count; this.max = max;
+        public Room(String title, String build, String mods, int peanuts, String name, int count, int max, boolean closed, String code, String info, int hostMs) {
+            this.title = title; this.build = build; this.mods = mods; this.peanuts = peanuts; this.name = name; this.count = count; this.max = max;
             this.closed = closed; this.code = code; this.info = info; this.hostMs = hostMs;
         }
 
@@ -46,18 +45,20 @@ public final class OnlineRooms {
     /**
      * A room from the lobby, checked (whatever the lobby sends is untrusted): null when a field does not fit. title must be titleId (the query's); build
      * and mods 16 hex (taken in lower case), code 16 symbols of the module's alphabet, count 0..max, max 1..8, the name 1 to 32 bytes of UTF-8 (control
-     * characters as a space), info empty or a whole NetworkInfo, hostMs 0..60000 (else not known)
+     * characters as a space), info empty or a whole NetworkInfo, hostMs 0..60000 (else not known); peanuts the protocol in digits (anything else: not one
+     * this device speaks)
      */
-    public static Room room(String id, String title, String build, String mods, int peanuts, String name, int count, int max, boolean closed, String code,
+    public static Room room(String title, String build, String mods, String peanuts, String name, int count, int max, boolean closed, String code,
                             String info, int hostMs, String titleId) {
-        if (id == null || !id.matches("[0-9A-Za-z_-]{1,64}") || title == null || !title.matches("[0-9A-Fa-f]{16}") || !title.equalsIgnoreCase(titleId)) return null;
+        if (title == null || !title.matches("[0-9A-Fa-f]{16}") || !title.equalsIgnoreCase(titleId)) return null;
         if (build == null || !build.matches("[0-9A-Fa-f]{16}") || mods == null || !mods.matches("[0-9A-Fa-f]{16}")) return null;
         if (code == null || !code.matches("[0-9A-HJKMNP-TV-Z]{16}") || max < 1 || max > 8 || count < 0 || count > max) return null;
         if (info == null || !(info.isEmpty() || info.length() == INFO_CHARS && info.matches("[A-Za-z0-9+/]+={0,2}"))) return null;
         if (name == null || name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 32) return null;
         String n = name.replaceAll("\\p{Cntrl}", " ").trim();
         if (n.isEmpty()) return null;
-        return new Room(id, title.toUpperCase(Locale.ROOT), build.toLowerCase(Locale.ROOT), mods.toLowerCase(Locale.ROOT), peanuts, n, count, max, closed, code,
+        int p = peanuts != null && peanuts.matches("[0-9]{1,4}") ? Integer.parseInt(peanuts) : -1;
+        return new Room(title.toUpperCase(Locale.ROOT), build.toLowerCase(Locale.ROOT), mods.toLowerCase(Locale.ROOT), p, n, count, max, closed, code,
                 info, hostMs >= 0 && hostMs <= 60000 ? hostMs : -1);
     }
 

@@ -9,7 +9,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 MAIN = REPO / 'app/src/main/java/dev/peanuts'
 JVM = REPO / 'app/src/jvmtest/java/dev/peanuts/online'
-PLAIN = [MAIN / 'online' / f for f in ('OnlineText.java', 'OnlineCode.java', 'OnlineRooms.java', 'OnlineAlerts.java')] + \
+PLAIN = [MAIN / 'online' / f for f in ('OnlineText.java', 'OnlineCode.java', 'OnlineRooms.java', 'OnlineAlerts.java', 'Http.java')] + \
         [MAIN / 'local' / f for f in ('RoomCode.java', 'RoomCompat.java', 'RoomState.java', 'RoomTxt.java', 'LocalText.java')]
 
 
@@ -32,6 +32,9 @@ class Jvm(unittest.TestCase):
 
     def test_alerts(self):
         self.run_test('OnlineAlertsJvmTest')
+
+    def test_http(self):
+        self.run_test('HttpJvmTest')
 
 
 def src(p):
@@ -68,12 +71,15 @@ class Wiring(unittest.TestCase):
         self.assertIn('if (!present) return;', body(g, '    private static void push() {'), 'the node gets who can join once it is made')
 
     def test_the_lobby_is_untrusted(self):
-        lobby = src(MAIN / 'online/Lobby.java')
-        self.assertIn('c.setInstanceFollowRedirects(false);', lobby)
-        self.assertIn('if (out.size() > MAX_BYTES) throw new IOException', lobby)
-        self.assertIn('c.setReadTimeout(TIMEOUT_MS);', lobby)
+        lobby, http = src(MAIN / 'online/Lobby.java'), src(MAIN / 'online/Http.java')
+        self.assertIn('p.setEndpointIdentificationAlgorithm("HTTPS");', http, 'the certificate must name the server')
+        self.assertIn('if (got.size() > MAX_BYTES) throw new IOException', http)
+        self.assertIn('raw.setSoTimeout(TIMEOUT_MS);', http)
+        self.assertIn('if (System.nanoTime() > end) throw new IOException', http, 'a deadline for the whole answer')
+        self.assertNotIn('Location', http, 'a redirect is never followed')
         self.assertIn('OnlineRooms.room(', lobby, 'every room checked')
         self.assertNotRegex(lobby, r'Log\.[a-z]\([^;]*(secret|code|url|base)\b', 'no secret, code or address in the log')
+        self.assertNotIn('Log.', http)
 
     def test_the_game_screen_and_the_panel(self):
         panel = src(MAIN.parent.parent / 'dev/peanuts/app/InGamePanel.java')

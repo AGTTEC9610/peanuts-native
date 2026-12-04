@@ -17,12 +17,10 @@ public final class OnlineRoomsJvmTest {
         if (got == null ? want != null : !got.equals(want)) throw new AssertionError(what + ": got " + got + ", want " + want);
     }
 
-    private static int n;
-
     /** A room; code from its name so each is its own */
     private static OnlineRooms.Room room(String name, String build, String mods, int peanuts, int count, boolean closed, int hostMs) {
         String code = (name.toUpperCase() + "0000000000000000").replaceAll("[^0-9A-HJKMNP-TV-Z]", "0").substring(0, 16);
-        return new OnlineRooms.Room("id" + n++, MK8D, build, mods, peanuts, name, count, 8, closed, code, "INFO" + name, hostMs);
+        return new OnlineRooms.Room(MK8D, build, mods, peanuts, name, count, 8, closed, code, "INFO" + name, hostMs);
     }
 
     private static List<String> names(List<OnlineRooms.Room> l) { List<String> o = new ArrayList<>(); for (OnlineRooms.Room r : l) o.add(r.name); return o; }
@@ -93,21 +91,21 @@ public final class OnlineRoomsJvmTest {
 
         // what the lobby sends is checked: a room whose fields do not fit is left out
         String info = repeat("A", 1534) + "==", code = "7KQ2M9XD4TBAWP3R";
-        OnlineRooms.Room ok = OnlineRooms.room("r1", MK8D, BUILD.toUpperCase(), MODS, 4, " Mara\n", 3, 8, false, code, info, 18, MK8D);
+        OnlineRooms.Room ok = OnlineRooms.room(MK8D, BUILD.toUpperCase(), MODS, "4", " Mara\n", 3, 8, false, code, info, 18, MK8D);
         eq(ok != null, true, "a room that fits");
         eq(ok.build, BUILD, "build in lower case");
         eq(ok.name, "Mara", "control characters out, trimmed");
-        eq(OnlineRooms.room("r1", MK8D, BUILD, MODS, 4, "Mara", 3, 8, false, code, "", -5, MK8D).hostMs, -1, "no info is fine; a negative host_ms is not known");
-        eq(OnlineRooms.room("r1", "0100F2C0115B6000", BUILD, MODS, 4, "Mara", 3, 8, false, code, info, 18, MK8D), null, "another game");
-        eq(OnlineRooms.room("r/1", MK8D, BUILD, MODS, 4, "Mara", 3, 8, false, code, info, 18, MK8D), null, "an id with a slash");
-        eq(OnlineRooms.room("r1", MK8D, "158c0c73", MODS, 4, "Mara", 3, 8, false, code, info, 18, MK8D), null, "a short build");
-        eq(OnlineRooms.room("r1", MK8D, BUILD, MODS, 4, "Mara", 9, 8, false, code, info, 18, MK8D), null, "count over max");
-        eq(OnlineRooms.room("r1", MK8D, BUILD, MODS, 4, "Mara", 1, 9, false, code, info, 18, MK8D), null, "max over 8");
-        eq(OnlineRooms.room("r1", MK8D, BUILD, MODS, 4, "Mara", 1, 8, false, "7KQ2-M9XD-4TBA-WP3R", info, 18, MK8D), null, "a code not normalised");
-        eq(OnlineRooms.room("r1", MK8D, BUILD, MODS, 4, "Mara", 1, 8, false, code, "AAAA", 18, MK8D), null, "a short NetworkInfo");
-        eq(OnlineRooms.room("r1", MK8D, BUILD, MODS, 4, repeat("x", 33), 1, 8, false, code, info, 18, MK8D), null, "a name over 32 bytes");
-        eq(OnlineRooms.room("r1", MK8D, BUILD, MODS, 4, "\u0001", 1, 8, false, code, info, 18, MK8D), null, "a name of control characters only");
-        eq(OnlineRooms.room(null, MK8D, BUILD, MODS, 4, "Mara", 1, 8, false, code, info, 18, MK8D), null, "no id");
+        eq(OnlineRooms.room(MK8D, BUILD, MODS, "4", "Mara", 3, 8, false, code, "", -5, MK8D).hostMs, -1, "no info is fine; a negative host_ms is not known");
+        eq(OnlineRooms.room("0100F2C0115B6000", BUILD, MODS, "4", "Mara", 3, 8, false, code, info, 18, MK8D), null, "another game");
+        eq(OnlineRooms.room(MK8D, "158c0c73", MODS, "4", "Mara", 3, 8, false, code, info, 18, MK8D), null, "a short build");
+        eq(OnlineRooms.room(MK8D, BUILD, MODS, "4", "Mara", 9, 8, false, code, info, 18, MK8D), null, "count over max");
+        eq(OnlineRooms.room(MK8D, BUILD, MODS, "4", "Mara", 1, 9, false, code, info, 18, MK8D), null, "max over 8");
+        eq(OnlineRooms.room(MK8D, BUILD, MODS, "4", "Mara", 1, 8, false, "7KQ2-M9XD-4TBA-WP3R", info, 18, MK8D), null, "a code not normalised");
+        eq(OnlineRooms.room(MK8D, BUILD, MODS, "4", "Mara", 1, 8, false, code, "AAAA", 18, MK8D), null, "a short NetworkInfo");
+        eq(OnlineRooms.room(MK8D, BUILD, MODS, "4", repeat("x", 33), 1, 8, false, code, info, 18, MK8D), null, "a name over 32 bytes");
+        eq(OnlineRooms.room(MK8D, BUILD, MODS, "4", "\u0001", 1, 8, false, code, info, 18, MK8D), null, "a name of control characters only");
+        eq(OnlineRooms.room(MK8D, BUILD, MODS, "4.0", "Mara", 1, 8, false, code, info, 18, MK8D).peanuts, -1, "a peanuts value that is no protocol number");
+        eq(OnlineRooms.room(MK8D, BUILD, MODS, "5", "Mara", 1, 8, false, code, info, 18, MK8D).peanuts, 5, "a newer protocol");
         System.out.println("ok");
     }
 
