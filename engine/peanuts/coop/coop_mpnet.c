@@ -1586,19 +1586,22 @@ void cmp_node_stats(coop_node *n, clink_stat st[LDN_NODES]) {
     int64_t now = cplat_now_ms();
     memset(st, 0, sizeof(clink_stat) * LDN_NODES);
     if (n->ls == COOP_LS_AP_CREATED) {
-        st[0] = (clink_stat){1, 0, 0, "self", (now - n->net_at) / 1000, 1, {0}}; memcpy(st[0].uid, n->cfg.uid, 16);
+        st[0] = (clink_stat){1, 0, 0, "self", (now - n->net_at) / 1000, 1, {0}, 0}; memcpy(st[0].uid, n->cfg.uid, 16);
         for (int i = 0; i < HOST_CONNS; i++) {
             conn *c = &n->hc[i];
             if ((c->state != CONN_READY && c->state != CONN_PARKED) || c->node <= 0 || c->node >= LDN_NODES) continue;
             clink_stat *s = &st[c->node];
             s->has = 1; s->ms = ms_of(c->srtt8); s->loss = closs_permille(&c->loss); s->route = route_name(n, c);
             s->joined_s = c->joined_at ? (now - c->joined_at) / 1000 : 0; s->has_uid = 1; memcpy(s->uid, c->uid, 16);
+            // dropped, not left: parked (silent since its last word), or still linked but quiet as long as a station takes to call itself lost
+            s->lost_ms = c->state == CONN_PARKED ? now - (c->park_until - RESUME_MS) : now - c->last_rx >= LOST_MS ? now - c->last_rx : 0;
         }
     } else if (n->ls == COOP_LS_STATION_CONNECTED && n->self > 0 && n->self < LDN_NODES) {
         peer *up = cmp_up(n);
         if (!up) return;
         const conn *c = &up->c;
-        clink_stat l = {1, ms_of(c->srtt8), closs_permille(&c->loss), c->state == CONN_FREE ? (up->via_relay ? "relay" : "lan") : route_name(n, c), -1, 0, {0}};
+        clink_stat l = {1, ms_of(c->srtt8), closs_permille(&c->loss), c->state == CONN_FREE ? (up->via_relay ? "relay" : "lan") : route_name(n, c), -1, 0, {0},
+                        n->lost_since ? now - n->lost_since : 0};
         st[0] = l;
         l.joined_s = (now - n->joined_at) / 1000; l.has_uid = 1; memcpy(l.uid, n->cfg.uid, 16);
         st[n->self] = l;

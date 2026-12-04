@@ -413,7 +413,7 @@ int main(int argc, char **argv) {
     R_(S4);
     snprintf(want, sizeof want, "node=0\t169.254.%u.1\tLena\t-\t", vip(H) >> 8 & 0xFF); CHECK(has_prefix(want), "on a station: the host's line without its ID");
     CHECK(!has_prefix("code=") && !has_prefix("access=") && !has_prefix("relay="), "a station shows no host lines");
-    snprintf(want, sizeof want, "node=%d\t169.254.%u.%u\tMara\t-\t-1\t-1\t-\t-1", node_of(S2), vip(H) >> 8 & 0xFF, node_of(S2) + 1);
+    snprintf(want, sizeof want, "node=%d\t169.254.%u.%u\tMara\t-\t-1\t-1\t-\t-1\t-1", node_of(S2), vip(H) >> 8 & 0xFF, node_of(S2) + 1);
     CHECK(has(want), "another station: known by name only");
 
     // ---------- an online room through the relay: listed from the lobby's NetworkInfo, dialled only to join ----------
@@ -464,10 +464,19 @@ int main(int argc, char **argv) {
     int self = node_of(SR); uint64_t gen = H->info_gen, res0 = st(H).resumes;
     pthread_mutex_lock(&R.mu); R.kill_pairs = 1; R.hold_joins_until = now_ms() + 800; pthread_mutex_unlock(&R.mu);
     int left = 0; int64_t t0 = now_ms(); int sawlost = 0;
-    while (now_ms() - t0 < 6000 && (st(H).resumes == res0 || !st(SR).resumes)) { left |= coop_ldn_state(SR) != COOP_LS_STATION_CONNECTED; R_(SR); sawlost |= link_lost(room) > 0; sleep_ms(20); }
+    int hostsaw = 0; char nodeline[64]; snprintf(nodeline, sizeof nodeline, "node=%d\t", self);
+    while (now_ms() - t0 < 6000 && (st(H).resumes == res0 || !st(SR).resumes)) {
+        left |= coop_ldn_state(SR) != COOP_LS_STATION_CONNECTED; R_(SR); sawlost |= link_lost(room) > 0;
+        R_(H); const char *nl = strstr(room, nodeline);   // the host's line for it: the 9th field, its silence
+        if (nl) { const char *e = strchr(nl, '\n'), *t = e; while (t > nl && t[-1] != '\t') t--; hostsaw |= t < e && atoi(t) > 0; }
+        sleep_ms(20);
+    }
     CHECK(st(H).resumes == res0 + 1 && st(SR).resumes == 1, "back in the room through the relay");
     CHECK(!left && node_of(SR) == self && H->info_gen == gen, "the game saw nothing: still connected, the same node, the same NetworkInfo");
     CHECK(sawlost, "meanwhile its link line said how long it was lost");
+    CHECK(hostsaw, "and the host's node line for it said it dropped (lost ms), not that it left");
+    R_(H); snprintf(want, sizeof want, "node=0\t169.254.%u.1\tLena\t11111111111111110000000000000001\t0\t0\tself\t", vip(H) >> 8 & 0xFF);
+    CHECK(has_prefix(want) && strstr(strstr(room, want), "\t0\n") , "the host's own line ends in lost 0");
     WAIT_FOR((R_(SR), link_lost(room) == 0), 2000);
     CHECK(xfer(SR, fr, H, fh, pay, 300) && xfer(H, fh, SR, fr, pay, 300), "datagrams again after the resume");
     // protocol 2 on the LAN resumes too; an older guest (no timed ping, so no resume) is dropped at once as before

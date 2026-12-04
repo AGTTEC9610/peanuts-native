@@ -349,8 +349,9 @@ int cmp_src_ok(coop_node *n, uint32_t ip);    // the scope accepts this peer add
 int cmp_peer_cfg(coop_node *n);               // station: the configured host as peer 0 (JOIN)
 peer *cmp_up(coop_node *n);                   // station: the joined peer, or NULL
 // The room's links for the app (peanuts_local.c), lock held: per node its RTT, datagrams lost, route ("lan", "relay", "direct"; "self" for this
-// device) and how long it has been in the room; has 0 where this device knows nothing of it (a station knows only its own link to the host)
-typedef struct { int has, ms, loss; const char *route; int64_t joined_s; int has_uid; uint8_t uid[16]; } clink_stat;
+// device), how long it has been in the room and how long its link has been silent (0 while it is up, as the station's link= says: parked or
+// quiet for LOST_MS); has 0 where this device knows nothing of it (a station knows only its own link to the host)
+typedef struct { int has, ms, loss; const char *route; int64_t joined_s; int has_uid; uint8_t uid[16]; int64_t lost_ms; } clink_stat;
 void cmp_node_stats(coop_node *n, clink_stat st[LDN_NODES]);
 int cmp_relay_state(coop_node *n);            // host: 0 off (no relay, no internet play, access LAN), 1 down (wanted, not open), 2 up
 

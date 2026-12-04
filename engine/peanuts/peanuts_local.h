@@ -27,9 +27,11 @@ __attribute__((visibility("default"))) int nxhost_peanuts_local_hosts(const char
 //   closed=1                          both: the game takes no joins (its accept policy)
 //   link=<ms>\t<loss>\t<route>\t<lost ms>   station, joined: its link to the host; ms -1 until measured, loss per mille over the last 256 datagrams,
 //                                     route lan|relay|direct, lost ms 0 while up, else how long it has been down (given up at 10 s: phase=left)
-//   node=<i>\t<ip>\t<name>\t<uid>\t<ms>\t<loss>\t<route>\t<joined s>   uid: the player ID as DM_UID writes it (32 lowercase hex digits). The host fills
-//                                     every node (its own: ms 0, loss 0, route self); a station its own and the host's (the host's uid and joined:
-//                                     - and -1); a node this device knows nothing of: -, -1, -1, -, -1
+//   node=<i>\t<ip>\t<name>\t<uid>\t<ms>\t<loss>\t<route>\t<joined s>\t<lost ms>   uid: the player ID as DM_UID writes it (32 lowercase hex
+//                                     digits). lost ms: 0 while the node's link is up, else how long it has been silent (the host keeps a dropped
+//                                     station's node for 10 s, so a drop shows here before the node goes; a node that left goes at once). The host
+//                                     fills every node (its own: ms 0, loss 0, route self, lost 0); a station its own and the host's (both with its
+//                                     link's lost ms; the host's uid and joined: - and -1); a node this device knows nothing of: -, -1, -1, -, -1, -1
 // Hosts lines (nxhost_peanuts_local_hosts) take a 4th field, the room's code from its beacon: with internet play the station speaks the encrypted
 // protocol to it and can come back to it through the relay.
 // Who can join this device's room, at once for new joins: access 0 this network only, 1 anyone with the code, 2 everyone (through the relay only);

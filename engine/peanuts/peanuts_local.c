@@ -131,9 +131,9 @@ static size_t local_room(coop_node *n, char *out, size_t cap) {
         clean_name(name, nd + 0xC, 32);
         const clink_stat *l = &s.st[i];
         if (l->has && l->has_uid) snprintf(uid, sizeof uid, "%016llx%016llx", (unsigned long long)get64(l->uid), (unsigned long long)get64(l->uid + 8));
-        if (l->has) snprintf(line, sizeof line, "node=%d\t%u.%u.%u.%u\t%s\t%s\t%d\t%d\t%s\t%lld", i, a >> 24, a >> 16 & 0xFF, a >> 8 & 0xFF, a & 0xFF, name, uid, l->ms, l->loss,
-                             l->route, (long long)l->joined_s);
-        else snprintf(line, sizeof line, "node=%d\t%u.%u.%u.%u\t%s\t-\t-1\t-1\t-\t-1", i, a >> 24, a >> 16 & 0xFF, a >> 8 & 0xFF, a & 0xFF, name);
+        if (l->has) snprintf(line, sizeof line, "node=%d\t%u.%u.%u.%u\t%s\t%s\t%d\t%d\t%s\t%lld\t%lld", i, a >> 24, a >> 16 & 0xFF, a >> 8 & 0xFF, a & 0xFF, name, uid,
+                             l->ms, l->loss, l->route, (long long)l->joined_s, (long long)l->lost_ms);
+        else snprintf(line, sizeof line, "node=%d\t%u.%u.%u.%u\t%s\t-\t-1\t-1\t-\t-1\t-1", i, a >> 24, a >> 16 & 0xFF, a >> 8 & 0xFF, a & 0xFF, name);
         at = add_line(out, cap, at, line);
     }
     return strlen(out);

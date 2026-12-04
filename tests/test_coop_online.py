@@ -42,7 +42,7 @@ class Wiring(unittest.TestCase):
 
     def test_the_room_lines(self):
         local = read(REPO / 'engine/peanuts/peanuts_local.c')
-        for key in ('"v=2"', '"code=%s"', '"access=%s"', '"relay=%s"', '"closed=1"', '"link=%d\\t%d\\t%s\\t%d"', 'node=%d\\t%u.%u.%u.%u\\t%s\\t%s\\t%d\\t%d\\t%s\\t%lld'):
+        for key in ('"v=2"', '"code=%s"', '"access=%s"', '"relay=%s"', '"closed=1"', '"link=%d\\t%d\\t%s\\t%d"', 'node=%d\\t%u.%u.%u.%u\\t%s\\t%s\\t%d\\t%d\\t%s\\t%lld\\t%lld'):
             self.assertIn(key, local)
 
     def test_no_code_in_the_log(self):
