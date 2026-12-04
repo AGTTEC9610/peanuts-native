@@ -107,7 +107,7 @@ class Wiring(unittest.TestCase):
         t = src(MAIN / 'ingame/PlayersTab.java')
         rm = body(t, '    private void remove(PlayersList.Row w, boolean block) {')
         self.assertLess(rm.index('OnlineGame.apply();'), rm.index('Bridge.localKick('), 'blocked before removed: the node refuses a quick rejoin')
-        self.assertIn('row.setOnClickListener(v -> details(c, w));', t, 'R1: A on a player row opens the details')
+        self.assertIn('if (r.version >= 2) row.setOnClickListener(v -> details(c, w));', t, 'R1: A on a player row opens the details')
 
 
 class PlainJava(unittest.TestCase):

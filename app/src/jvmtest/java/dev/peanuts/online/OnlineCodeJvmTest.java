@@ -63,6 +63,7 @@ public final class OnlineCodeJvmTest {
         eq(OnlineCode.read("My room code is C1CH2 on the Wi-Fi").local, RoomCode.decode("C1CH2"), "a Local code in a message");
         eq(OnlineCode.read("try " + lan + ":47601 please").local, new RoomCode.Endpoint(0xC0A80114, 47601), "an address in a message");
         eq(OnlineCode.read("Join my Mario Kart 8 Deluxe room in Peanuts").error, OnlineText.NO_ROOM, "a message without a code");
+        eq(OnlineCode.read("Code:7KQ2M9XD4TBAWP3R").online, "7KQ2M9XD4TBAWP3R", "a short message without a space");
         eq(OnlineCode.read("see 8.8.8.8 and nothing else here").error, OnlineText.NO_ROOM, "only an internet address in a message");
         System.out.println("ok");
     }

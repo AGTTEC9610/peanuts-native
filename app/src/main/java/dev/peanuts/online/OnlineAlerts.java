@@ -78,7 +78,7 @@ public final class OnlineAlerts {
     }
 
     private void reset() {
-        joinAt = -1; joinName = null; weakSince = -1; weakShownAt = -1; betterSince = true;
+        joinAt = -1; joinName = null; weakSince = -1; weakShownAt = -1; betterSince = true; hostName = "";
         hostWeakShown = false; downShown = false; lostShown = false; lostSeen = false; gaveUp = false; mark = false;
     }
 

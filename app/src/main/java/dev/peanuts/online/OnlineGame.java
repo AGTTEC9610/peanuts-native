@@ -58,6 +58,7 @@ public final class OnlineGame {
     private static Activity screen;                         // the game's screen (InGamePanel.attach), null before it and once it is gone
     private static BooleanSupplier menuOpen = () -> false;
     private static String pushed;                           // what the node has of who can join and the block list
+    private static long pushAt;                             // a refused push is tried again from then (an older host without the calls: not every second)
     private static boolean present;
     private static volatile List<OnlineRooms.Room> rooms = Collections.emptyList();
     private static volatile int ownMs = -1, lobby = UNKNOWN;
@@ -127,14 +128,14 @@ public final class OnlineGame {
     public static void anyway(String code) { anyway = code; joinedCode = code; }
 
     /** Who can join or the block list changed (the tab, the details): to the node at once */
-    public static void apply() { pushed = null; if (main != null) push(); }
+    public static void apply() { pushed = null; pushAt = 0; if (main != null) push(); }
 
     // ---- once a second (LocalGame.tick) ----
 
     /** LocalGame's tick, with the room it read */
     public static void tick(RoomState r) {
         if (app == null && !start()) return;
-        if (r.present && !present) pushed = null;   // the node was made just now: it has nothing yet
+        if (r.present && !present) { pushed = null; pushAt = 0; }   // the node was made just now: it has nothing yet
         present = r.present;
         push();
         awake(r.host && r.inRoom() && r.nodes.size() >= 2);
@@ -152,9 +153,11 @@ public final class OnlineGame {
         if (!present) return;
         int access = on() ? OnlinePrefs.access(app, titleId) : OnlinePrefs.ACCESS_WIFI, flags = OnlinePrefs.hide(app) ? OnlinePrefs.FLAG_HIDE : 0;
         String ids = BlockList.ids(OnlinePrefs.blocked(app)), key = access + " " + flags + "\n" + ids;
-        if (key.equals(pushed)) return;
+        long now = SystemClock.uptimeMillis();
+        if (key.equals(pushed) || now < pushAt) return;
         int a = Bridge.onlineSetSafe(access, flags), b = Bridge.onlineBlockSafe(ids);
         if (a >= 0 && b >= 0) pushed = key;
+        else pushAt = now + 10000;
     }
 
     private static void fetch(long now) {
@@ -217,7 +220,7 @@ public final class OnlineGame {
                 else Lobby.update(base, id, secret, body);
             } catch (IOException | RuntimeException e) {
                 Lobby.log(id == null ? "publish" : "update", e);
-                gone = id != null;   // forgotten by the lobby (or not reached): published anew next time
+                gone = id != null && "lobby: 404".equals(e.getMessage());   // forgotten by the lobby: published anew; not reached: the same room tried again
             }
             String[] m = made;
             boolean g = gone;
@@ -269,7 +272,7 @@ public final class OnlineGame {
      */
     @SuppressWarnings("deprecation")   // SCREEN_DIM_WAKE_LOCK: the only way to keep the screen on without a window of ours in front
     private static void awake(boolean on) {
-        if (on && awake == null) {
+        if (on && (awake == null || !awake.isHeld())) {   // also after its safety timeout ran out
             PowerManager pm = app.getSystemService(PowerManager.class);
             if (pm == null) return;
             try {

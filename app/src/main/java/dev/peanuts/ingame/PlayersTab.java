@@ -545,7 +545,7 @@ public final class PlayersTab extends LinearLayout {
         if (why != null) { explain(c, why); return; }
         if (OnlineRooms.far(x, o.ownMs)) { roomDetails(c, x, k, o); return; }
         OnlineGame.join(x.code);
-        codeLine = LocalText.codeAdded(OnlineCode.shown(x.code));
+        codeLine = x.closed ? OnlineText.notOpenYet(x.name) : LocalText.codeAdded(OnlineCode.shown(x.code));
         codeBad = false;
         rebuild();
     }
@@ -639,6 +639,8 @@ public final class PlayersTab extends LinearLayout {
         if (t.error != null) return t.error;
         if (t.online != null) {
             if (!OnlinePrefs.consent(getContext())) return OnlineText.NEEDS_ONLINE;
+            String title = LocalGame.titleId();
+            if (title == null || !OnlinePrefs.allowed(getContext(), title)) return OnlineText.TILE_OFF;   // the game's own switch: a new start does not help
             if (!OnlineGame.on()) return OnlineText.NEXT_START;
             OnlineGame.join(t.online);
             OnlineRooms.Room listed = OnlineRooms.byCode(OnlineGame.rooms(), t.online);
@@ -954,7 +956,8 @@ public final class PlayersTab extends LinearLayout {
             lp.leftMargin = Look.dp(c, 8);
             row.addView(rm, lp);
             row.setClickable(true);
-            row.setOnClickListener(v -> details(c, w));
+            if (r.version >= 2) row.setOnClickListener(v -> details(c, w));   // R1: the details
+            else row.setOnClickListener(v -> ask(w));   // a room without the online lines (Local alone): Remove asks, as before
         }
         row.setFocusable(true);   // every row: the controller steps through the list
         row.setTag("node:" + w.node.index);

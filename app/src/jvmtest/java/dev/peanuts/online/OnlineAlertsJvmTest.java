@@ -141,6 +141,9 @@ public final class OnlineAlertsJvmTest {
         s3.step(guest(false, 40, 0, 0), 0, false, true);
         eq(one(s3.step(RoomState.parse("v=2\nrole=station\nphase=left\nreason=6\n"), 1000, false, true)), "WARNING Lost the connection to Lena's room / The game ends the session on its own [online.link]", "lost at once");
         eq(new OnlineAlerts().step(RoomState.parse("v=2\nrole=station\nphase=left\nreason=5\n"), 0, false, true).size(), 0, "left without having been in: nothing");
+        s2.step(RoomState.parse("v=2\nrole=station\nphase=joined\nself=1\nnode=0\t169.254.1.1\t\t" + K + "\t40\t0\trelay\t1\nlink=40\t0\trelay\t0\n"), 2000, false, true);
+        eq(one(s2.step(RoomState.parse("v=2\nrole=station\nphase=joined\nself=1\nlink=40\t0\trelay\t2000\n"), 4000, false, true)),
+                "HOLD Connection lost / Getting back into the host's room [online.link]", "a new room's unnamed host: not the last room's name");
 
         // a v=1 room (Local only): never a pop-up
         OnlineAlerts v1 = new OnlineAlerts();

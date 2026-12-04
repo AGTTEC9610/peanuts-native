@@ -67,7 +67,7 @@ public final class OnlineCode {
         if (online != null) return new Typed(online, null, null);
         String error = RoomCode.joinError(t);
         if (error == null) return new Typed(null, RoomCode.join(t), null);
-        if (t.indexOf(' ') < 0 && t.length() <= 21) {   // one word: a code or an address typed wrong, not a message
+        if (t.length() <= 21 && (t.matches("[0-9A-Za-z-]*") || t.matches("[0-9.:]+"))) {   // one word: a code or an address typed wrong, not a message
             return new Typed(null, null, t.isEmpty() || t.indexOf('.') >= 0 ? error : OnlineText.NO_ROOM);   // Local's words for an address, else R1's
         }
         Matcher m = SHOWN.matcher(t);
