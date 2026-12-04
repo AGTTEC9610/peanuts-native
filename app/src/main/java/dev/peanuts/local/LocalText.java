@@ -35,7 +35,7 @@ public final class LocalText {
     /** Under the sheet's title: "Mario Kart 8 Deluxe, on this Wi-Fi" */
     public static String where(String game) { return game + ", on this Wi-Fi"; }
 
-    public static final String READY_NOTE = "Every device needs the game ready and its own save. Playing over the internet comes later.";
+    public static final String READY_NOTE = "Every device needs the game ready and its own save. Friends online join in the game, under Players in its quick menu.";
     public static final String LINK_PLAY = "Link Play stays off for a game started from here.";
 
     /** Under the sheet's rows: Play alone is enough (a ready start, LocalGame); not said while Link Play is set, which then keeps the start */

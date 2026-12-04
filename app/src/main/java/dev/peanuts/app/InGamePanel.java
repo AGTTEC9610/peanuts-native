@@ -163,6 +163,8 @@ public final class InGamePanel {
             @Override public int[] keys(int device) { return InGamePanel.keys(a, device); }
             @Override public void lit(boolean on) { Rail.lit(on ? dev.peanuts.amiibo.AmiiboTab.NAME : null); }
         });
+        // Peanuts Online: its pop-ups over this screen, none while a menu is open (dev.peanuts.online.OnlineGame)
+        dev.peanuts.online.OnlineGame.screen(a, () -> { SidePanel p = panel(a); return one() != null || p != null && p.isOpen() || menu != null && menu.isOpen(); });
 
         root.addView(menu, root.indexOfChild(panel) + 1, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 

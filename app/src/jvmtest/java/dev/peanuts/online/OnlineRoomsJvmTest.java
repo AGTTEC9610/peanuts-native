@@ -90,6 +90,30 @@ public final class OnlineRoomsJvmTest {
         String[] lines = OnlineRooms.feed(withFar, here, own, tom.code, Collections.emptyList(), RELAY).split("\n");
         eq(lines.length, OnlineRooms.FED, "still FED");
         eq(lines[OnlineRooms.FED - 1].startsWith(tom.code), true, "the far one last");
+
+        // what the lobby sends is checked: a room whose fields do not fit is left out
+        String info = repeat("A", 1534) + "==", code = "7KQ2M9XD4TBAWP3R";
+        OnlineRooms.Room ok = OnlineRooms.room("r1", MK8D, BUILD.toUpperCase(), MODS, 4, " Mara\n", 3, 8, false, code, info, 18, MK8D);
+        eq(ok != null, true, "a room that fits");
+        eq(ok.build, BUILD, "build in lower case");
+        eq(ok.name, "Mara", "control characters out, trimmed");
+        eq(OnlineRooms.room("r1", MK8D, BUILD, MODS, 4, "Mara", 3, 8, false, code, "", -5, MK8D).hostMs, -1, "no info is fine; a negative host_ms is not known");
+        eq(OnlineRooms.room("r1", "0100F2C0115B6000", BUILD, MODS, 4, "Mara", 3, 8, false, code, info, 18, MK8D), null, "another game");
+        eq(OnlineRooms.room("r/1", MK8D, BUILD, MODS, 4, "Mara", 3, 8, false, code, info, 18, MK8D), null, "an id with a slash");
+        eq(OnlineRooms.room("r1", MK8D, "158c0c73", MODS, 4, "Mara", 3, 8, false, code, info, 18, MK8D), null, "a short build");
+        eq(OnlineRooms.room("r1", MK8D, BUILD, MODS, 4, "Mara", 9, 8, false, code, info, 18, MK8D), null, "count over max");
+        eq(OnlineRooms.room("r1", MK8D, BUILD, MODS, 4, "Mara", 1, 9, false, code, info, 18, MK8D), null, "max over 8");
+        eq(OnlineRooms.room("r1", MK8D, BUILD, MODS, 4, "Mara", 1, 8, false, "7KQ2-M9XD-4TBA-WP3R", info, 18, MK8D), null, "a code not normalised");
+        eq(OnlineRooms.room("r1", MK8D, BUILD, MODS, 4, "Mara", 1, 8, false, code, "AAAA", 18, MK8D), null, "a short NetworkInfo");
+        eq(OnlineRooms.room("r1", MK8D, BUILD, MODS, 4, repeat("x", 33), 1, 8, false, code, info, 18, MK8D), null, "a name over 32 bytes");
+        eq(OnlineRooms.room("r1", MK8D, BUILD, MODS, 4, "\u0001", 1, 8, false, code, info, 18, MK8D), null, "a name of control characters only");
+        eq(OnlineRooms.room(null, MK8D, BUILD, MODS, 4, "Mara", 1, 8, false, code, info, 18, MK8D), null, "no id");
         System.out.println("ok");
+    }
+
+    private static String repeat(String s, int n) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < n; i++) b.append(s);
+        return b.toString();
     }
 }

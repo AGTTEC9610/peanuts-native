@@ -71,15 +71,17 @@ class Switch(unittest.TestCase):
                  'dev/peanuts/app/Profile.java', 'dev/peanuts/app/Readiness.java', 'dev/peanuts/app/SidePanel.java',
                  'dev/peanuts/ingame/OnlineCard.java', 'dev/peanuts/play/OnlineRun.java', 'dev/peanuts/play/PlayMode.java', 'dev/peanuts/ui/GameAreas.java',
                  'dev/peanuts/ui/GamePage.java', 'dev/peanuts/users/UsersPage.java',
-                 'dev/peanuts/local/LocalStart.java', 'dev/peanuts/ui/LibrarySettings.java'}
-        # online rooms' (another provider's): Local's start keeps their keys for the launcher's own lines (OnlineEnv), Settings › Console's rows (OnlineSettings)
+                 'dev/peanuts/ui/LibrarySettings.java', 'dev/peanuts/local/LocalStart.java', 'dev/peanuts/GameHold.java', 'dev/peanuts/ingame/PlayersTab.java',
+                 'dev/peanuts/ingame/PlayersList.java'}
+        # online rooms' (another provider's): Settings › Console's rows (OnlineSettings), Local's start lines, the hosting notification, the Players tab and its rows
         found = {f.relative_to(JAVA).as_posix() for f in JAVA.rglob('*.java')
                  if ONLINE not in f.parents and 'dev.peanuts.online' in src(f)}
         self.assertEqual(found, known, "a new way into dev.peanuts.online asks Nextendo.on(), or is another provider's, and joins this list")
         for f in ('dev/peanuts/app/GameActivity.java', 'dev/peanuts/app/InGamePanel.java', 'dev/peanuts/app/ModsPanel.java',
                   'dev/peanuts/app/SidePanel.java', 'dev/peanuts/app/Readiness.java'):
             calls = set(re.findall(r'dev\.peanuts\.online\.(\w+\.\w+)\(', src(JAVA / f)))
-            self.assertLessEqual(calls, {'OnlineBeat.tick', 'OnlineBeat.end', 'OnlineEnv.launcherOnly'}, f + ': only the beat (needs an online start) and the key guard')
+            self.assertLessEqual(calls, {'OnlineBeat.tick', 'OnlineBeat.end', 'OnlineEnv.launcherOnly', 'OnlineGame.screen'},
+                                 f + ": only the beat (needs an online start), the key guard and online rooms' screen-on lock (guests in the room)")
 
 
 @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')

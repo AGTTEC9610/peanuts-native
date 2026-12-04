@@ -86,7 +86,7 @@ public final class RoomCodeJvmTest {
         eq(RoomCode.joinError(host(224, 0, 0, 1)), incomplete, "multicast");
         eq(RoomCode.joinError("C008MU"), "That code has a letter codes don't use. Check it with the host.", "letter");
         eq(RoomCode.joinError("C008"), "Room codes have 5 to 12 characters.", "short");
-        eq(RoomCode.joinError("ABCD-EFGH-JKMN-PQRS"), "That's an online room code. Online play comes later.", "online code");
+        eq(RoomCode.joinError("ABCD-EFGH-JKMN-PQRS"), "That's an online room code. Type it in the game's quick menu, under Players, Join with code.", "online code");
         eq(RoomCode.joinError("E1234"), "That isn't a room code. Check it with the host.", "unknown range");
         eq(RoomCode.joinError("  "), "Type the room code or the address the host sees.", "empty");
 

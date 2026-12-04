@@ -193,6 +193,7 @@ public final class LocalStart {
     private static WifiManager.WifiLock wifi;
     private static boolean ready;              // its Local start is a ready one: no choice before the start (LocalGame)
     private static String runMods;             // its mods value, once complete settled it (mods())
+    private static String onlineCode, onlineRelay, onlineAccess;   // a ready start whose rooms may go online (Peanuts Online): its code, the relay, who can join
 
     /**
      * GameActivity.start's hook before it sets anything up: takes the armed start (read and deleted at once) and, for a Local start, reads its mods' files in
@@ -213,6 +214,9 @@ public final class LocalStart {
         Runnable slow = () -> dev.peanuts.ui.Toasts.makeText(a, LocalText.CHECKING_MODS, Toast.LENGTH_LONG).show();   // the start screen covers the note
         android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
         ui.postDelayed(slow, 1500);
+        onlineCode = onlineRelay = onlineAccess = null;
+        boolean online = ready && dev.peanuts.online.OnlinePrefs.allowed(a, titleId);   // without consent nothing below reaches the internet, not even a DNS lookup
+        int access = dev.peanuts.online.OnlinePrefs.access(a, titleId);
         new Thread(() -> {
             List<String> l = null;   // null: a ready start of a game without local play, which starts plainly
             try {
@@ -224,11 +228,16 @@ public final class LocalStart {
                 l = Collections.singletonList(ModsFingerprint.UNREADABLE);   // a value no healthy device has: refused rather than let in with a guess
             }
             List<String> read = l;
+            String code = online && read != null ? dev.peanuts.online.OnlineCode.make(new SecureRandom()) : null;   // a new code each start
+            String relay = code != null ? relayAddress(dev.peanuts.online.OnlinePrefs.relay(a)) : null;   // reads a test build's file: here, off the main thread
             ui.post(() -> {
                 ui.removeCallbacks(slow);
                 if (read == null) { run = null; ready = false; }
                 if (a.isFinishing()) return;
                 modLines = read;
+                onlineCode = code;
+                onlineRelay = relay;
+                onlineAccess = ACCESS[Math.max(0, Math.min(2, access))];
                 again.run();
             });
         }, "peanuts-local-mods").start();
@@ -252,8 +261,10 @@ public final class LocalStart {
         startUser = dev.peanuts.users.WhoPlaysActivity.startUser(a, a.getIntent(), UsersPort.defaultUid(a));   // as GameActivity's DM_USER
         uid = playerId(a, startUser);
         modsLine = new String("DM_COOP_MODS=" + ModsFingerprint.NONE);   // its own object: complete finds it by identity
-        Log.i(TAG, (ready ? "ready (no room chosen before the start)" : run.host ? "host" : "join " + run.join) + (linkPlay.isEmpty() ? "" : "; Link Play's lines left out for this start"));
-        return launcherLines(run.lines(uid, modsLine));
+        Log.i(TAG, (ready ? "ready (no room chosen before the start)" : run.host ? "host" : "join " + run.join) + (linkPlay.isEmpty() ? "" : "; Link Play's lines left out for this start")
+                + (ready && onlineCode != null ? "; rooms may go online (" + onlineAccess + (onlineRelay == null ? ", no relay this start" : "") + ")" : ""));
+        List<String> l = run.lines(uid, modsLine);
+        return launcherLines(ready && onlineCode != null ? ArmedStart.online(l, onlineCode, onlineRelay, onlineAccess) : l);
     }
 
     private static List<String> launcher = new ArrayList<>();   // this start's online rooms lines: complete puts them in the launcher's own list
@@ -271,6 +282,43 @@ public final class LocalStart {
         }
         return out;
     }
+
+    /** DM_COOP_ACCESS's words, by OnlinePrefs.ACCESS_* */
+    private static final String[] ACCESS = {"lan", "code", "public"};
+    static final long RESOLVE_MS = 3000;
+
+    /**
+     * The relay "name:port" as "a.b.c.d:port" (the module takes IPv4 only), or null when it does not resolve within RESOLVE_MS: the start waits for this,
+     * so a slow or missing network costs at most that, and the run's rooms stay on this Wi-Fi. Not on the main thread
+     */
+    private static String relayAddress(String nameAndPort) {
+        if (nameAndPort == null) return null;
+        int colon = nameAndPort.lastIndexOf(':');
+        String name = colon < 0 ? nameAndPort : nameAndPort.substring(0, colon), port = colon < 0 ? "47610" : nameAndPort.substring(colon + 1);
+        java.util.concurrent.FutureTask<String> f = new java.util.concurrent.FutureTask<>(() -> {
+            for (java.net.InetAddress i : java.net.InetAddress.getAllByName(name)) if (i instanceof java.net.Inet4Address) return i.getHostAddress();
+            return null;
+        });
+        new Thread(f, "pn-online-relay").start();
+        try {
+            String ip = f.get(RESOLVE_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+            if (ip == null) Log.w(TAG, "online: the relay has no IPv4 address; rooms stay on this Wi-Fi this start");
+            return ip == null ? null : ip + ":" + port;
+        } catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException e) {
+            Log.w(TAG, "online: the relay's name did not resolve (" + e.getClass().getSimpleName() + "); rooms stay on this Wi-Fi this start");
+            f.cancel(true);
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+    }
+
+    /** This run's online room code (16 symbols), null when its rooms stay on this Wi-Fi (no consent, the game switched off, not a ready start) */
+    public static String onlineCode() { return run != null && ready ? onlineCode : null; }
+
+    /** The relay this run's node uses, "a.b.c.d:port"; null when none */
+    public static String onlineRelay() { return onlineCode() != null ? onlineRelay : null; }
 
     /**
      * GameActivity.start's hook just before the player's lines join env: a Local start's DM_COOP_MODS from what it runs (its mods for this pack, read by

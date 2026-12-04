@@ -20,19 +20,18 @@ class Wiring(unittest.TestCase):
     def test_tab_and_card(self):
         m = src('dev/peanuts/app/ModsPanel.java')
         self.assertIn('|| dev.peanuts.play.PlayMode.online().offered()) names.add(PLAYERS);', m)
-        self.assertIn('dev.peanuts.ingame.PlayersTab.fill(a, box, v -> style(a, v), device -> InGamePanel.keys(a, device), dev.peanuts.ingame.OnlineCard.CARD);', m)
+        self.assertIn('dev.peanuts.ingame.PlayersTab.fill(a, box, v -> style(a, v), host(p, a), device -> InGamePanel.keys(a, device), dev.peanuts.ingame.OnlineCard.CARD);', m)
         t = src('dev/peanuts/ingame/PlayersTab.java')
         self.assertNotRegex(t, r'OnlineCard\.\w+\(',"the card comes in from ModsPanel: the tab compiles without Nextendo's classes (test_local_players.Compiles)")
         self.assertIn('String top = card == null ? null : card.key();', t)
         self.assertIn('boolean playing = top != null && card.playing();', t, 'the game plays online now: the Online part alone')
         self.assertIn('boolean together = !playing && r.inRoom() && rows.size() > 1;', t, 'a Local room with someone else in it: Local alone')
         self.assertIn('boolean online = top != null && !together, local = (LocalStart.on() || r.present) && !playing;', t)
-        self.assertIn('String code = local && r.host && r.inRoom() ? roomCode(c, r) : null;', t, "no room code while the game plays online")
         self.assertIn('add(heading(c, PLAYING_WITH, String.valueOf(met.size()), "players"));', t, 'whom the game met online, as In your room lists a room')
         self.assertIn('String key = (online ? top + "\\n" + met + "\\n" : "")', t)
         show = t[t.index('    private void show(RoomState r) {'):]
-        self.assertLess(show.index('card.view(c)'), show.index('roomCode(c, r)'), 'the card comes first')
-        self.assertLess(show.index('if (!local) {'), show.index('} else if (before) {'))
+        self.assertLess(show.index('card.view(c)'), show.index('if (!local) {'), 'the card comes first')
+        self.assertLess(show.index('if (!local) {'), show.index('} else if (before) {'), "no room code nor rooms while the game plays online (inRoom has the code)")
 
     def test_card(self):
         c = src('dev/peanuts/ingame/OnlineCard.java')

@@ -114,7 +114,7 @@ public final class RoomCode {
         }
         String s = normalize(t);
         if (s == null) return "That code has a letter codes don't use. Check it with the host.";
-        if (s.length() == 16) return "That's an online room code. Online play comes later.";
+        if (s.length() == 16) return "That's an online room code. Type it in the game's quick menu, under Players, Join with code.";
         if (s.length() < 5 || s.length() > 12) return "Room codes have 5 to 12 characters.";
         Endpoint e = decode(s);
         if (e == null) return "That isn't a room code. Check it with the host.";

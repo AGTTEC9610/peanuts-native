@@ -19,7 +19,7 @@ public final class LocalTextJvmTest {
         eq(LocalText.nearby(0), null, "no room: no line");
         eq(LocalText.nearby(1), "1 room nearby", "one room");
         eq(LocalText.nearby(3), "3 rooms nearby", "rooms");
-        eq(LocalText.READY_NOTE, "Every device needs the game ready and its own save. Playing over the internet comes later.", "P1's sentence");
+        eq(LocalText.READY_NOTE, "Every device needs the game ready and its own save. Friends online join in the game, under Players in its quick menu.", "P1's sentence");
 
         // P2 and T4: Host a room
         eq(LocalText.modsOn(0), "None on", "no mods");

@@ -108,7 +108,9 @@ class Wiring(unittest.TestCase):
     def test_not_local_returns_link_play(self):
         s = (LOCAL / 'LocalStart.java').read_text(encoding='utf-8')
         lines = method(s, '    public static List<String> lines(Activity a, String titleId, List<String> linkPlay) {')
-        self.assertEqual(re.findall(r'return [^;]+;', lines), ['return linkPlay;', 'return launcherLines(run.lines(uid, modsLine));'])
+        self.assertEqual(re.findall(r'return [^;]+;', lines),
+                         ['return linkPlay;', 'return launcherLines(ready && onlineCode != null ? ArmedStart.online(l, onlineCode, onlineRelay, onlineAccess) : l);'])
+        self.assertIn('List<String> l = run.lines(uid, modsLine);', lines)
         complete = method(s, '    public static void complete(Activity a, List<String> env, List<String> user) {')
         self.assertIn('{\n        if (run == null || modsLine == null || held != a) return;\n', complete)
 

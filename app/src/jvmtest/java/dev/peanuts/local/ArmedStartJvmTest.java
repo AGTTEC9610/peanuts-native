@@ -71,6 +71,21 @@ public final class ArmedStartJvmTest {
         eq(ArmedStart.last("DM_X", Arrays.asList("DM_X=1", "DM_Y=2", "DM_X= 3 ")), "3", "last line wins, trimmed");
         eq(ArmedStart.last("DM_X", Arrays.asList("DM_XY=1")), null, "key prefix is not the key");
 
+        // Peanuts Online: a start whose rooms may go online; the mods line stays the same object
+        String modsLine = new String("DM_COOP_MODS=0000000000000000");
+        List<String> on = ArmedStart.online(h.lines(uid, modsLine), "7KQ2M9XD4TBAWP3R", "203.0.113.5:47610", "code");
+        eq(ArmedStart.last("DM_COOP_INTERNET", on), "1", "internet on");
+        eq(ArmedStart.last("DM_COOP_ROOM", on), "7KQ2M9XD4TBAWP3R", "this start's code");
+        eq(ArmedStart.last("DM_COOP_RELAY", on), "203.0.113.5:47610", "the relay");
+        eq(ArmedStart.last("DM_COOP_ACCESS", on), "code", "who can join");
+        eq(ArmedStart.last("DM_COOP", on), "auto", "still auto");
+        boolean same = false;
+        for (String l : on) same |= l == modsLine;
+        eq(same, true, "the mods placeholder is the same object");
+        List<String> noRelay = ArmedStart.online(h.lines(uid, modsLine), "7KQ2M9XD4TBAWP3R", null, "lan");
+        eq(ArmedStart.last("DM_COOP_RELAY", noRelay), null, "no relay line without its address");
+        eq(noRelay.size(), h.lines(uid, modsLine).size() + 1, "only the access line added");
+
         System.out.println("ok");
     }
 }

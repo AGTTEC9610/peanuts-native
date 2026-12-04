@@ -41,6 +41,7 @@ public final class LocalGame {
     private static final Set<RoomCode.Endpoint> typed = new LinkedHashSet<>();
     private static boolean tab, beacon, looking;
     private static final Runnable TICK = LocalGame::tick;   // one object: removeCallbacks finds it
+    private static java.util.function.Consumer<RoomState> after;   // listen
 
     /** LocalStart.complete for a ready start: the run's poll */
     static void start(Context c, LocalStart.Host h) {
@@ -59,6 +60,18 @@ public final class LocalGame {
 
     /** The run's title ID, null before the start */
     public static String titleId() { return host == null ? null : host.titleId; }
+
+    /** After each tick, with the room it read (Peanuts Online's OnlineGame: its own work on the same reading); one listener */
+    public static void listen(java.util.function.Consumer<RoomState> l) { after = l; }
+
+    /** Whether the Players tab is in sight (OnlineGame: the lobby is asked only then, or while the game looks) */
+    public static boolean tabShows() { return tab; }
+
+    /** This start for the rooms' compatibility (build, version, mods), null until read */
+    public static RoomCompat.Local here() { return here; }
+
+    /** The user's name as the game shows it, "Player" before the start */
+    public static String nickname() { return host == null || host.nickname == null ? "Player" : host.nickname; }
 
     /** The Players tab is in sight (true) or not: the rooms nearby are browsed while it shows */
     public static void tab(boolean shows) {
@@ -122,6 +135,8 @@ public final class LocalGame {
         }
         if (r.inRoom()) LocalStart.wifiLock(app);
         else LocalStart.wifiRelease();
+        java.util.function.Consumer<RoomState> l = after;
+        if (l != null) l.accept(r);
         main.postDelayed(TICK, POLL_MS);
     }
 

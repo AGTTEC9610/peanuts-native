@@ -48,7 +48,7 @@ class Wiring(unittest.TestCase):
         self.assertLess(opening.index('names.add(MODS)'), opening.index('names.add(PLAYERS)'), 'after Mods')
         self.assertLess(opening.index('names.add(PLAYERS)'), opening.index('names.add("Controls")'), 'before Controls')
         build = body(mp, 'static boolean build(')
-        self.assertIn('if (PLAYERS.equals(name)) { ModsTab.left(); dev.peanuts.ingame.PlayersTab.fill(a, box, v -> style(a, v), device -> InGamePanel.keys(a, device), dev.peanuts.ingame.OnlineCard.CARD); return true; }', build)
+        self.assertIn('if (PLAYERS.equals(name)) { ModsTab.left(); dev.peanuts.ingame.PlayersTab.fill(a, box, v -> style(a, v), host(p, a), device -> InGamePanel.keys(a, device), dev.peanuts.ingame.OnlineCard.CARD); return true; }', build)
         self.assertLess(build.index('PLAYERS.equals(name)'), build.index('if (!MODS.equals(name)'), 'built before the Mods tab test sends it to upstream')
 
     def test_its_icon(self):
@@ -65,7 +65,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('if (!visible) return;', tick)
         self.assertIn('readAt + POLL_MS', tick, 'never sooner than half a second after the last read')
         self.assertEqual(len(re.findall(r'^(?!\s*\*).*Bridge\.localRoomSafe\(\)', t, re.M)), 2, 'one read in the loop, one fresh before Remove')
-        self.assertIn('if (key.equals(shownKey)) return;', t, 'built again only when what it shows changed')
+        self.assertIn('if (key.equals(shownKey)) { live(r); return; }', t, 'built again only when what it shows changed; the ms written in place')
 
     def test_remove_asks_and_checks_the_player_first(self):
         t = TAB.read_text(encoding='utf-8')
@@ -73,7 +73,7 @@ class Wiring(unittest.TestCase):
         self.assertLess(rm.index('PlayersList.same(now.node(w.node.index), w.node)'), rm.index('Bridge.localKick('), 'a node index another player took is not kicked')
         self.assertIn('catch (UnsatisfiedLinkError e)', rm)
         self.assertIn('"Cancel"', t)
-        self.assertLess(t.index('button(c, "Cancel"'), t.index('button(c, "Remove"'), 'the safe choice first')
+        self.assertLess(t.index('button(c, "Cancel"'), t.index('button(c, OnlineText.REMOVE'), 'the safe choice first')
         self.assertIn('findViewWithTag("cancel")', body(t, 'private void ask(PlayersList.Row w)'), "the controller's focus on Cancel")
 
     def test_the_room_code_on_the_hosts_card(self):
@@ -88,7 +88,8 @@ class Wiring(unittest.TestCase):
         show = body(t, 'private void show(RoomState r)')
         self.assertLess(show.index('PlayersList.seen(r, now)'), show.index('PlayersList.rows(r)'), 'the room noted before its rows are made')
         self.assertIn('+ joined;', show, 'the tab is built again when a join time changes (once a minute)')
-        self.assertIn('LinearLayout r = entry(c, initial(name), w.name(), name.isEmpty(), w.self ? "This device" : joined);', t, 'under the name, never on this device\'s own row')
+        self.assertIn('LinearLayout row = entry(c, initial(name), w.name(), name.isEmpty(), where != null ? where : w.self ? OnlineText.THIS_DEVICE : joined);', t,
+                      'under the name, never on this device\'s own row (the room lines v=2: how the player is connected)')
 
     def test_the_hosts_notification(self):
         g = HOLD.read_text(encoding='utf-8')
@@ -97,6 +98,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('Bridge.localRoomSafe()', room)
         self.assertIn('PlayersList.seen(r, SystemClock.elapsedRealtime());', room, 'join times known before the tab opens')
         self.assertIn('PlayersList.hosting(r, r.host && r.inRoom() ? PlayersTab.roomCode(this, r) : null)', room)
+        self.assertIn('OnlineText.hostingText(r.nodes.size(), r.max, dev.peanuts.online.OnlineCode.shown(r.code))', room, 'open online: the online code')
         self.assertIn('if (!Objects.equals(line, hosting))', room, 'the notification is posted again only when its text changed')
         self.assertIn('ui.removeCallbacks(room);', body(g, 'public void onDestroy()'), 'no reads after the hold ends')
         self.assertIn('"Hosting " + name', g)
@@ -118,7 +120,8 @@ class Wiring(unittest.TestCase):
 class Jvm(unittest.TestCase):
     def test_players_list(self):
         with tempfile.TemporaryDirectory() as d:
-            c = subprocess.run(['javac', '-Xlint:all', '-Werror', '-encoding', 'UTF-8', '-d', d, str(STATE), str(LIST), str(TEST)], capture_output=True, text=True)
+            c = subprocess.run(['javac', '-Xlint:all', '-Werror', '-encoding', 'UTF-8', '-d', d, str(STATE), str(LIST), str(PEA / 'online/OnlineText.java'), str(TEST)],
+                               capture_output=True, text=True)
             self.assertEqual(c.returncode, 0, c.stderr)
             r = subprocess.run(['java', '-cp', d, 'dev.peanuts.ingame.PlayersListJvmTest'], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
@@ -128,7 +131,8 @@ class Jvm(unittest.TestCase):
 @unittest.skipUnless(shutil.which('javac') and jar(), 'no JDK or android.jar')
 class Compiles(unittest.TestCase):
     def test_android_classes(self):
-        srcs = [TAB, LIST, INGAME / 'Look.java', PEA / 'Bridge.java', STATE, PEA / 'local/RoomCode.java', PEA / 'local/LanAddress.java', PEA / 'local/LocalGame.java']
+        # PlayersTab itself opens Peanuts Online's pages (resources, the app's own build config): only the app's build compiles it
+        srcs = [LIST, INGAME / 'Look.java', PEA / 'Bridge.java', STATE, PEA / 'local/RoomCode.java', PEA / 'local/LanAddress.java', PEA / 'local/LocalGame.java']
         with tempfile.TemporaryDirectory() as d:
             c = subprocess.run(['javac', '-encoding', 'UTF-8', '-Xlint:all', '-Werror', '-implicit:none', '-sourcepath', str(APP / 'main/java'), '-cp', str(jar()), '-d', d] + [str(s) for s in srcs], capture_output=True, text=True)
             self.assertEqual(c.returncode, 0, c.stderr)

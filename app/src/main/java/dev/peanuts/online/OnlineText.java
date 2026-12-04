@@ -52,6 +52,15 @@ public final class OnlineText {
     /** "4 of 8", the count beside In your room */
     public static String count(int count, int max) { return count + " of " + max; }
 
+    /** Play online too's line and its mark (R4 a) */
+    public static final String PLAY_ONLINE_TOO_LINE = "Friends join from anywhere.", TURN_ON_MARK = "Turn on";
+    /** Consent given while the game runs: the node takes internet play at its start */
+    public static final String NEXT_START = "Online rooms work from this game's next start.";
+    public static final String NO_ROOMS_ONLINE = "No rooms online yet";
+    /** Under the list for a guest (P3) */
+    public static final String GUEST_NOTE = "Everyone's line shows their connection to the host. To leave, use the game's own menu. If the host's game stops, the room "
+            + "closes for everyone.";
+
     // ---- rows: marks, lines, bars ----
 
     public static final String MARK_OTHER_PEANUTS = "Other Peanuts", MARK_BUILD_FIRST = "Build first";
@@ -87,6 +96,12 @@ public final class OnlineText {
 
     /** "0.4 %" (one decimal, a dot in every locale) */
     public static String lost(double percent) { return String.format(Locale.ROOT, "%.1f %%", percent); }
+
+    /** Not measured yet: the node has no link values for this player (yet) */
+    public static final String NOT_MEASURED = "Not measured yet";
+
+    /** Under the list after Remove and block */
+    public static String removedBlocked(String name) { return name + " was removed and blocked. Undo it on the game's page under Peanuts Online."; }
 
     // ---- room details (R3), a public room ----
 
@@ -130,6 +145,9 @@ public final class OnlineText {
 
     /** "Lena's room isn't open yet. It shows up in the game once Lena's game opens it." */
     public static String notOpenYet(String host) { return room(host) + " isn't open yet. It shows up in the game once " + host + "'s game opens it."; }
+
+    /** An online code typed before online rooms are on */
+    public static final String NEEDS_ONLINE = "That's an online room code. Turn on Play online too first.";
 
     // ---- pop-ups (SPEC 3.2): a title and a quieter line, null for one line ----
 

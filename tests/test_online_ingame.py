@@ -34,6 +34,76 @@ class Jvm(unittest.TestCase):
         self.run_test('OnlineAlertsJvmTest')
 
 
+def src(p):
+    return p.read_text(encoding='utf-8')
+
+
+def body(s, head):
+    """The method that starts with head, to its closing brace at the same indent"""
+    i = s.index(head)
+    indent = head[:len(head) - len(head.lstrip())]
+    return s[i:s.index('\n' + indent + '}', i) + len(indent) + 2]
+
+
+class Wiring(unittest.TestCase):
+    def test_no_internet_without_consent(self):
+        hold = body(src(MAIN / 'local/LocalStart.java'), '    public static boolean hold(Activity a, String titleId, TextView note, Runnable again) {')
+        self.assertIn('boolean online = ready && dev.peanuts.online.OnlinePrefs.allowed(a, titleId);', hold, 'consent and the game\'s switch first')
+        self.assertIn('String code = online && read != null ? dev.peanuts.online.OnlineCode.make(new SecureRandom()) : null;', hold, 'a new code each start')
+        self.assertIn('String relay = code != null ? relayAddress(dev.peanuts.online.OnlinePrefs.relay(a)) : null;', hold, 'no DNS lookup without it')
+        self.assertLess(hold.index('new Thread('), hold.index('relayAddress('), 'the name resolved off the main thread')
+        lines = body(src(MAIN / 'local/LocalStart.java'), '    public static List<String> lines(Activity a, String titleId, List<String> linkPlay) {')
+        self.assertIn('ready && onlineCode != null ? ArmedStart.online(', lines, 'only a ready start goes online')
+        self.assertNotRegex(src(MAIN / 'local/LocalStart.java'), r'Log\.[a-z]\(TAG, [^;]*onlineCode\b[^;]*\+', 'the code is never logged')
+
+    def test_the_lobby_only_while_the_tab_shows_or_the_game_looks(self):
+        g = src(MAIN / 'online/OnlineGame.java')
+        self.assertIn('static final long LOBBY_MS = 30000, PUT_MS = 10000;', g)
+        tick = body(g, '    public static void tick(RoomState r) {')
+        self.assertIn('if (!on()) return;', tick, 'a run that did not start with internet play asks nothing')
+        self.assertIn('if (!r.inRoom() && (LocalGame.tabShows() || r.looking()) && !fetching && now >= fetchAt) fetch(now);', tick)
+        self.assertIn('fetchAt = now + LOBBY_MS;', body(g, '    private static void fetch(long now) {'), 'at most every 30 s, also after a failure')
+        for m in ('    private static void fetch(long now) {', '    private static void publish(RoomState r, long now) {'):
+            self.assertIn('net.execute(', body(g, m), 'the network on its own thread')
+        self.assertIn('if (!present) return;', body(g, '    private static void push() {'), 'the node gets who can join once it is made')
+
+    def test_the_lobby_is_untrusted(self):
+        lobby = src(MAIN / 'online/Lobby.java')
+        self.assertIn('c.setInstanceFollowRedirects(false);', lobby)
+        self.assertIn('if (out.size() > MAX_BYTES) throw new IOException', lobby)
+        self.assertIn('c.setReadTimeout(TIMEOUT_MS);', lobby)
+        self.assertIn('OnlineRooms.room(', lobby, 'every room checked')
+        self.assertNotRegex(lobby, r'Log\.[a-z]\([^;]*(secret|code|url|base)\b', 'no secret, code or address in the log')
+
+    def test_the_game_screen_and_the_panel(self):
+        panel = src(MAIN.parent.parent / 'dev/peanuts/app/InGamePanel.java')
+        self.assertIn('dev.peanuts.online.OnlineGame.screen(a, () -> { SidePanel p = panel(a); return one() != null || p != null && p.isOpen() || menu != null && menu.isOpen(); });',
+                      panel, 'pop-ups know when a menu is open')
+        mods = src(MAIN.parent.parent / 'dev/peanuts/app/ModsPanel.java')
+        self.assertIn('if (dev.peanuts.ingame.PlayersTab.padKey(k, confirm)) return true;', mods, 'X shares the code')
+        self.assertIn('LocalGame.listen(OnlineGame::tick);', src(MAIN / 'online/OnlineGame.java'), 'on Local\'s tick, one reading of the room')
+        self.assertNotIn('OnlineGame', src(MAIN / 'local/LocalGame.java').replace('OnlineGame:', ''), 'LocalGame stays plain for its JVM test')
+
+    def test_the_hosting_notification(self):
+        hold = src(MAIN / 'GameHold.java')
+        self.assertIn('android.app.PendingIntent.FLAG_IMMUTABLE', hold)
+        self.assertIn('dev.peanuts.online.OnlineGame.copy(this, code);', hold, 'Copy code')
+        self.assertIn('if (!Objects.equals(line, hosting)) {   // only when the text changes', hold)
+
+    def test_share_targets_are_visible(self):
+        m = src(REPO / 'app/src/main/AndroidManifest.xml')
+        self.assertRegex(m, r'<queries>\s*<intent>\s*<action android:name="android.intent.action.SEND" />\s*<data android:mimeType="text/plain" />')
+        share = body(src(MAIN / 'ingame/PlayersTab.java'), '    private void share() {')
+        self.assertIn('dev.peanuts.Screens.onTv(a)', share, 'on a TV the code is copied')
+        self.assertIn('OnlineGame.copy(a, code)', share)
+
+    def test_details_and_block(self):
+        t = src(MAIN / 'ingame/PlayersTab.java')
+        rm = body(t, '    private void remove(PlayersList.Row w, boolean block) {')
+        self.assertLess(rm.index('OnlineGame.apply();'), rm.index('Bridge.localKick('), 'blocked before removed: the node refuses a quick rejoin')
+        self.assertIn('row.setOnClickListener(v -> details(c, w));', t, 'R1: A on a player row opens the details')
+
+
 class PlainJava(unittest.TestCase):
     def test_no_android_in_the_rules(self):
         # the rules run on the JVM: no Android class in them

@@ -40,6 +40,27 @@ public final class OnlineRooms {
         public int ms(int ownMs) { return ownMs < 0 || hostMs < 0 ? -1 : ownMs + hostMs; }
     }
 
+    /** A NetworkInfo as the lobby carries it: 0x480 bytes, base64 with padding (1536 symbols) */
+    static final int INFO_CHARS = 1536;
+
+    /**
+     * A room from the lobby, checked (whatever the lobby sends is untrusted): null when a field does not fit. title must be titleId (the query's); build
+     * and mods 16 hex (taken in lower case), code 16 symbols of the module's alphabet, count 0..max, max 1..8, the name 1 to 32 bytes of UTF-8 (control
+     * characters as a space), info empty or a whole NetworkInfo, hostMs 0..60000 (else not known)
+     */
+    public static Room room(String id, String title, String build, String mods, int peanuts, String name, int count, int max, boolean closed, String code,
+                            String info, int hostMs, String titleId) {
+        if (id == null || !id.matches("[0-9A-Za-z_-]{1,64}") || title == null || !title.matches("[0-9A-Fa-f]{16}") || !title.equalsIgnoreCase(titleId)) return null;
+        if (build == null || !build.matches("[0-9A-Fa-f]{16}") || mods == null || !mods.matches("[0-9A-Fa-f]{16}")) return null;
+        if (code == null || !code.matches("[0-9A-HJKMNP-TV-Z]{16}") || max < 1 || max > 8 || count < 0 || count > max) return null;
+        if (info == null || !(info.isEmpty() || info.length() == INFO_CHARS && info.matches("[A-Za-z0-9+/]+={0,2}"))) return null;
+        if (name == null || name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 32) return null;
+        String n = name.replaceAll("\\p{Cntrl}", " ").trim();
+        if (n.isEmpty()) return null;
+        return new Room(id, title.toUpperCase(Locale.ROOT), build.toLowerCase(Locale.ROOT), mods.toLowerCase(Locale.ROOT), peanuts, n, count, max, closed, code,
+                info, hostMs >= 0 && hostMs <= 60000 ? hostMs : -1);
+    }
+
     /** Whether this device can play in the room (RoomCompat's order: protocol, built, version, mods); the game is the lobby query's */
     public static RoomCompat compat(Room r, RoomCompat.Local here) {
         if (r.peanuts != PEANUTS) return RoomCompat.OTHER_PROTOCOL;

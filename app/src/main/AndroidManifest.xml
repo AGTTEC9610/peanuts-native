@@ -17,6 +17,13 @@
          they are not exported instead). Its name follows the application ID, so the dev build and the release each have their own -->
     <permission android:name="${applicationId}.permission.INTERNAL_BROADCAST" android:protectionLevel="signature" />
     <uses-permission android:name="${applicationId}.permission.INTERNAL_BROADCAST" />
+    <!-- Peanuts Online's Share code asks whether any app takes a plain text, and copies the code where none does (dev.peanuts.ingame.PlayersTab) -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
+    </queries>
     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x402000" android:required="false" />
     <!-- allowNativeHeapPointerTagging off: the host hands malloc'd blocks to guest code, which must see untagged pointers (also turned off in nxhost_main) -->
     <!-- hasFragileUserData: the app's storage holds the saves and the packs (AppStorage); uninstalling asks whether to keep it -->

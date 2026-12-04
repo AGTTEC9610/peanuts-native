@@ -117,6 +117,43 @@ public final class PlayersListJvmTest {
         eq(PlayersList.hosting(hostLeft, "C1CH2"), null, "the room is gone");
         eq(PlayersList.hosting(s, "C1CH2"), null, "a station's notification stays as it is");
         eq(PlayersList.hosting(RoomState.NONE, null), null, "no co-op node");
+
+        // Peanuts Online: a row's line and bars (Good under 80 ms and 2 %, OK to 150 ms or 5 %, Weak above; 0 not measured)
+        RoomState o = RoomState.parse("v=2\nrole=host\nphase=open\nmax=8\nself=0\naccess=code\ncode=7KQ2M9XD4TBAWP3R\n"
+                + "node=0\t169.254.1.1\tLena\t11111111111111111111111111111111\t0\t0\tlan\t300\n"
+                + "node=1\t169.254.1.2\tKai\t22222222222222222222222222222222\t4\t0\tlan\t200\n"
+                + "node=2\t169.254.1.3\tMara\t33333333333333333333333333333333\t48\t4\trelay\t100\n"
+                + "node=3\t169.254.1.4\tJun\t44444444444444444444444444444444\t182\t0\tdirect\t50\n"
+                + "node=4\t169.254.1.5\tBo\t55555555555555555555555555555555\t-1\t-1\trelay\t5\n");
+        List<PlayersList.Row> or = PlayersList.rows(o);
+        eq(PlayersList.where(or.get(0)), "This device", "the own row");
+        eq(PlayersList.where(or.get(1)), "Same Wi-Fi", "a Wi-Fi guest");
+        eq(PlayersList.where(or.get(2)), "Online", "an online guest");
+        eq(PlayersList.where(or.get(3)), "Online, weak connection", "a weak online guest");
+        eq(PlayersList.where(or.get(4)), "Online", "not measured yet: online, no word on its link");
+        eq(PlayersList.where(PlayersList.rows(h).get(1)), null, "v=1: not known");
+        eq(PlayersList.bars(48, 4), 3, "48 ms, 0.4 %: Good");
+        eq(PlayersList.bars(79, 19), 3, "79 ms, 1.9 %: Good");
+        eq(PlayersList.bars(80, 0), 2, "80 ms: OK");
+        eq(PlayersList.bars(40, 20), 2, "2 %: OK");
+        eq(PlayersList.bars(150, 50), 2, "150 ms, 5 %: OK");
+        eq(PlayersList.bars(151, 0), 1, "151 ms: Weak");
+        eq(PlayersList.bars(40, 51), 1, "5.1 %: Weak");
+        eq(PlayersList.bars(-1, -1), 0, "not measured");
+        eq(PlayersList.key(o).equals(PlayersList.key(RoomState.parse("v=2\nrole=host\nphase=open\nmax=8\nself=0\naccess=code\ncode=7KQ2M9XD4TBAWP3R\n"
+                + "node=0\t169.254.1.1\tLena\t11111111111111111111111111111111\t0\t0\tlan\t300\n"
+                + "node=1\t169.254.1.2\tKai\t22222222222222222222222222222222\t6\t0\tlan\t201\n"
+                + "node=2\t169.254.1.3\tMara\t33333333333333333333333333333333\t51\t4\trelay\t101\n"
+                + "node=3\t169.254.1.4\tJun\t44444444444444444444444444444444\t190\t0\tdirect\t51\n"
+                + "node=4\t169.254.1.5\tBo\t55555555555555555555555555555555\t-1\t-1\trelay\t6\n"))), true, "ms within the same bars: no rebuild");
+        eq(PlayersList.key(o).equals(PlayersList.key(RoomState.parse("v=2\nrole=host\nphase=open\nmax=8\nself=0\naccess=public\ncode=7KQ2M9XD4TBAWP3R\n"))), false,
+                "access changed: rebuilt");
+
+        // the card after the last room ended
+        RoomState lost = RoomState.parse("v=2\nrole=station\nphase=left\nreason=6\n");
+        eq(PlayersList.ended(lost, "Lena", true), "Lost the connection to Lena's room. A steady Wi-Fi helps more than mobile data.", "online, lost");
+        eq(PlayersList.ended(lost, "Lena", false), "Lost the connection to the room. Is the host's screen on and on the same Wi-Fi?", "Local's words on the Wi-Fi");
+        eq(PlayersList.ended(RoomState.parse("v=2\nrole=station\nphase=left\nreason=5\n"), "Lena", true), "Removed by the host.", "removed");
         System.out.println("ok");
     }
 }

@@ -27,12 +27,14 @@ import dev.peanuts.companion.Companion;
  * cpuset: the three 2.0 GHz cores, none of the 2.8 and 3.2 GHz ones. Fire Emblem: Three Houses' battle map fell from 60 to 50 fps that way, with the host's replay and
  * encoder threads waiting for a core. A process with a foreground service stays in the foreground group whether Android is awake or not, so this service runs in the
  * game's process (":game") from the game's start to its end: a media-playback service, which is what a game with sound is, with a quiet notification.
- * While this device hosts an open Peanuts Local room the notification says so, with the players and the room code (P8, {@link #room}).
+ * While this device hosts an open Peanuts Local room the notification says so, with the players and the room code (P8, {@link #room}); a room open online
+ * (Peanuts Online, SPEC 3.7) says "Hosting Mario Kart 8 Deluxe online", the players and the online code, with Copy code.
  */
 public final class GameHold extends Service {
     private static final String TAG = Companion.TAG, CHANNEL = "peanuts_game";
     private static final int NOTE = 7101;
     private static final long ROOM_MS = 1000;   // P8: the notification changes at most once a second (CONTRACT C2 allows two reads)
+    private static final String COPY = "dev.peanuts.COPY_ROOM_CODE";   // the notification's Copy code
 
     /**
      * Companion starts and stops the hold with the game's screen, and Android makes that screen again when the game moves between displays (Recents, a TV that
@@ -65,14 +67,21 @@ public final class GameHold extends Service {
     private final Runnable room = this::room;
     private String name;       // the game's
     private String hosting;    // the room line the notification shows (PlayersList.hosting), null: the normal text
+    private String code;       // the room's online code while it is open online (Copy code), else null
 
     @Override public int onStartCommand(Intent i, int flags, int startId) {
+        if (i != null && COPY.equals(i.getAction())) {   // Copy code: the service runs already (the notification is its own)
+            dev.peanuts.online.OnlineGame.copy(this, code);
+            if (!up) stopSelf();
+            return START_NOT_STICKY;
+        }
         pending = false;
         up = true;
         name = i == null ? null : i.getStringExtra("name");
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm != null) nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Game running", NotificationManager.IMPORTANCE_MIN));
         hosting = null;
+        code = null;
         Notification n = note();
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
@@ -93,6 +102,13 @@ public final class GameHold extends Service {
         Notification.Builder b = new Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_media_play).setOngoing(true);   // (the channel's importance is MIN: no sound, no peek)
         boolean named = name != null && !name.isEmpty();
         if (hosting == null) return b.setContentTitle(named ? name : "Game running").setContentText("Playing").build();
+        if (code != null) {   // open online: its title, and Copy code
+            android.app.PendingIntent copy = android.app.PendingIntent.getService(this, 1, new Intent(this, GameHold.class).setAction(COPY),
+                    android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+            b.addAction(new Notification.Action.Builder(null, dev.peanuts.online.OnlineText.COPY_CODE, copy).build());
+            return b.setContentTitle(dev.peanuts.online.OnlineText.hostingTitle(named ? name : "a room")).setContentText(hosting)
+                    .setStyle(new Notification.BigTextStyle().bigText(hosting + "\n" + PlayersList.KEEP_ON)).build();
+        }
         return b.setContentTitle(named ? "Hosting " + name : "Hosting a room").setContentText(hosting)
                 .setStyle(new Notification.BigTextStyle().bigText(hosting + "\n" + PlayersList.KEEP_ON)).build();
     }
@@ -106,9 +122,12 @@ public final class GameHold extends Service {
     private void room() {
         RoomState r = Bridge.localRoomSafe();
         PlayersList.seen(r, SystemClock.elapsedRealtime());
-        String line = PlayersList.hosting(r, r.host && r.inRoom() ? PlayersTab.roomCode(this, r) : null);
-        if (!Objects.equals(line, hosting)) {
+        boolean online = r.host && r.inRoom() && r.online() && r.code != null && r.max > 0;   // the same room, open online too: its online code
+        String line = online ? dev.peanuts.online.OnlineText.hostingText(r.nodes.size(), r.max, dev.peanuts.online.OnlineCode.shown(r.code))
+                : PlayersList.hosting(r, r.host && r.inRoom() ? PlayersTab.roomCode(this, r) : null);
+        if (!Objects.equals(line, hosting)) {   // only when the text changes
             hosting = line;
+            code = online ? r.code : null;
             NotificationManager nm = getSystemService(NotificationManager.class);
             try { if (nm != null) nm.notify(NOTE, note()); } catch (RuntimeException e) { Log.w(TAG, "game hold note: " + e); }
         }

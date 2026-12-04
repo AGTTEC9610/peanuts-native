@@ -204,7 +204,8 @@ public final class Rail {
 
     /**
      * The shown tab's own action at the right of its header, as a console's menus show one: the controller's button for it and its name ("X All off"),
-     * a tap does it too. Not a focus stop: the button is the controller's way. Null label: none (each tab's build starts without one)
+     * a tap does it too. Not a focus stop: the button is the controller's way. Null label: none (each tab's build starts without one). Null key with a
+     * label: no controller to name a button of (a phone), the share icon in its place (Peanuts Online's Share code)
      */
     public void action(String key, String label, Runnable run) {
         if (action != null) { head.removeView(action); action = null; }
@@ -214,6 +215,13 @@ public final class Rail {
         a.setGravity(Gravity.CENTER_VERTICAL);
         a.setPadding(Look.dp(c, 5), Look.dp(c, 4), Look.dp(c, 14), Look.dp(c, 4));
         a.setBackground(Look.round(Look.ROW, Look.dp(c, 999)));
+        if (key == null) {
+            android.widget.ImageView i = new android.widget.ImageView(c);
+            i.setImageResource(android.R.drawable.ic_menu_share);
+            i.setColorFilter(Look.TEXT);
+            i.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            a.addView(i, new LinearLayout.LayoutParams(Look.dp(c, 24), Look.dp(c, 24)));
+        }
         TextView k = new TextView(c);
         k.setText(key);
         k.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
@@ -225,7 +233,7 @@ public final class Rail {
         dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         dot.setColor(Look.TEXT);
         k.setBackground(dot);
-        a.addView(k, new LinearLayout.LayoutParams(Look.dp(c, 24), Look.dp(c, 24)));
+        if (key != null) a.addView(k, new LinearLayout.LayoutParams(Look.dp(c, 24), Look.dp(c, 24)));
         TextView t = new TextView(c);
         t.setText(label);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);

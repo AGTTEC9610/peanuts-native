@@ -88,6 +88,23 @@ public final class ArmedStart {
     }
 
     /**
+     * The same lines for a start whose rooms may go online (Peanuts Online, CONTRACTS' start lines): DM_COOP_INTERNET=1, this start's room code, the relay
+     * when its address is known (relay null: none, the room stays on this Wi-Fi), and who can join (lan, code or public). The DM_COOP_MODS line stays the
+     * same object ({@link #settle} finds it by identity)
+     */
+    public static List<String> online(List<String> lines, String code, String relay, String access) {
+        List<String> out = new ArrayList<>();
+        for (String l : lines) {
+            if (l.startsWith("DM_COOP_INTERNET=")) out.add("DM_COOP_INTERNET=1");
+            else if (l.startsWith("DM_COOP_ROOM=")) out.add("DM_COOP_ROOM=" + code);
+            else out.add(l);
+        }
+        if (relay != null) out.add("DM_COOP_RELAY=" + relay);
+        out.add("DM_COOP_ACCESS=" + access);
+        return Collections.unmodifiableList(out);
+    }
+
+    /**
      * Puts the mods value in place of placeholder, found by identity: a DM_COOP_MODS line typed by the player (a later line of user) is another object and
      * stays, and wins as the later line. No placeholder (a start that is not Local): user is left exactly as it is. Returns whether it was replaced
      */

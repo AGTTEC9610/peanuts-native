@@ -59,17 +59,18 @@ class Wiring(unittest.TestCase):
     def test_players_tab_from_the_start(self):
         mp = src(APP / 'main/java/dev/peanuts/app/ModsPanel.java')
         self.assertIn('if (dev.peanuts.local.LocalStart.on() || dev.peanuts.Bridge.localRoomSafe().present || dev.peanuts.play.PlayMode.online().offered()) names.add(PLAYERS);', mp)   # and for online play's card
-        self.assertIn('PlayersTab.fill(a, box, v -> style(a, v), device -> InGamePanel.keys(a, device), ', mp, "the code dialog takes each controller's own keys")
+        self.assertIn('PlayersTab.fill(a, box, v -> style(a, v), host(p, a), device -> InGamePanel.keys(a, device), ', mp, "the dialogs take each controller's own keys, the header the panel's action")
         tab = src(TAB)
-        nearby = body(tab, '    private void nearby(Context c, RoomState r, boolean wifi) {')
+        nearby = body(tab, '    private void beforeRoom(Context c, RoomState r, boolean wifi, Online o) {')
         self.assertLess(nearby.index('add(card('), nearby.index('LocalText.ROOMS_NEARBY'), 'the card on top, then the rooms')
-        self.assertLess(nearby.index('LocalText.ROOMS_NEARBY'), nearby.index('LocalText.CODE_BUTTON'), 'then the room code')
+        self.assertLess(nearby.index('LocalText.ROOMS_NEARBY'), nearby.index('OnlineText.JOIN_WITH_CODE'), 'then the room code')
         self.assertIn('LocalStart.NO_WIFI', nearby)
         self.assertNotIn('LdnGames', tab, "the tab speaks of every game the same way, never in one game's own words")
         self.assertIn('LocalText.mark(k)', body(tab, '    private View nearbyRow(Context c, RoomBrowser.Found f) {'))
         self.assertIn('if (LocalStart.ready()) LocalGame.tab(isVisible);', tab, 'the rooms are browsed while the tab shows')
         ask = body(tab, '    private void askCode(Context c) {')
-        self.assertIn('if (k == back) x.cancel();', ask)
+        self.assertIn('keys(d, null);', ask)
+        self.assertIn('if (k == back) x.cancel();', body(tab, '    private void keys(AlertDialog d, Runnable y) {'))
         self.assertIn('EditorInfo.IME_ACTION_GO', ask)
 
     def test_the_hosts_entry_point(self):

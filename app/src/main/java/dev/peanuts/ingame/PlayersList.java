@@ -126,11 +126,35 @@ public final class PlayersList {
         return count(r) + " players." + (code != null ? " Room code " + code : "");
     }
 
-    /** Everything the tab shows of r, so the tab is built again only when it changed (a rebuild moves the controller's focus) */
+    /**
+     * Everything the tab shows of r, so the tab is built again only when it changed (a rebuild moves the controller's focus). A player's ms is not in it:
+     * the tab writes the ms into its rows in place (PlayersTab.live); the bars are, as their count changes what the row says
+     */
     public static String key(RoomState r) {
         StringBuilder b = new StringBuilder().append(r.present).append(' ').append(r.host).append(' ').append(r.phase).append(' ').append(r.reason)
-                .append(' ').append(r.port).append(' ').append(r.max).append(' ').append(r.self);
-        for (RoomState.Node n : r.nodes) b.append('\n').append(n.index).append('\t').append(n.address).append('\t').append(n.name);
+                .append(' ').append(r.port).append(' ').append(r.max).append(' ').append(r.self).append(' ').append(r.code).append(' ').append(r.access)
+                .append(' ').append(r.closed).append(' ').append(r.link == null ? "-" : r.link.route + bars(r.link.ms, r.link.loss));
+        for (RoomState.Node n : r.nodes) b.append('\n').append(n.index).append('\t').append(n.address).append('\t').append(n.name).append('\t').append(n.uid)
+                .append('\t').append(n.route).append('\t').append(bars(n.ms, n.loss));
         return b.toString();
+    }
+
+    // ---- Peanuts Online (SPEC 3.1): a row's line and bars, the card after a room ----
+
+    /** 3 Good, 2 OK, 1 Weak (OnlineText.bars, loss per mille); 0 while the link is not measured */
+    public static int bars(int ms, int lossPm) { return ms < 0 ? 0 : dev.peanuts.online.OnlineText.bars(ms, lossPm < 0 ? 0 : lossPm / 10.0); }
+
+    /** The line under a player's name: This device, Same Wi-Fi, Online, or Online, weak connection; null when the route is not known */
+    public static String where(Row w) {
+        if (w.self) return dev.peanuts.online.OnlineText.THIS_DEVICE;
+        if (RoomState.ROUTE_LAN.equals(w.node.route)) return dev.peanuts.online.OnlineText.SAME_WIFI;
+        if (!w.node.online()) return null;
+        return bars(w.node.ms, w.node.loss) == 1 ? dev.peanuts.online.OnlineText.ONLINE_WEAK : dev.peanuts.online.OnlineText.ONLINE;
+    }
+
+    /** The card's line after the last room ended (SPEC 3.1): why, in Local's words; an online room's lost connection in its own words and one hint */
+    public static String ended(RoomState r, String host, boolean online) {
+        if (online && r.reason == SIGNAL_LOST && host != null) return dev.peanuts.online.OnlineText.gaveUp(host) + ". " + dev.peanuts.online.OnlineText.ENDED_HINT;
+        return reason(r.reason, r.host);
     }
 }
