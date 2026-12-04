@@ -63,6 +63,15 @@ public final class LocalGameJvmTest {
             names.add(f[0]);
         }
         eq(names.size(), new LinkedHashSet<>(names).size(), "every name tells its host apart");
+
+        // Peanuts Online: a room open online carries its code in the beacon (r=), and its line a 4th field with it; open on this Wi-Fi only, none
+        RoomState online = RoomState.parse("v=2\nrole=host\nphase=open\nport=47600\nmax=8\ncount=1\nself=0\ncode=7KQ2M9XD4TBAWP3R\naccess=code\n");
+        RoomState wifiOnly = RoomState.parse("v=2\nrole=host\nphase=open\nport=47600\nmax=8\ncount=1\nself=0\ncode=7KQ2M9XD4TBAWP3R\naccess=lan\n");
+        RoomBrowser.Found coded = room("Peanuts-0a1b2c3d", a, MK8D, online), plain = room("Peanuts-11223344", b, MK8D, wifiOnly);
+        eq(coded.txt.code, "7KQ2M9XD4TBAWP3R", "the beacon carries the code while open online");
+        eq(plain.txt.code, null, "not while this Wi-Fi only");
+        eq(LocalGame.spec(Arrays.asList(coded, plain), Collections.emptySet()),
+                "Peanuts-0a1b2c3d\t" + at + "\t47600\t7KQ2M9XD4TBAWP3R\nPeanuts-11223344\t" + bt + "\t47600\n", "the code as a 4th field");
         System.out.println("ok");
     }
 }

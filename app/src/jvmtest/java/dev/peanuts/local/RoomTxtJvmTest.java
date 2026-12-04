@@ -212,6 +212,21 @@ public final class RoomTxtJvmTest {
         eq(RoomTxt.needsMulticastLock(33, 7), false, "Android 13, T extensions 7");
         eq(RoomTxt.needsMulticastLock(34, 7), false, "Android 14");
         eq(RoomTxt.needsMulticastLock(37, 20), false, "Android 17");
+
+        // Peanuts Online: r= the room's code, written only while the room is open online, read only when it is 16 symbols of the module's alphabet
+        RoomState online = RoomState.parse("v=2\nrole=host\nphase=open\nport=47600\nmax=8\ncount=2\nself=0\ncode=7KQ2M9XD4TBAWP3R\naccess=public\n");
+        Map<String, String> o = RoomTxt.encode(MK8D, MK8D_401_MAIN, "4.0.1", RoomTxt.NO_MODS, "Lena", online);
+        eq(String.join(",", o.keySet()), "v,t,b,m,n,c,p,d,r", "r last");
+        eq(o.get("r"), "7KQ2M9XD4TBAWP3R", "r");
+        eq(RoomTxt.encode(MK8D, null, null, RoomTxt.NO_MODS, "Lena", RoomState.parse("v=2\nrole=host\nphase=open\ncode=7KQ2M9XD4TBAWP3R\naccess=lan\n"))
+                .containsKey("r"), false, "no r while this Wi-Fi only");
+        eq(m.containsKey("r"), false, "no r from a v=1 room");
+        eq(with("r", "7KQ2M9XD4TBAWP3R").code, "7KQ2M9XD4TBAWP3R", "r read");
+        eq(with("r", "7kq2m9xd4tbawp3r").code, null, "r in lower case is not the module's form");
+        eq(with("r", "7KQ2-M9XD-4TBA-WP3R").code, null, "r with hyphens");
+        eq(with("r", "7KQ2M9XD4TBAWP3U").code, null, "r with a letter codes don't use");
+        eq(with("r", "7KQ2M9XD4TBAWP3U").name, "Lena", "a bad r leaves the record");
+        eq(with("-r", null).code, null, "no r");
         System.out.println("ok");
     }
 }

@@ -129,13 +129,18 @@ public final class LocalGame {
 
     /**
      * The node's host lines (Bridge.localHosts, peanuts_local.h): "&lt;name&gt;\t&lt;a.b.c.d&gt;\t&lt;port&gt;", first each typed room (named "code" and
-     * its room code; whether it is open is not known), then each open room found. Typed first: the node keeps 16, and links a host listed twice under its
-     * first name
+     * its room code; whether it is open is not known), then each open room found, with a 4th field, the room's online code, when its beacon carries one
+     * (r=: the node then speaks the encrypted protocol to it). Typed first: the node keeps 16, and links a host listed twice under its first name
      */
     static String spec(List<RoomBrowser.Found> rooms, Collection<RoomCode.Endpoint> codes) {
         StringBuilder s = new StringBuilder();
         for (RoomCode.Endpoint e : codes) s.append("code ").append(RoomCode.encode(e.ip, e.port)).append('\t').append(e.host()).append('\t').append(e.port).append('\n');
-        for (RoomBrowser.Found f : rooms) if (f.txt.max > 0 && f.txt.port > 0) s.append(f.service).append('\t').append(f.host).append('\t').append(f.txt.port).append('\n');
+        for (RoomBrowser.Found f : rooms) {
+            if (f.txt.max <= 0 || f.txt.port <= 0) continue;
+            s.append(f.service).append('\t').append(f.host).append('\t').append(f.txt.port);
+            if (f.txt.code != null) s.append('\t').append(f.txt.code);
+            s.append('\n');
+        }
         return s.toString();
     }
 }

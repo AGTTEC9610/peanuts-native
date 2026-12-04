@@ -27,6 +27,8 @@ import java.util.Map;
  * p=&lt;1..65535&gt;                   the room's control port
  * d=&lt;display version&gt; or -        the version of the game the host runs as players know it ("4.0.1"), - when the host does not know it. Optional: a
  *                                record without it reads as unknown, and "Other version" then shows without numbers
+ * r=&lt;16 symbols&gt;                the room's online code (Peanuts Online), only while the room is open online; optional. A station that has it speaks
+ *                                the encrypted protocol to the room (CONTRACTS A0)
  * </pre>
  *
  * Everything read from the network is untrusted: {@link #decode} checks every field's length, characters and range and returns null for a record that does
@@ -49,10 +51,11 @@ public final class RoomTxt {
     public final int count, max;   // c; both 0 while the game has not opened the room ("-")
     public final int port;         // p
     public final String display;   // d; null when the host did not know it ("-"), or wrote none or none that fits
+    public final String code;      // r; null when the room is not open online, or the value does not fit
 
-    private RoomTxt(int version, String titleId, String build, String mods, String name, int count, int max, int port, String display) {
+    private RoomTxt(int version, String titleId, String build, String mods, String name, int count, int max, int port, String display, String code) {
         this.version = version; this.titleId = titleId; this.build = build; this.mods = mods; this.name = name;
-        this.count = count; this.max = max; this.port = port; this.display = display;
+        this.count = count; this.max = max; this.port = port; this.display = display; this.code = code;
     }
 
     /** Whether the game opened its room: count and max are known */
@@ -87,6 +90,7 @@ public final class RoomTxt {
         m.put("c", room.inRoom() && room.max > 0 ? Math.min(room.count, room.max) + "/" + room.max : "-");
         m.put("p", String.valueOf(room.port > 0 ? room.port : DEFAULT_PORT));
         m.put("d", display != null && display.matches(DISPLAY) ? display : "-");
+        if (room.online() && room.code != null) m.put("r", room.code);   // the code only while the room is open online
         return m;
     }
 
@@ -126,7 +130,7 @@ public final class RoomTxt {
         if (version < 0 || name == null) return null;
         String title = hex16(a.get("t"));
         if (title != null) title = title.toUpperCase(Locale.ROOT);
-        if (version != VERSION) return new RoomTxt(version, title, null, null, name, 0, 0, 0, null);
+        if (version != VERSION) return new RoomTxt(version, title, null, null, name, 0, 0, 0, null, null);
         String b = a.get("b"), mods = hex16(a.get("m")), c = a.get("c");
         String build = "-".equals(b) ? null : hex16(b);
         int port = number(a.get("p"), 1, 65535);
@@ -141,7 +145,7 @@ public final class RoomTxt {
         }
         String d = a.get("d");   // optional (C3's addition): none, "-" or one that does not fit is not known; the record stays
         return new RoomTxt(version, title, build == null ? null : build.toLowerCase(Locale.ROOT), mods.toLowerCase(Locale.ROOT), name, count, max, port,
-                d != null && d.matches(DISPLAY) ? d : null);
+                d != null && d.matches(DISPLAY) ? d : null, code(a.get("r")));
     }
 
     /** Strict UTF-8 (a malformed sequence is not a value), or null */
@@ -160,6 +164,9 @@ public final class RoomTxt {
         String n = clean(s).trim();
         return n.isEmpty() ? null : n;
     }
+
+    /** An online room code as the module writes it (16 symbols of Crockford base32, upper case), or null */
+    private static String code(String s) { return s != null && s.matches("[0-9A-HJKMNP-TV-Z]{16}") ? s : null; }
 
     /** 16 hex digits as they are, or null */
     private static String hex16(String s) { return s != null && s.matches("[0-9A-Fa-f]{16}") ? s : null; }
