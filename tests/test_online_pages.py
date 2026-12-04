@@ -117,6 +117,12 @@ class GamePage(unittest.TestCase):
         self.assertIn('if (on) { b.setChecked(false); ConsentPage.open(a, () -> { OnlinePrefs.setGameOn(a, titleId, true); again.run(); }); }', a,
                       'the switch before consent: Turn on first')
 
+    def test_reads_local_play_as_ldngames_does(self):
+        a = body(src('RoomsArea.java'), 'static String localPlay(String titleId) {')
+        self.assertIn('of.setAccessible(true);', a, 'Profile.of is package-private: without it every game reads as without a local_play row')
+        self.assertIn('f.setAccessible(true);', a)
+        self.assertIn('static java.util.function.Function<String, String> profile = LdnGames::localPlayOf;', src('LdnGames.java', APP / 'main/java/dev/peanuts/local'))
+
     def test_no_request_before_consent_or_in_the_background(self):
         c = src('ConnectionCheck.java')
         self.assertIn('if (running || !OnlinePrefs.consent(c)) return;', c)

@@ -66,7 +66,9 @@ public final class RoomsArea {
     /** The game's local_play (Profile.localPlay, read as LdnGames reads it): "" without the row or without a profile */
     static String localPlay(String titleId) {
         try {
-            Object p = Class.forName("dev.peanuts.app.Profile").getDeclaredMethod("of", String.class).invoke(null, titleId.toUpperCase(java.util.Locale.ROOT));
+            java.lang.reflect.Method of = Class.forName("dev.peanuts.app.Profile").getDeclaredMethod("of", String.class);
+            of.setAccessible(true);   // package-private in dev.peanuts.app: without this every game read as "" (seen on the emulator: Mario Kart said Not tested yet)
+            Object p = of.invoke(null, titleId.toUpperCase(java.util.Locale.ROOT));
             if (p == null) return "";
             java.lang.reflect.Field f = p.getClass().getDeclaredField("localPlay");
             f.setAccessible(true);
