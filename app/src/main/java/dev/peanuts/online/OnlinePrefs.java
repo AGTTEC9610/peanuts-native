@@ -4,8 +4,11 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 /**
- * Peanuts Online's device preferences (SPEC 2, 3.4, 3.5, 4), in Peanuts' preferences ("peanuts"), which the launcher writes and the game's process reads at
- * the start (MODE_MULTI_PROCESS, as LocalStart reads the player ID). Until consent every room is This Wi-Fi only, whatever else is stored.
+ * Peanuts Online's device preferences (SPEC 2, 3.4, 3.5, 4), in a file of their own ("peanuts_online", MODE_MULTI_PROCESS), written by the launcher (the game
+ * page, Settings) and by the game's process (the quick menu's Turn on, Who can join, Remove and block). Not in Peanuts' "peanuts": the launcher writes that
+ * file from what it holds in memory, so a write of the game's process there is lost at the launcher's next write (LocalStart.playerId says so). Every
+ * call here opens the file again, which reads it anew when the other process changed it. Until consent every room is This Wi-Fi only, whatever else is
+ * stored.
  */
 public final class OnlinePrefs {
     private OnlinePrefs() {}
@@ -24,7 +27,11 @@ public final class OnlinePrefs {
     /** Bridge.onlineSet's flag: no direct path, always the relay */
     public static final int FLAG_HIDE = 1;
 
-    public static SharedPreferences prefs(Context c) { return c.getSharedPreferences("peanuts", Context.MODE_MULTI_PROCESS); }
+    @SuppressWarnings("deprecation")   // MODE_MULTI_PROCESS: two processes write this file, each call opens it anew so it is read again after the other's write
+    public static SharedPreferences prefs(Context c) { return c.getSharedPreferences(FILE, Context.MODE_MULTI_PROCESS); }
+
+    /** The preferences file, apart from Peanuts' own "peanuts" */
+    public static final String FILE = "peanuts_online";
 
     public static boolean consent(Context c) { return prefs(c).getBoolean(CONSENT, false); }
 

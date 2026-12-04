@@ -90,6 +90,14 @@ class Settings(unittest.TestCase):
         self.assertIn('new Group("Online", r("Online rooms", "globe"), r("Hide my internet address", "shield"))', src('SettingsSections.java', UI))
         self.assertIn('dev.peanuts.online.OnlineSettings.rows(a, card);', src('LibrarySettings.java', UI))
 
+    def test_a_file_of_their_own(self):
+        # the game's process writes consent, Who can join and the block list: in "peanuts" the launcher's next write would undo that (LocalStart.playerId)
+        p = src('OnlinePrefs.java')
+        self.assertIn('return c.getSharedPreferences(FILE, Context.MODE_MULTI_PROCESS);', p)
+        self.assertIn('public static final String FILE = "peanuts_online";', p)
+        for f in (APP / 'main/java').rglob('*.java'):
+            self.assertNotIn('getSharedPreferences("peanuts_online"', f.read_text(encoding='utf-8'), f'{f.name}: through OnlinePrefs only')
+
     def test_every_game_and_a_game_of_its_own(self):
         p = src('OnlinePrefs.java')
         self.assertIn('for (String k : p.getAll().keySet()) if (k.startsWith(OFF_PREFIX)) e.remove(k);', p, "Settings sets every game")
