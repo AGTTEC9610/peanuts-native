@@ -244,8 +244,9 @@ coop_node *coop_env_node(const coop_hooks *hooks) {
         c.tcp_only = t && *t && strcmp(t, "0");
         if (d && !strcmp(d, "0")) c.discovery = 0;
         if (r > 0 && c.auth && access && *access) {
-            int a = coop_access_parse(access);
-            if (a < 0) { snprintf(err, sizeof err, "DM_COOP_ACCESS: lan, code or public wanted"); r = -1; } else c.access = a;
+            int a = coop_access_parse(access);   // a value the module does not know: this network only (the narrowest), and Local still plays
+            if (a < 0 && hooks && hooks->log) hooks->log(hooks->user, "DM_COOP_ACCESS: lan, code or public wanted: this network only");
+            c.access = a < 0 ? COOP_ACCESS_LAN : a;
         }
         if (hooks) c.hooks = *hooks;
         if (r < 0 && joined) { snprintf(msg, sizeof msg, "DM_COOP_JOIN (the Join address): %s", err); snprintf(err, sizeof err, "%s", msg); }

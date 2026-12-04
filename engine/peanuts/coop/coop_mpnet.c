@@ -39,6 +39,7 @@
 #define DIAL_RETRY_MS 500
 #define DIAL_BACKOFF_MS 5000     // a host that keeps refusing is dialled at most this often
 #define RESUME_RETRY_MS 200      // a resume's next dial after a failed one
+#define RESUME_DIAL_MS 3000      // and how long one try may take from the dial to the host's WELCOME
 #define UHELLO_MS 100
 #define UHELLO_FOR_MS 3000
 #define TX_MAX (4u << 20)
@@ -1283,7 +1284,8 @@ static void link_timers(coop_node *n, conn *c, peer *p, int64_t now) {
         int64_t quiet = p && cmp_up(n) == p && n->has_rtok ? LOST_MS : LINK_TIMEOUT_MS;   // a station that can resume does not wait 10 s
         if (now - c->last_rx >= quiet) conn_close(n, c, p, quiet == LOST_MS ? "silent for 2 s" : "silent for 10 s");
     } else if ((c->state == CONN_HELLO || c->state == CONN_AUTH || c->state == CONN_RELAY) &&
-               now - c->opened >= (c->state == CONN_RELAY ? RELAY_WAIT_MS : c->proto == MP_PROTO_INET || c->relay ? AUTH_HELLO_MS : HELLO_TIMEOUT_MS)) {
+               now - c->opened >= (p && cmp_up(n) == p && n->lost_since ? RESUME_DIAL_MS :   // getting back in: a stuck try makes room for the next
+                                   c->state == CONN_RELAY ? RELAY_WAIT_MS : c->proto == MP_PROTO_INET || c->relay ? AUTH_HELLO_MS : HELLO_TIMEOUT_MS)) {
         if (!p) { n->bad_input++; }
         conn_close(n, c, p, c->state == CONN_RELAY ? "the relay did not pair this link in time" : "no HELLO / WELCOME in time");
         if (p) peer_failed(n, p);
