@@ -41,6 +41,7 @@ public final class BlockedPage {
             none.setVisibility(any ? View.GONE : View.VISIBLE);
             note.setVisibility(any ? View.VISIBLE : View.GONE);
         };
+        View back = p.backButton(p.keys);
         for (String id : ids) {
             String name = m.get(id) == null || m.get(id).isEmpty() ? OnlineText.UNNAMED : m.get(id);
             LinearLayout[] row = new LinearLayout[1];
@@ -50,13 +51,12 @@ public final class BlockedPage {
                 list.removeView(row[0]);
                 shown.run();
                 View next = list.getChildAt(Math.min(at, list.getChildCount() - 1));   // the focus stays in the list for the next one
-                if (next != null) next.requestFocus();
+                if (next != null) next.requestFocus(); else back.requestFocus();   // the last one: Back
                 if (changed != null) changed.run();
             });
             list.addView(row[0]);
         }
         shown.run();
-        p.backButton(p.keys);
         p.show(list.getChildCount() > 0 ? list.getChildAt(0) : null);
     }
 

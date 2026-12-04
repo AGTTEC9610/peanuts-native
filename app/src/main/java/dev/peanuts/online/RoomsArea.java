@@ -144,6 +144,7 @@ public final class RoomsArea {
         wait.setIndeterminate(true);
         check.view.addView(wait, check.view.getChildCount(), new LinearLayout.LayoutParams(PUi.dp(a, 22), PUi.dp(a, 22)));
         check.chevron(a);
+        check.value.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);   // TalkBack reads the result when it comes
         java.util.function.Consumer<String> shows = line -> {   // null: a check runs
             boolean busy = line == null;
             wait.setVisibility(busy ? View.VISIBLE : View.GONE);
