@@ -278,6 +278,11 @@ public final class OnlineText {
         return s.toString();
     }
 
+    /** A row's sentence with the ms written in place since (the row's number changes every second; TalkBack reads the sentence, not the number) */
+    public static String withMs(String sentence, int ms) {
+        return sentence.replaceFirst("connection, \\d+ milliseconds", "connection, " + ms + " milliseconds");
+    }
+
     /** "Mara's room, 3 of 8 players, good connection, 38 milliseconds, open" */
     public static String roomSentence(String host, int count, int max, int bars, int ms, String mark) {
         return room(host) + ", " + count + " of " + max + " players, " + quality(bars).toLowerCase(Locale.ROOT) + " connection, " + ms + " milliseconds, "

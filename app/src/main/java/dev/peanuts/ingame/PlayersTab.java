@@ -278,13 +278,22 @@ public final class PlayersTab extends LinearLayout {
     private void live(RoomState r) {
         for (RoomState.Node n : r.nodes) {
             View v = findViewWithTag("ms:" + n.index);
-            if (v instanceof TextView && n.ms >= 0) ((TextView) v).setText(OnlineText.ms(n.ms));
+            if (v instanceof TextView && n.ms >= 0) { ((TextView) v).setText(OnlineText.ms(n.ms)); spoken(v, n.ms); }
         }
         View g = findViewWithTag("tohost");
-        if (g instanceof TextView && r.link != null && r.link.ms >= 0) ((TextView) g).setText(OnlineText.toHost(r.link.ms));
+        if (g instanceof TextView && r.link != null && r.link.ms >= 0) { ((TextView) g).setText(OnlineText.toHost(r.link.ms)); spoken(g, r.link.ms); }
         for (OnlineRooms.Room x : OnlineGame.rooms()) {
             View v = findViewWithTag("rms:" + x.code);
-            if (v instanceof TextView && x.ms(OnlineGame.ownMs()) >= 0) ((TextView) v).setText(OnlineText.ms(x.ms(OnlineGame.ownMs())));
+            int ms = x.ms(OnlineGame.ownMs());
+            if (v instanceof TextView && ms >= 0) { ((TextView) v).setText(OnlineText.ms(ms)); spoken(v, ms); }
+        }
+    }
+
+    /** The sentence of the row or card around a number live() wrote: the nearest parent that has one */
+    private static void spoken(View t, int ms) {
+        for (android.view.ViewParent p = t.getParent(); p instanceof View; p = p.getParent()) {
+            CharSequence d = ((View) p).getContentDescription();
+            if (d != null) { ((View) p).setContentDescription(OnlineText.withMs(d.toString(), ms)); return; }
         }
     }
 

@@ -53,6 +53,9 @@ public final class OnlineTextJvmTest {
         // accessibility: one sentence per row
         eq(OnlineText.playerSentence("Mara", OnlineText.ONLINE, 3, 48, false, true), "Mara, online, good connection, 48 milliseconds. Remove from the room", "SPEC 6");
         eq(OnlineText.roomSentence("Mara", 3, 8, 3, 38, "Open"), "Mara's room, 3 of 8 players, good connection, 38 milliseconds, open", "a room row");
+        eq(OnlineText.withMs(OnlineText.roomSentence("Room 5", 3, 8, 3, 38, "Open"), 7), "Room 5's room, 3 of 8 players, good connection, 7 milliseconds, open", "the ms written in place");
+        eq(OnlineText.withMs("Lena's room. You joined online. Good connection, 42 milliseconds to the host", 130), "Lena's room. You joined online. Good connection, 130 milliseconds to the host", "the guest's card");
+        eq(OnlineText.withMs("Mara, this device", 9), "Mara, this device", "a row without ms stays");
 
         // the block list
         String a = "0123456789abcdef0123456789abcdef", b = "fedcba9876543210fedcba9876543210";
