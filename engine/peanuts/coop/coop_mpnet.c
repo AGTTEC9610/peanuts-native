@@ -1023,7 +1023,11 @@ static void conn_close(coop_node *n, conn *c, peer *p, const char *why) {
             int32_t keep = c->srtt8;
             if (n->has_rtok && n->ls == COOP_LS_STATION_CONNECTED && (!n->lost_since || now - n->lost_since < RESUME_MS)) {   // dialled again at once
                 if (!n->lost_since) { n->lost_since = c->state == CONN_READY ? c->last_rx : now; coop_logf(n, "mp: the link to the host is lost: getting back in"); }
-                n->udp_ok = 0; p->next_dial = p->dead_until = now;
+                // the loss itself: dialled again at once; a failed try keeps its pause (a relay's "no room" or "limit" set a longer one): resetting it
+                // here made a guest of a host gone from the relay dial hundreds of times a second
+                int64_t next = c->state == CONN_READY ? now : now + RESUME_RETRY_MS;
+                if (p->dead_until < next) p->dead_until = next;
+                n->udp_ok = 0; p->next_dial = p->dead_until;
             } else { cldn_station_lost(n, COOP_DR_SIGNAL_LOST); n->udp_ok = 0; }
             cplat_close(c->s);
             conn_init(n, c, CSOCK_BAD, CONN_FREE);
@@ -1067,7 +1071,9 @@ static void conn_read(coop_node *n, conn *c, peer *p) {
                 int code = get32(m) == RLY_MAGIC && m[4] == RLY_ERR ? m[5] : RLY_E_BAD;
                 peer_say(n, p, 100 + code, "mp: %s: the relay says %s", relay_err(code));
                 p->fails++; p->dead_until = now + (code == RLY_E_NOROOM || code == RLY_E_TIMEOUT ? 2000 : 5000);   // within the relay's lookups a minute
-                if (cmp_up(n) == p && n->lost_since) p->dead_until = now + RESUME_RETRY_MS;
+                // getting back in: soon again, but no room there means the host is not back at the relay yet (once a second is enough within the 10 s),
+                // and a relay at its limit gets the normal pause (every 200 ms ran a guest into the per-address limit on a device run)
+                if (cmp_up(n) == p && n->lost_since && code != RLY_E_LIMIT) p->dead_until = now + (code == RLY_E_NOROOM ? 1000 : RESUME_RETRY_MS);
                 c->closing = 2;
             }
         }

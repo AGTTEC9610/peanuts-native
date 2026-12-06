@@ -575,6 +575,15 @@ int main(int argc, char **argv) {
     WAIT_FOR(strstr(R_(H), "relay=off"), 3000);
     CHECK(has("relay=off") && has("access=lan"), "the relay room closed");
     CHECK(coop_ldn_state(SR) == COOP_LS_STATION_CONNECTED && xfer(SR, fr, H, fh, pay, 300), "the online player in the room stays");
+    {   // its link drops now: no room at the relay any more, so getting back in asks about once a second (every 200 ms ran into the relay's limit)
+        int j0 = rget(&R.joins);
+        pthread_mutex_lock(&R.mu); R.kill_pairs = 1; pthread_mutex_unlock(&R.mu);
+        sleep_ms(5000);
+        int asked = rget(&R.joins) - j0;   // three stations ask here: this one, S4 on every other try, SX while its game looks (was thousands)
+        CHECK(asked >= 2 && asked <= 15, "no room at the relay while getting back in: about one JOIN a second each");
+        WAIT_FOR(coop_ldn_state(SR) != COOP_LS_STATION_CONNECTED, 9000);
+        CHECK(coop_ldn_disconnect_reason(SR) == COOP_DR_SIGNAL_LOST, "and after 10 s it is lost");
+    }
     CHECK(coop_online_set(H, COOP_ACCESS_PUBLIC, 0) == 0, "everyone may join now");
     WAIT_FOR(strstr(R_(H), "relay=up"), 5000);
     CHECK(has("relay=up") && has("access=public"), "the relay room open again");
