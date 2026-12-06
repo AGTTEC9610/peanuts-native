@@ -31,7 +31,7 @@ static void logline(void *u, const char *l) {
     (void)u;
     pthread_mutex_lock(&log_mu);
     size_t k = strlen(l);
-    if (logn + k + 2 > logcap) { logcap = (logn + k + 2) * 2; logs = realloc(logs, logcap); }
+    if (logn + k + 2 > logcap) { char *m = realloc(logs, (logn + k + 2) * 2); if (!m) { pthread_mutex_unlock(&log_mu); return; } logs = m; logcap = (logn + k + 2) * 2; }
     memcpy(logs + logn, l, k); logn += k; logs[logn++] = '\n'; logs[logn] = 0;
     if (verbose) fprintf(stderr, "  %s\n", l);
     pthread_mutex_unlock(&log_mu);
@@ -135,7 +135,7 @@ static struct {
     uint32_t next_vid;
 } R;
 static void tap(const uint8_t *p, size_t n) {
-    if (R.tapn + n > R.tapcap) { R.tapcap = (R.tapn + n) * 2 + 4096; R.tap = realloc(R.tap, R.tapcap); }
+    if (R.tapn + n > R.tapcap) { uint8_t *m = realloc(R.tap, (R.tapn + n) * 2 + 4096); if (!m) return; R.tap = m; R.tapcap = (R.tapn + n) * 2 + 4096; }
     memcpy(R.tap + R.tapn, p, n); R.tapn += n;
 }
 static void r_send16(int fd, int type, int code, uint32_t arg, uint32_t cookie) {
@@ -186,7 +186,7 @@ static void r_hello(int i) {
     } else r_close(i);
 }
 static void r_udp(void) {
-    uint8_t b[2048]; struct sockaddr_in sa; socklen_t sl = sizeof sa;
+    uint8_t b[2048]; struct sockaddr_in sa = {0}; socklen_t sl = sizeof sa;
     ssize_t k = recvfrom(R.ufd, b, sizeof b, 0, (struct sockaddr *)&sa, &sl);
     if (k < 16 || get32(b) != RLY_X_UMAGIC) return;
     uint64_t tok = get64(b + 8); int i = -1;
@@ -259,6 +259,7 @@ static void *r_main(void *arg) {
 }
 static void relay_start(uint16_t port) {
     R.lfd = socket(AF_INET, SOCK_STREAM, 0); R.ufd = socket(AF_INET, SOCK_DGRAM, 0);
+    assert(R.lfd >= 0 && R.ufd >= 0);
     int one = 1; setsockopt(R.lfd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one); setsockopt(R.ufd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
     struct sockaddr_in sa = {0}; sa.sin_family = AF_INET; sa.sin_addr.s_addr = htonl(0x7F000001); sa.sin_port = htons(port);
     assert(!bind(R.lfd, (struct sockaddr *)&sa, sizeof sa) && !listen(R.lfd, 64) && !bind(R.ufd, (struct sockaddr *)&sa, sizeof sa));
@@ -304,7 +305,7 @@ static void host_room(coop_node *h) {
     assert(coop_ldn_initialize(h) == 0 && coop_ldn_open_ap(h) == 0 && coop_ldn_create_network(h, netcfg, sec, user) == 0);
 }
 static uint32_t join(coop_node *s, const char *name) {   // Initialize, OpenStation, Scan (the first network found), Connect
-    uint8_t user[0x30] = {0}; memcpy(user, name, strlen(name));
+    uint8_t user[0x30] = {0}; snprintf((char *)user, sizeof user, "%s", name);
     if (coop_ldn_state(s) == COOP_LS_NONE) assert(coop_ldn_initialize(s) == 0);
     if (coop_ldn_state(s) == COOP_LS_INITIALIZED) assert(coop_ldn_open_station(s) == 0);
     static uint8_t found[0x480 * 8]; int count = 0;
@@ -354,7 +355,7 @@ static void rooms_for(coop_node *s, coop_node *h, int with_info) {   // the lobb
 
 int main(int argc, char **argv) {
     verbose = argc > 1 && !strcmp(argv[1], "-v");
-    srand((unsigned)time(NULL));
+    srand(0x5EED);   // the hostile-input bytes: the same each run, so a failure repeats
     pthread_mutex_init(&R.mu, NULL);
     rfc8439();
     stats_and_scrubber();
@@ -397,7 +398,7 @@ int main(int argc, char **argv) {
     CHECK(hs.encrypted == 1 && hs.links == 2, "the host: one encrypted link, one plain (protocol 2 from the LAN)");
     int fh = sock_of(H), f4 = sock_of(S4), f2 = sock_of(S2);
     uint8_t pay[1460]; for (size_t i = 0; i < sizeof pay; i++) pay[i] = (uint8_t)(i * 13 + 1);
-    memcpy(pay, "GAME-PAYLOAD-IN-CLEAR?", 22);
+    memcpy(pay, "GAME-PAYLOAD-IN-CLEAR?", 23);   // with its NUL: the relay must never see these 22 bytes
     CHECK(xfer(S4, f4, S2, f2, pay, 200), "protocol 4 station to protocol 2 station, through the host");
     CHECK(xfer(S2, f2, S4, f4, pay, 200), "and back");
     CHECK(xfer(H, fh, S4, f4, pay, 1460) && xfer(S4, f4, H, fh, pay, 1460), "1460 bytes (the control link, sealed) both ways");
@@ -551,7 +552,7 @@ int main(int argc, char **argv) {
         coop_ldn_close_station(SR); coop_ldn_open_station(SR);
         CHECK(join(SR, "Sam") == 0, "joined again");
         cnode_lock(SR); conn *c = &cmp_up(SR)->c; c->useq_tx = UINT64_MAX - 1; cnode_unlock(SR);
-        uint8_t one[8]; memcpy(one, "last-one", 8);
+        const uint8_t one[8] = {'l', 'a', 's', 't', '-', 'o', 'n', 'e'};
         send_to(SR, fr, H, one, 8); send_to(SR, fr, H, one, 8);
         cnode_lock(SR); uint64_t q = cmp_up(SR)->c.useq_tx; cnode_unlock(SR);
         CHECK(q == UINT64_MAX, "the last sequence number used once, then no more datagrams on UDP");
