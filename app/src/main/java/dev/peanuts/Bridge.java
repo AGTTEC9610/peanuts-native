@@ -91,6 +91,9 @@ public final class Bridge {
     public static native int localHosts(String spec);
     /** localHosts, -1 when the host has no such entry point (an older libnxhost, not loaded yet) */
     public static int localHostsSafe(String spec) { try { return localHosts(spec); } catch (UnsatisfiedLinkError e) { return -1; } }
+    /** Peanuts Local: the player stops the game, the room hears it now (a host's guests: the game stopped; a guest: it left). 1 told, 0 no room, -1 no entry point */
+    public static native int localEnd();
+    public static int localEndSafe() { try { return localEnd(); } catch (UnsatisfiedLinkError e) { return -1; } }
     /** Peanuts Online: who can join this device's room now, OnlinePrefs.ACCESS_* (0 this Wi-Fi only, 1 friends with the code, 2 everyone), flags OnlinePrefs.FLAG_HIDE; 0, or below 0 */
     public static native int onlineSet(int access, int flags);
     /** Peanuts Online: the blocked player IDs, one 32-digit hex ID per line (BlockList.ids); "" none. How many are kept, or below 0 */

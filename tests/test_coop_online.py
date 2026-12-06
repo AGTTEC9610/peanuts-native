@@ -40,6 +40,16 @@ class Wiring(unittest.TestCase):
                       'nxhost_peanuts_netinfo(char *out, size_t cap) { return online_netinfo(dm_coop_node_made()'):
             self.assertIn(entry, local)
 
+    def test_a_stop_tells_the_room(self):
+        # every user stop calls ExitWatch.stopped() right before its kill; the kill itself tells the room nothing
+        self.assertIn('dev.peanuts.local.LocalGame.ended();', read(REPO / 'app/src/main/java/dev/peanuts/app/ExitWatch.java'))
+        self.assertIn('Bridge.localEndSafe() == 1', read(REPO / 'app/src/main/java/dev/peanuts/local/LocalGame.java'))
+        self.assertIn('public static native int localEnd();', read(REPO / 'app/src/main/java/dev/peanuts/Bridge.java'))
+        jni = read(REPO / 'engine/peanuts/peanuts_jni.c')
+        self.assertIn('#pragma weak nxhost_peanuts_local_end', jni)
+        self.assertIn('Java_dev_peanuts_Bridge_localEnd', jni)
+        self.assertIn('int nxhost_peanuts_local_end(void) { return local_end(dm_coop_node_made()); }', read(REPO / 'engine/peanuts/peanuts_local.c'))
+
     def test_the_room_lines(self):
         local = read(REPO / 'engine/peanuts/peanuts_local.c')
         for key in ('"v=2"', '"code=%s"', '"access=%s"', '"relay=%s"', '"closed=1"', '"link=%d\\t%d\\t%s\\t%d"', 'node=%d\\t%u.%u.%u.%u\\t%s\\t%s\\t%d\\t%d\\t%s\\t%lld\\t%lld'):

@@ -152,6 +152,15 @@ static int local_kick(coop_node *n, int node) {
 }
 
 // "<name>\t<a.b.c.d>\t<port>[\t<room code>]" lines into the module's host set (coop_disc_set_ex); a line that does not fit is left out
+// The player stops the game: the app then kills the process, and a killed process tells nobody (the guests saw only a lost link, the host a station it keeps
+// 10 s for a resume). The game's own calls, as if it ended its network itself: the host's stations hear it ended (KICK, destroyed), a station says it leaves
+static int local_end(coop_node *n) {
+    int s = n ? coop_ldn_state(n) : COOP_LS_NONE;
+    if (s == COOP_LS_AP_CREATED) return coop_ldn_destroy_network(n) == 0;
+    if (s == COOP_LS_STATION_CONNECTED) return coop_ldn_disconnect(n) == 0;
+    return 0;
+}
+
 static int local_hosts(coop_node *n, const char *spec) {
     if (!n) return -1;
     enum { MAX = 16 };
@@ -259,6 +268,7 @@ static size_t online_netinfo(coop_node *n, char *out, size_t cap) {
 size_t nxhost_peanuts_local_room(char *out, size_t cap) { return local_room(dm_coop_node_made(), out, cap); }
 int nxhost_peanuts_local_kick(int node) { return local_kick(dm_coop_node_made(), node); }
 int nxhost_peanuts_local_hosts(const char *spec) { return local_hosts(dm_coop_node_made(), spec); }
+int nxhost_peanuts_local_end(void) { return local_end(dm_coop_node_made()); }
 int nxhost_peanuts_online(int access, int flags) { return coop_online_set(dm_coop_node_made(), access, flags); }
 int nxhost_peanuts_block(const char *uids) { return online_block(dm_coop_node_made(), uids); }
 int nxhost_peanuts_rooms(const char *spec) { return online_rooms(dm_coop_node_made(), spec); }
@@ -268,6 +278,7 @@ size_t nxhost_peanuts_netinfo(char *out, size_t cap) { return online_netinfo(dm_
 size_t nxhost_peanuts_local_room(char *out, size_t cap) { if (cap) out[0] = 0; return 0; }
 int nxhost_peanuts_local_kick(int node) { (void)node; return (int)COOP_LDN_DEVICE_DISABLED; }
 int nxhost_peanuts_local_hosts(const char *spec) { (void)spec; return -1; }
+int nxhost_peanuts_local_end(void) { return 0; }
 int nxhost_peanuts_online(int access, int flags) { (void)access; (void)flags; return -1; }
 int nxhost_peanuts_block(const char *uids) { (void)uids; return -1; }
 int nxhost_peanuts_rooms(const char *spec) { (void)spec; return -1; }

@@ -94,6 +94,7 @@ JNIEXPORT jint JNICALL Java_dev_peanuts_Bridge_haptic(JNIEnv *env, jclass cls) {
 #pragma weak nxhost_peanuts_local_room
 #pragma weak nxhost_peanuts_local_kick
 #pragma weak nxhost_peanuts_local_hosts
+#pragma weak nxhost_peanuts_local_end
 
 // The room's "key=value" lines; "" without a co-op node or without the host's entry point. Made from UTF-16 (pn_local_utf16): the names can hold any character
 JNIEXPORT jstring JNICALL Java_dev_peanuts_Bridge_localRoom(JNIEnv *env, jclass cls) {
@@ -109,6 +110,12 @@ JNIEXPORT jstring JNICALL Java_dev_peanuts_Bridge_localRoom(JNIEnv *env, jclass 
 JNIEXPORT jint JNICALL Java_dev_peanuts_Bridge_localKick(JNIEnv *env, jclass cls, jint node) {
     (void)env; (void)cls;
     return nxhost_peanuts_local_kick ? nxhost_peanuts_local_kick(node) : -1;
+}
+
+// The player stops the game: the room hears it now (peanuts_local.h nxhost_peanuts_local_end). 1 told, 0 no room, -1 without the host's entry point
+JNIEXPORT jint JNICALL Java_dev_peanuts_Bridge_localEnd(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    return nxhost_peanuts_local_end ? nxhost_peanuts_local_end() : -1;
 }
 
 // The rooms the app found, for the station to dial (peanuts_local.h nxhost_peanuts_local_hosts): how many were kept, -1 without a node or the host's entry point

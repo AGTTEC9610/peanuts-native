@@ -88,6 +88,14 @@ public final class LocalGame {
         if (looking) push();
     }
 
+    /**
+     * The player stops the game, whose process is killed next (ExitWatch.stopped): a host's guests hear the game stopped, a guest's host that it left,
+     * instead of a lost link. The KICK or LEAVE is in the socket at once; the short wait lets it out before the kill resets the link
+     */
+    public static void ended() {
+        if (dev.peanuts.Bridge.localEndSafe() == 1) android.os.SystemClock.sleep(150);
+    }
+
     private static void tick() {
         main.removeCallbacks(TICK);
         RoomState r = dev.peanuts.Bridge.localRoomSafe();

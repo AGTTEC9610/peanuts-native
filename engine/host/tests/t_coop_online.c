@@ -654,6 +654,25 @@ int main(int argc, char **argv) {
         CHECK(st(H).auth_fail >= f0 + 7, "wrong proofs counted, the seventh refused by the limit");
     }
 
+    // ---------- the player stops the game (the app kills the process next, which tells nobody): a guest leaves at once, the host ends the room ----------
+    {
+        coop_ldn_close_station(ninth); coop_ldn_open_station(ninth);
+        CHECK(join(ninth, "Nine") == 0, "an online guest joins through the relay (the lost relay guests' places are free)");
+        CHECK(coop_ldn_state(more[0]) == COOP_LS_STATION_CONNECTED && coop_ldn_state(more[2]) == COOP_LS_STATION_CONNECTED, "two LAN guests in the room");
+        char nl[16]; snprintf(nl, sizeof nl, "node=%d\t", node_of(more[2]));
+        int64_t t0 = now_ms();
+        CHECK(local_end(more[2]) == 1, "a guest's player stops its game: it says it leaves");
+        WAIT_FOR((R_(H), !has_prefix(nl)), 3000);
+        CHECK(!has_prefix(nl) && !parked(H) && now_ms() - t0 < 3000, "the host sees it leave at once, no place kept for a resume");
+        t0 = now_ms();
+        CHECK(local_end(H) == 1, "the host's player stops the game: the room ends");
+        WAIT_FOR(coop_ldn_state(more[0]) != COOP_LS_STATION_CONNECTED && coop_ldn_state(ninth) != COOP_LS_STATION_CONNECTED, 3000);
+        CHECK(coop_ldn_disconnect_reason(more[0]) == COOP_DR_DESTROYED_BY_USER && now_ms() - t0 < 3000, "a LAN guest hears the game stopped (destroyed), not a lost link");
+        CHECK(coop_ldn_disconnect_reason(ninth) == COOP_DR_DESTROYED_BY_USER, "so does the guest on the relay");
+        R_(ninth); CHECK(has("phase=left") && has("reason=3"), "its room: left, the game stopped");
+        CHECK(local_end(H) == 0 && local_end(more[2]) == 0 && local_end(NULL) == 0, "nothing more to tell");
+    }
+
     // ---------- the logs: never a room code ----------
     pthread_mutex_lock(&log_mu);
     CHECK(logs && !strstr(logs, ROOM_NORM) && !strstr(logs, ROOM_CODE), "no log line holds the room code");

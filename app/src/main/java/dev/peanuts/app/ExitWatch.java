@@ -85,7 +85,10 @@ final class ExitWatch {
     }
 
     /** The player stopped the game (Stop, Back at a start that cannot go on): no notice */
-    static void stopped() { if (owned && recordFile != null) append(recordFile, "state=stopped\n"); }
+    static void stopped() {
+        if (owned && recordFile != null) append(recordFile, "state=stopped\n");
+        if (owned) dev.peanuts.local.LocalGame.ended();   // PEANUTS: the kill that follows tells the room nothing; it hears the end now
+    }
 
     /** An end the game's screen told the player about itself (a screen restored into a new process): the launcher does not tell it again */
     static void shown(Context c) { append(record(c), "shown=1\n"); }

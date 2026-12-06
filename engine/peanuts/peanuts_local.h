@@ -19,6 +19,9 @@ __attribute__((visibility("default"))) int nxhost_peanuts_local_kick(int node);
 // lines: the co-op node's station dials them while the game looks for rooms (coop_disc_set). Each call replaces the last set; "" forgets them. Returns how many
 // were kept, -1 without a co-op node yet (the game has not used local wireless or sockets): the app sends them again
 __attribute__((visibility("default"))) int nxhost_peanuts_local_hosts(const char *spec);
+// The player stops the game (the app kills the process next): a host's stations hear the network ended (destroyed by the user), a station tells the host
+// it leaves. 1 when a room was told, 0 when there was none (or no co-op node)
+__attribute__((visibility("default"))) int nxhost_peanuts_local_end(void);
 
 // Peanuts Online (v=2 of the room lines adds these; a reader skips keys it does not know):
 //   code=<16 symbols>                 host, internet play: its room code (the start's DM_COOP_ROOM)
