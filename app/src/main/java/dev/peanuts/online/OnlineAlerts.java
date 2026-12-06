@@ -116,7 +116,7 @@ public final class OnlineAlerts {
 
     /** A station's room ended (phase left after joined): removed, the host's game stopped, or the link given up */
     private void ended(int reason, List<Alert> out) {
-        if (reason == REJECTED) out.add(new Alert(Kind.WARNING, OnlineText.REMOVED, OnlineText.REMOVED_LINE, OnlineText.KEY_ROOM));
+        if (reason == REJECTED) out.add(new Alert(Kind.WARNING, OnlineText.REMOVED, null, OnlineText.KEY_ROOM));
         else if (reason == DESTROYED_BY_USER || reason == DESTROYED_BY_SYSTEM) out.add(new Alert(Kind.WARNING, OnlineText.stopped(host()), OnlineText.STOPPED_LINE, OnlineText.KEY_ROOM));
         else if (reason == SIGNAL_LOST && !gaveUp) out.add(new Alert(Kind.WARNING, OnlineText.gaveUp(host()), OnlineText.GAVE_UP_LINE, OnlineText.KEY_LINK));
         if (lostSeen && reason != SIGNAL_LOST) out.add(new Alert(Kind.END, null, null, OnlineText.KEY_LINK));

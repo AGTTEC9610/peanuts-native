@@ -127,7 +127,7 @@ public final class OnlineAlertsJvmTest {
         // a station's room ends: removed, the host's game stopped, lost without the 10 s pop-up; a held pop-up is ended
         OnlineAlerts r = new OnlineAlerts();
         r.step(guest(false, 40, 0, 0), 0, false, true);
-        eq(one(r.step(RoomState.parse("v=2\nrole=station\nphase=left\nreason=5\n"), 1000, false, true)), "WARNING Removed by the host / You can join again with the room's code [online.room]", "removed");
+        eq(one(r.step(RoomState.parse("v=2\nrole=station\nphase=left\nreason=5\n"), 1000, false, true)), "WARNING Removed by the host [online.room]", "removed");
         OnlineAlerts s = new OnlineAlerts();
         s.step(guest(false, 40, 0, 0), 0, false, true);
         s.step(guest(false, 40, 0, 3000), 3000, false, true);

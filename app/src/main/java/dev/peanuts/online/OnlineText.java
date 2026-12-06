@@ -176,7 +176,7 @@ public final class OnlineText {
     public static String gaveUp(String host) { return "Lost the connection to " + room(host); }
 
     public static final String GAVE_UP_LINE = "The game ends the session on its own";
-    public static final String REMOVED = "Removed by the host", REMOVED_LINE = "You can join again with the room's code";
+    public static final String REMOVED = "Removed by the host";   // no second line: a removed guest may join again, a blocked one may not, and the guest cannot tell which
 
     public static String stopped(String host) { return host + "'s game stopped"; }
 
