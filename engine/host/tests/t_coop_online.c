@@ -16,6 +16,11 @@
 #include <time.h>
 #include <unistd.h>
 
+// The test's own generator (xorshift32): the same tokens, cookies and hostile-input bytes each run, so a failure repeats.
+// One per thread: the relay's thread and the main thread each draw their own sequence.
+static _Thread_local uint32_t g_rnd = 0x5EEDu;
+static uint32_t rnd(void) { g_rnd ^= g_rnd << 13; g_rnd ^= g_rnd >> 17; g_rnd ^= g_rnd << 5; return g_rnd; }
+
 coop_node *dm_coop_node_made(void) { return NULL; }   // hle_coop.c's; the checks below pass their own nodes
 static int checks, failures;
 #define CHECK(c, what) do { checks++; if (!(c)) { failures++; fprintf(stderr, "FAIL (line %d): %s\n", __LINE__, what); } } while (0)
@@ -151,7 +156,7 @@ static void r_close(int i) {
     // a HOST link closing closes the room only: paired links stay (the notes, 2.4)
 }
 static int r_token(int other) {   // a fresh UDP token entry
-    for (int i = 0; i < RU_MAX; i++) if (!R.u[i].used) { memset(&R.u[i], 0, sizeof R.u[i]); R.u[i].used = 1; R.u[i].other = other; uint64_t t = 0; while (!t) { t = (uint64_t)rand() << 32 ^ (uint64_t)rand() << 8 ^ (uint64_t)i; } R.u[i].tok = t; return i; }
+    for (int i = 0; i < RU_MAX; i++) if (!R.u[i].used) { memset(&R.u[i], 0, sizeof R.u[i]); R.u[i].used = 1; R.u[i].other = other; uint64_t t = 0; while (!t) { t = (uint64_t)rnd() << 32 ^ (uint64_t)rnd() << 8 ^ (uint64_t)i; } R.u[i].tok = t; return i; }
     return -1;
 }
 static void r_pair(int j, int a) {
@@ -175,7 +180,7 @@ static void r_hello(int i) {
         int host = -1;
         for (int k = 0; k < RC_MAX && host < 0; k++) if (R.c[k].fd >= 0 && R.c[k].kind == RLY_HOST && !memcmp(R.c[k].room, c->room, 16)) host = k;
         if (host < 0) { r_send16(c->fd, RLY_ERR, RLY_E_NOROOM, 0, 0); r_close(i); return; }
-        c->vid = ++R.next_vid; c->cookie = (uint32_t)rand();
+        c->vid = ++R.next_vid; c->cookie = (uint32_t)rnd();
         r_send16(R.c[host].fd, RLY_VISITOR, 0, c->vid, c->cookie);
     } else if (c->kind == RLY_ATTACH) {
         R.attaches++;
@@ -355,7 +360,6 @@ static void rooms_for(coop_node *s, coop_node *h, int with_info) {   // the lobb
 
 int main(int argc, char **argv) {
     verbose = argc > 1 && !strcmp(argv[1], "-v");
-    srand(0x5EED);   // the hostile-input bytes: the same each run, so a failure repeats
     pthread_mutex_init(&R.mu, NULL);
     rfc8439();
     stats_and_scrubber();
@@ -639,7 +643,7 @@ int main(int argc, char **argv) {
         int s = socket(AF_INET, SOCK_STREAM, 0);
         struct sockaddr_in to = {0}; to.sin_family = AF_INET; to.sin_addr.s_addr = htonl(0x7F000001); to.sin_port = htons(47771);
         CHECK(!connect(s, (struct sockaddr *)&to, sizeof to), "a raw link to the host");
-        uint8_t junk[256]; for (int i = 0; i < 256; i++) junk[i] = (uint8_t)rand();
+        uint8_t junk[256]; for (int i = 0; i < 256; i++) junk[i] = (uint8_t)rnd();
         put32(junk, 0x7FFFFFFF);
         ssize_t w = send(s, junk, sizeof junk, MSG_NOSIGNAL); (void)w;
         sleep_ms(300); close(s);
