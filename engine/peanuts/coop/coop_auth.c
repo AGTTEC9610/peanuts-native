@@ -74,6 +74,7 @@ void chmac_start(const chmac *k, csha *s) { *s = k->in; }
 void chmac_end(const chmac *k, csha *s, uint8_t out[32]) {
     uint8_t ih[32]; csha_final(s, ih);
     csha o = k->out; csha_update(&o, ih, 32); csha_final(&o, out);
+    cwipe(ih, sizeof ih); cwipe(&o, sizeof o); cwipe(s, sizeof *s);   // the inner hash of a key's HMAC (HKDF-Extract's gives prk), and both states
 }
 void chmac_once(const void *key, size_t kn, const void *msg, size_t mn, uint8_t out[32]) {
     chmac k; csha s; chmac_key(&k, key, kn); chmac_start(&k, &s); csha_update(&s, msg, mn); chmac_end(&k, &s, out); cwipe(&k, sizeof k);
@@ -260,8 +261,9 @@ void cauth_nonce(uint8_t n[12], uint32_t label, uint64_t seq) { put32(n, label);
 
 // ---------- X25519 (RFC 7748, section 5): the Montgomery ladder over GF(2^255 - 19), sixteen 16-bit limbs in 64-bit words ----------
 // Adapted from TweetNaCl's crypto_scalarmult (Bernstein, van Gastel, Janssen, Lange, Schwabe, Smetsers; public domain): the same limbs,
-// carry, reduction, inversion chain and ladder steps, renamed, with the shifts of negative numbers written as multiplications (defined C)
-// and the secret's copies wiped. Constant time: the ladder's swaps are masks, no branch or index depends on the secret. Checked against
+// carry, reduction, inversion chain and ladder steps, renamed. Its left shifts of negative numbers (undefined in C) are multiplications here;
+// right shifts of negative limbs stay, which C leaves to the implementation and every compiler of this module does arithmetically. Every
+// temporary that holds secret-derived values is wiped. Constant time: the ladder's swaps are masks, no branch or index depends on the secret. Checked against
 // RFC 7748's vectors (5.2, 6.1) in engine/host/tests/t_coop_online.c and against an independent implementation on random keys and points
 // (tests/test_coop_x25519.py)
 typedef int64_t cgf[16];
@@ -290,6 +292,7 @@ static void gf_pack(uint8_t out[32], const int64_t *n) {   // reduced fully mod 
         gf_swap(t, m, 1 - b);
     }
     for (int i = 0; i < 16; i++) { out[2 * i] = (uint8_t)(t[i] & 0xff); out[2 * i + 1] = (uint8_t)(t[i] >> 8); }
+    cwipe(m, sizeof m); cwipe(t, sizeof t);
 }
 static void gf_unpack(int64_t *o, const uint8_t in[32]) {
     for (int i = 0; i < 16; i++) o[i] = in[2 * i] + ((int64_t)in[2 * i + 1] << 8);
@@ -303,12 +306,14 @@ static void gf_mul(int64_t *o, const int64_t *a, const int64_t *b) {
     for (int i = 0; i < 15; i++) t[i] += 38 * t[i + 16];
     for (int i = 0; i < 16; i++) o[i] = t[i];
     gf_carry(o); gf_carry(o);
+    cwipe(t, sizeof t);
 }
 static void gf_inv(int64_t *o, const int64_t *in) {   // in^(p - 2)
     cgf c;
     for (int i = 0; i < 16; i++) c[i] = in[i];
     for (int a = 253; a >= 0; a--) { gf_mul(c, c, c); if (a != 2 && a != 4) gf_mul(c, c, in); }
     for (int i = 0; i < 16; i++) o[i] = c[i];
+    cwipe(c, sizeof c);
 }
 void cx25519(uint8_t out[CAUTH_DH], const uint8_t scalar[CAUTH_DH], const uint8_t point[CAUTH_DH]) {
     static const cgf k121665 = {0xDB41, 1};   // (486662 - 2) / 4
@@ -336,7 +341,12 @@ void cx25519_base(uint8_t pub[CAUTH_DH], const uint8_t secret[CAUTH_DH]) { stati
 // The station proves the code first and the host answers only after checking it, so a stranger who dials a host learns nothing it could guess
 // the code from offline. Both proofs bind both nonces and both X25519 public keys (so no one in between can put in a key of its own without the
 // code); the station's also binds its HELLO (platform and Uid)
-void cauth_dh_new(conn *c) { cplat_random(c->dh_sk, CAUTH_DH); cx25519_base(c->dh_mine, c->dh_sk); }
+int cauth_dh_new(conn *c) {   // -1 when the system's random source failed: no secret to make a key from (cplat_random_weak)
+    cplat_random(c->dh_sk, CAUTH_DH);
+    if (cplat_random_weak()) { cwipe(c->dh_sk, sizeof c->dh_sk); return -1; }
+    cx25519_base(c->dh_mine, c->dh_sk);
+    return 0;
+}
 void cauth_proof(const uint8_t k_auth[32], int host, const uint8_t ns[16], const uint8_t nh[16], const uint8_t pub_s[CAUTH_DH], const uint8_t pub_h[CAUTH_DH],
                  const uint8_t *hello, size_t hn, uint8_t out[32]) {
     static const char ls[] = "PKP4 station proof", lh[] = "PKP4 host proof";

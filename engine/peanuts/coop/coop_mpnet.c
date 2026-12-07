@@ -216,6 +216,21 @@ static bucket *fail_ip(coop_node *n, uint32_t ip) {
     n->fail_ip[k].ip = ip; memset(&n->fail_ip[k].b, 0, sizeof n->fail_ip[k].b);   // the address unseen the longest makes room
     return &n->fail_ip[k].b;
 }
+// The host's X25519 key pair for a link's handshake: one pair for up to DH_KEY_MS, made at the first HELLO after that. A HELLO then costs a
+// copy, not an X25519 of a few milliseconds, before its proof, so a stranger's HELLOs cannot take the host's time (relay-paired links skip
+// the per-address limits). The exchange itself runs only after a proven code (cauth_link_keys), and each link's shared secret still differs:
+// its station's key is new for every link. -1 without a good random source
+#define DH_KEY_MS 60000
+static int host_dh(coop_node *n, conn *c) {
+    int64_t now = cplat_now_ms();
+    if (!n->dh_at || now - n->dh_at >= DH_KEY_MS) {
+        cplat_random(n->dh_sk, CAUTH_DH);
+        if (cplat_random_weak()) { cwipe(n->dh_sk, sizeof n->dh_sk); n->dh_at = 0; return -1; }
+        cx25519_base(n->dh_pub, n->dh_sk); n->dh_at = now;
+    }
+    memcpy(c->dh_sk, n->dh_sk, CAUTH_DH); memcpy(c->dh_mine, n->dh_pub, CAUTH_DH);
+    return 0;
+}
 static int auth_allowed(coop_node *n, conn *c) {   // may this link try the room code now?
     int64_t now = cplat_now_ms();
     int ok = fail_left(&n->fail_all, now, AUTH_FAILS_MIN) && (c->relay || fail_left(fail_ip(n, c->peer_ip), now, AUTH_FAILS_IP_MIN));
@@ -494,7 +509,8 @@ static void host_frame(coop_node *n, conn *c, int type, const uint8_t *b, size_t
         if (proto == MP_PROTO_INET) {   // the station proves the room code before anything else is said
             if (!auth_allowed(n, c)) { c->closing = 2; return; }
             memcpy(c->hello, b + 6, 17); memcpy(c->ns, b + MP_HELLO_LEN, CAUTH_NONCE); memcpy(c->dh_peer, b + MP_HELLO_LEN + CAUTH_NONCE, CAUTH_DH);
-            cplat_random(c->nh, CAUTH_NONCE); cauth_dh_new(c);
+            cplat_random(c->nh, CAUTH_NONCE);
+            if (host_dh(n, c)) { coop_logf(n, "[RED] mp: the system's random source failed: a protocol 4 link closed (no internet play without it)"); c->closing = 2; return; }
             uint8_t ch[MP_CHAL_LEN]; put32(ch, MP_MAGIC); put16(ch + 4, MP_PROTO_INET); memcpy(ch + 6, c->nh, CAUTH_NONCE); memcpy(ch + 6 + CAUTH_NONCE, c->dh_mine, CAUTH_DH);
             cmp_send_frame(n, c, M_AUTH_CHAL, ch, sizeof ch);
             c->state = CONN_AUTH;
@@ -718,7 +734,8 @@ static void station_hello(coop_node *n, peer *p, conn *c) {   // the link is up 
     uint8_t h[MP_HELLO4_LEN + 1]; put32(h, MP_MAGIC); put16(h + 4, (uint32_t)c->proto); h[6] = n->cfg.platform; memcpy(h + 7, n->cfg.uid, 16);
     if (c->proto == MP_PROTO_INET) {
         memcpy(c->hello, h + 6, 17); cplat_random(c->ns, CAUTH_NONCE); memcpy(h + MP_HELLO_LEN, c->ns, CAUTH_NONCE);
-        cauth_dh_new(c); memcpy(h + MP_HELLO_LEN + CAUTH_NONCE, c->dh_mine, CAUTH_DH);
+        if (cauth_dh_new(c)) { coop_logf(n, "[RED] mp: the system's random source failed: no protocol 4 link (no internet play without it)"); c->closing = 2; return; }
+        memcpy(h + MP_HELLO_LEN + CAUTH_NONCE, c->dh_mine, CAUTH_DH);
     }
     size_t hl = c->proto == MP_PROTO_INET ? MP_HELLO4_LEN : MP_HELLO_LEN;
     h[hl] = MP_HELLO_F_RESUME;   // this build comes back after a drop: the host keeps its place

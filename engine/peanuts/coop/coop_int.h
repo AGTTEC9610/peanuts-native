@@ -39,6 +39,7 @@ void cplat_thread_join(cthread t);
 int64_t cplat_now_ms(void);                                   // monotonic
 void cplat_sleep_ns(int64_t ns);
 void cplat_random(void *p, size_t n);
+int cplat_random_weak(void);   // 1 once the system's random source failed and cplat_random filled in from a weak generator: no internet play then
 csock cplat_udp_open(uint32_t ip, uint16_t port, uint16_t *bound);      // bound, non-blocking; CSOCK_BAD on failure
 csock cplat_tcp_listen(uint32_t ip, uint16_t port, uint16_t *bound);
 csock cplat_tcp_accept(csock l, uint32_t *ip, uint16_t *port);           // non-blocking, TCP_NODELAY, with the peer's IPv4 (0 when not IPv4); CSOCK_BAD when none
@@ -178,10 +179,11 @@ typedef struct conn {
     // there while direct traffic keeps coming (d_last_rx); probes at d_next
     uint32_t d_ip; uint16_t d_port; int d_on; int64_t d_last_rx, d_next, d_since;
 } conn;
-// A link's handshake (coop_auth.c): cauth_dh_new makes this end's ephemeral key pair; the proofs bind both nonces and both public keys (the
-// station's first); cauth_link_keys makes the keys from the room code and the exchange, and wipes the secret: 0, or -1 for a public key that
-// gives no shared secret (RFC 7748's all-zero check: a low-order point), and the link is refused
-void cauth_dh_new(conn *c);
+// A link's handshake (coop_auth.c): cauth_dh_new makes this end's ephemeral key pair (a station's, for each link; -1 without a good random
+// source); the proofs bind both nonces and both public keys (the station's first); cauth_link_keys makes the keys from the room code and the
+// exchange, and wipes the secret: 0, or -1 for a public key that gives no shared secret (RFC 7748's all-zero check: a low-order point), and
+// the link is refused
+int cauth_dh_new(conn *c);
 void cauth_proof(const uint8_t k_auth[32], int host, const uint8_t ns[16], const uint8_t nh[16], const uint8_t pub_s[CAUTH_DH], const uint8_t pub_h[CAUTH_DH],
                  const uint8_t *hello, size_t hn, uint8_t out[32]);
 int cauth_link_keys(conn *c, const uint8_t k_auth[32], const uint8_t ns[16], const uint8_t nh[16], int host);
@@ -274,6 +276,9 @@ struct coop_node {
     uint8_t scratch[DG_OFF + MP_DG_HDR + COOP_DGRAM_MAX + CAUTH_TAG];   // packet assembly under the lock: game threads' stacks can be small
     // internet play (cfg.auth): protocol 4 besides the LAN's 2, per link; the node's own room code's keys (hosting)
     uint8_t k_auth[32], room_id[16];
+    // the host's X25519 key pair for the links' handshakes, made again after DH_KEY_MS (coop_mpnet.c host_dh): a HELLO then costs no X25519
+    // before its proof (the exchange itself waits for a proven code), and each link's secret still differs, as its station's key is new
+    uint8_t dh_sk[CAUTH_DH], dh_pub[CAUTH_DH]; int64_t dh_at;
     bucket fail_all;      // failed proofs, every link (a budget per minute)
     struct { uint32_t ip; bucket b; } fail_ip[16];   // and per address (links through the relay all come from it: only the first limit)
     uint64_t auth_ok, auth_fail, bad_tag, replays, resumes, resume_fails;

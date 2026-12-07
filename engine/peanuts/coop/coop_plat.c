@@ -4,6 +4,8 @@
 #define _CRT_RAND_S   // rand_s, before stdlib.h
 #endif
 #include "coop_int.h"
+static _Atomic int g_weak;   // the system's random source failed once (cplat_random): set for good
+int cplat_random_weak(void) { return g_weak; }
 
 #ifdef _WIN32
 #include <mstcpip.h>
@@ -32,7 +34,7 @@ int64_t cplat_now_ms(void) { return (int64_t)GetTickCount64(); }
 void cplat_sleep_ns(int64_t ns) { Sleep(ns <= 0 ? 0 : (DWORD)((ns + 999999) / 1000000)); }
 void cplat_random(void *p, size_t n) {
     uint8_t *b = p;
-    for (size_t i = 0; i < n; i += 4) { unsigned v = 0; rand_s(&v); for (size_t k = 0; k < 4 && i + k < n; k++) b[i + k] = (uint8_t)(v >> 8 * k); }
+    for (size_t i = 0; i < n; i += 4) { unsigned v = 0; if (rand_s(&v)) g_weak = 1; for (size_t k = 0; k < 4 && i + k < n; k++) b[i + k] = (uint8_t)(v >> 8 * k); }
 }
 void cplat_close(csock s) { if (s != CSOCK_BAD) closesocket(s); }
 #else
@@ -70,6 +72,7 @@ void cplat_random(void *p, size_t n) {
 #else
     int fd = open("/dev/urandom", O_RDONLY); size_t got = 0;
     if (fd >= 0) { while (got < n) { ssize_t k = read(fd, (uint8_t *)p + got, n - got); if (k <= 0) break; got += (size_t)k; } close(fd); }
+    if (got < n) g_weak = 1;   // a weak fill below: no internet play (cplat_random_weak)
     uint64_t x = (uint64_t)cplat_now_ms() ^ (uint64_t)(uintptr_t)p;   // only if /dev/urandom failed
     for (; got < n; got++) { x += 0x9E3779B97F4A7C15ull; uint64_t z = x; z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull; ((uint8_t *)p)[got] = (uint8_t)(z ^ (z >> 31)); }
 #endif

@@ -123,8 +123,8 @@ static void rfc8439(void) {
     cauth_proof(k_auth, 0, ns_, nh_, st_.dh_mine, eve.dh_mine, NULL, 0, p2);
     CHECK(memcmp(p1, p2, 32), "the proof binds the public keys: another key in between makes another proof");
     CHECK(cauth_link_keys(&st_, k_auth, ns_, nh_, 0) == 0 && cauth_link_keys(&hs_, k_auth, ns_, nh_, 1) == 0, "both ends make their keys");
-    CHECK(!memcmp(&st_.ktx, &hs_.krx, sizeof st_.ktx) && !memcmp(&hs_.ktx, &st_.krx, sizeof st_.ktx) && !memcmp(&st_.kutx, &hs_.kurx, sizeof st_.kutx),
-          "the two ends agree on every key");
+    CHECK(!memcmp(&st_.ktx, &hs_.krx, sizeof st_.ktx) && !memcmp(&hs_.ktx, &st_.krx, sizeof st_.ktx) && !memcmp(&st_.kutx, &hs_.kurx, sizeof st_.kutx) &&
+          !memcmp(&hs_.kutx, &st_.kurx, sizeof hs_.kutx), "the two ends agree on all four keys");
     static const uint8_t zero32[32];
     CHECK(!memcmp(st_.dh_sk, zero32, 32) && !memcmp(hs_.dh_sk, zero32, 32), "each end's X25519 secret is wiped once the keys are made");
     // Eve: the room code (a room open to everyone publishes it through the lobby), both nonces and both public keys (every byte). With a secret of her
@@ -132,8 +132,9 @@ static void rfc8439(void) {
     int eve_has = 0;
     for (int side = 0; side < 3; side++) {
         memset(&eve, 0, sizeof eve);
-        if (side < 2) { cauth_dh_new(&eve); memcpy(eve.dh_peer, side ? hs_.dh_mine : st_.dh_mine, 32); }
-        else memcpy(eve.dh_peer, st_.dh_mine, 32);   // dh_sk all zero: her "secret" is no secret at all
+        // she holds both public keys she saw (as dh_mine and dh_peer, so a derivation from the public keys alone would give her the link's keys)
+        if (side < 2) { cauth_dh_new(&eve); memcpy(eve.dh_mine, side ? st_.dh_mine : hs_.dh_mine, 32); memcpy(eve.dh_peer, side ? hs_.dh_mine : st_.dh_mine, 32); }
+        else { memcpy(eve.dh_mine, hs_.dh_mine, 32); memcpy(eve.dh_peer, st_.dh_mine, 32); }   // dh_sk all zero: her "secret" is no secret at all
         for (int role = 0; role < 2; role++) {
             conn e = eve; if (cauth_link_keys(&e, k_auth, ns_, nh_, role) != 0) continue;
             eve_has |= !memcmp(&e.ktx, &hs_.ktx, sizeof e.ktx) || !memcmp(&e.ktx, &st_.ktx, sizeof e.ktx) || !memcmp(&e.krx, &hs_.krx, sizeof e.krx) ||
@@ -709,6 +710,21 @@ int main(int argc, char **argv) {
         ssize_t w = send(s, junk, sizeof junk, MSG_NOSIGNAL); (void)w;
         sleep_ms(300); close(s);
         CHECK(st(H).bad_input > bad0 && coop_ldn_state(H) == COOP_LS_AP_CREATED, "garbage: the link closed, the room unharmed");
+        // the host's X25519 key is one pair for a while (host_dh): two HELLOs get the same key, so HELLOs (also the ones through the relay, which the
+        // per-address limit below does not count) cost the host no X25519 before a proof. HELLOs without a proof use up no budget
+        uint8_t pk[2][32]; int have = 0;
+        for (int k = 0; k < 2; k++) {
+            int t = socket(AF_INET, SOCK_STREAM, 0);
+            if (connect(t, (struct sockaddr *)&to, sizeof to)) { close(t); continue; }
+            uint8_t h[5 + MP_HELLO4_LEN] = {0}; put32(h, 1 + MP_HELLO4_LEN); h[4] = M_HELLO; put32(h + 5, MP_MAGIC); put16(h + 9, MP_PROTO_INET);
+            w = send(t, h, sizeof h, MSG_NOSIGNAL);
+            uint8_t rb[256]; int64_t end = now_ms() + 500; ssize_t got_n = 0;
+            while (now_ms() < end && got_n < 5 + MP_CHAL_LEN) { ssize_t r = recv(t, rb + got_n, sizeof rb - (size_t)got_n, MSG_DONTWAIT); if (r > 0) got_n += r; else if (r == 0) break; else sleep_ms(5); }
+            if (got_n >= 5 + MP_CHAL_LEN) { memcpy(pk[have++], rb + 5 + 6 + CAUTH_NONCE, 32); }
+            close(t);
+        }
+        static const uint8_t z32[32];
+        CHECK(have == 2 && !memcmp(pk[0], pk[1], 32) && memcmp(pk[0], z32, 32), "two HELLOs get the host's same X25519 key: no X25519 per HELLO before a proof");
         // a protocol 4 HELLO with a wrong proof, seven times from one address: the sixth failure in a minute closes the next before its handshake
         uint64_t f0 = st(H).auth_fail;
         for (int k = 0; k < 7; k++) {
