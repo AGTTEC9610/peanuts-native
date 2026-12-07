@@ -93,6 +93,65 @@ static void rfc8439(void) {
     uint8_t nn[12]; cauth_nonce(nn, CAUTH_L_DH2S, 0x0102030405060708ull);
     CHECK(!memcmp(nn, "Dh2s", 4) && nn[4] == 8 && nn[11] == 1, "a nonce: its label (\"Dh2s\"), then the sequence number");
     cauth_nonce(nn, CAUTH_L_FS2H, 0); CHECK(!memcmp(nn, "Fs2h", 4), "the frames' label from the station");
+
+    // ---------- X25519 against RFC 7748's vectors (5.2, 6.1) ----------
+    uint8_t xs[32], xu[32], xw[32], xo[32];
+    hexb("a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4", xs); hexb("e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c", xu);
+    hexb("c3da55379de9c6908e94ea4df28d084f32eccf03491c71f754b4075577a28552", xw); cx25519(xo, xs, xu);
+    CHECK(!memcmp(xo, xw, 32), "RFC 7748 5.2: the first X25519 vector");
+    hexb("4b66e9d4d1b4673c5ad22691957d6af5c11b6421e0ea01d42ca4169e7918ba0d", xs); hexb("e5210f12786811d3f4b7959d0538ae2c31dbe7106fc03c3efc4cd549c715a493", xu);
+    hexb("95cbde9476e8907d7aade45cb4b873f88b595a68799fa152e6f8f7647aac7957", xw); cx25519(xo, xs, xu);
+    CHECK(!memcmp(xo, xw, 32), "RFC 7748 5.2: the second (the u-coordinate's top bit ignored)");
+    uint8_t ask[32], bsk[32], apk[32], bpk[32], ka[32], kb[32];
+    hexb("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a", ask); hexb("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb", bsk);
+    cx25519_base(apk, ask); cx25519_base(bpk, bsk);
+    hexb("8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a", xw); CHECK(!memcmp(apk, xw, 32), "RFC 7748 6.1: Alice's public key");
+    hexb("de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f", xw); CHECK(!memcmp(bpk, xw, 32), "RFC 7748 6.1: Bob's public key");
+    cx25519(ka, ask, bpk); cx25519(kb, bsk, apk);
+    hexb("4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742", xw);
+    CHECK(!memcmp(ka, kb, 32) && !memcmp(ka, xw, 32), "RFC 7748 6.1: both ends get the shared secret K");
+
+    // ---------- a link's keys: the room code proves who may join, the exchange makes the keys ----------
+    static conn hs_, st_, eve;   // the host's and the station's end of one link, and one who sees every byte of it and knows the room code
+    uint8_t k_auth[32], rid[16], ns_[16], nh_[16];
+    croom_keys("7KQ2M9XD4TBAWP3R", k_auth, rid);
+    for (int i = 0; i < 16; i++) { ns_[i] = (uint8_t)rnd(); nh_[i] = (uint8_t)rnd(); }
+    cauth_dh_new(&st_); cauth_dh_new(&hs_);
+    memcpy(st_.dh_peer, hs_.dh_mine, 32); memcpy(hs_.dh_peer, st_.dh_mine, 32);   // as HELLO and AUTH_CHAL carry them, in clear
+    uint8_t p1[32], p2[32];
+    cauth_proof(k_auth, 0, ns_, nh_, st_.dh_mine, hs_.dh_mine, NULL, 0, p1);
+    cauth_proof(k_auth, 0, ns_, nh_, st_.dh_mine, eve.dh_mine, NULL, 0, p2);
+    CHECK(memcmp(p1, p2, 32), "the proof binds the public keys: another key in between makes another proof");
+    CHECK(cauth_link_keys(&st_, k_auth, ns_, nh_, 0) == 0 && cauth_link_keys(&hs_, k_auth, ns_, nh_, 1) == 0, "both ends make their keys");
+    CHECK(!memcmp(&st_.ktx, &hs_.krx, sizeof st_.ktx) && !memcmp(&hs_.ktx, &st_.krx, sizeof st_.ktx) && !memcmp(&st_.kutx, &hs_.kurx, sizeof st_.kutx),
+          "the two ends agree on every key");
+    static const uint8_t zero32[32];
+    CHECK(!memcmp(st_.dh_sk, zero32, 32) && !memcmp(hs_.dh_sk, zero32, 32), "each end's X25519 secret is wiped once the keys are made");
+    // Eve: the room code (a room open to everyone publishes it through the lobby), both nonces and both public keys (every byte). With a secret of her
+    // own against either public key, or with none (the keys as the room code alone would make them), she gets no key of the link
+    int eve_has = 0;
+    for (int side = 0; side < 3; side++) {
+        memset(&eve, 0, sizeof eve);
+        if (side < 2) { cauth_dh_new(&eve); memcpy(eve.dh_peer, side ? hs_.dh_mine : st_.dh_mine, 32); }
+        else memcpy(eve.dh_peer, st_.dh_mine, 32);   // dh_sk all zero: her "secret" is no secret at all
+        for (int role = 0; role < 2; role++) {
+            conn e = eve; if (cauth_link_keys(&e, k_auth, ns_, nh_, role) != 0) continue;
+            eve_has |= !memcmp(&e.ktx, &hs_.ktx, sizeof e.ktx) || !memcmp(&e.ktx, &st_.ktx, sizeof e.ktx) || !memcmp(&e.krx, &hs_.krx, sizeof e.krx) ||
+                       !memcmp(&e.kutx, &hs_.kutx, sizeof e.kutx) || !memcmp(&e.kurx, &st_.kurx, sizeof e.kurx);
+        }
+    }
+    {   // and the keys the room code alone would make (HKDF over k_auth with the nonces, as before the exchange)
+        uint8_t salt[32], prk[32], kk[32]; caead a;
+        memcpy(salt, ns_, 16); memcpy(salt + 16, nh_, 16); chkdf_extract(salt, 32, k_auth, 32, prk);
+        const char *info[4] = {"p4 tcp h2s", "p4 tcp s2h", "p4 udp h2s", "p4 udp s2h"};
+        for (int i = 0; i < 4; i++) { chkdf_expand(prk, info[i], 10, kk, 32); caead_key(&a, kk);
+            eve_has |= !memcmp(&a, &hs_.ktx, sizeof a) || !memcmp(&a, &hs_.krx, sizeof a) || !memcmp(&a, &hs_.kutx, sizeof a) || !memcmp(&a, &hs_.kurx, sizeof a); }
+    }
+    CHECK(!eve_has, "who knows the room code and sees every byte gets no key of the link (igawa6's condition for rooms open to everyone)");
+    // a low-order public key (all zero here): no shared secret, the link is refused, never keyed from the room code alone
+    conn lo; memset(&lo, 0, sizeof lo); cauth_dh_new(&lo); memset(lo.dh_peer, 0, 32);
+    CHECK(cauth_link_keys(&lo, k_auth, ns_, nh_, 1) == -1 && !lo.keyed, "an X25519 key that gives no shared secret is refused");
+    cauth_wipe(&st_); cauth_wipe(&hs_);
 }
 
 static void stats_and_scrubber(void) {

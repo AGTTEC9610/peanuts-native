@@ -48,7 +48,10 @@ Peanuts Co-op carries a game's local wireless mode between devices on the same n
   only in a build with `COOP_INTERNET_PLAY` defined, as the APK is). Then a station that has a room's code speaks coop protocol 4 to it: the
   station proves the code, the host proves it back, and every frame and datagram is sealed with ChaCha20-Poly1305 (RFC 8439) under keys
   of that link alone, with a nonce of a direction label and the message's number, so nothing on the way can read, change, repeat or drop a
-  message unnoticed. Keys are wiped when a link closes; a link whose numbers run out closes before a nonce could come twice. The host takes
+  message unnoticed. The code only proves who may join: each link also makes an ephemeral X25519 exchange (RFC 7748), both proofs bind
+  its public keys, and the link's keys come from the code and the exchange together. So even whoever knows the code and sees every byte
+  (the relay's or the lobby's operator: a room open to everyone publishes its code through the lobby) gets no key of the link; the relay
+  itself only ever sees a room ID derived one way from the code. Keys are wiped when a link closes; a link whose numbers run out closes before a nonce could come twice. The host takes
   protocol 2 only from LAN addresses and protocol 4 from wherever its access mode lets players in.
 - **One room, two ways in.** A host with a relay listens on the LAN and keeps its room open at the relay at the same time (while access is
   `code` or `public`); LAN players and online players sit in one room. A station is given online rooms by the app (`coop_rooms_set`): with

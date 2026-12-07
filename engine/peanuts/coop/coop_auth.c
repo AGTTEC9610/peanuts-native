@@ -3,8 +3,11 @@
 // engine/host/tests/t_coop_online.c).
 // - Room code: 16 symbols of Crockford's base32 (0-9 and A-Z without I, L, O, U), 80 bits from the system's random source, shown XXXX-XXXX-XXXX-XXXX.
 // - Keys: prk = HKDF-Extract(the protocol's salt, the 16 symbols); k_auth = Expand(prk, "auth"); room id = Expand(prk, "relay room id", 16), the
-//   only thing a relay sees (it cannot get the code or k_auth back from it). A link's keys: HKDF over k_auth with both nonces as the salt, one key
-//   per direction and path; every frame and datagram is sealed with its key and a nonce of a 4-byte label and its u64 sequence number.
+//   only thing a relay sees (it cannot get the code or k_auth back from it). The code only proves who may join: each link also makes an
+//   ephemeral X25519 exchange (RFC 7748), and its keys come from both, HKDF over k_auth and the shared secret with both nonces as the salt, one
+//   key per direction and path. A room open to everyone publishes its code through the lobby, so the code alone must not open a link: whoever
+//   sees every byte and knows the code (the relay's or the lobby's operator) still has no link key. Every frame and datagram is sealed with its
+//   key and a nonce of a 4-byte label and its u64 sequence number.
 #include "coop_int.h"
 
 // ---------- SHA-256 ----------
@@ -255,22 +258,101 @@ int caead_open(const caead *a, const uint8_t nonce[12], const uint8_t *ad, size_
 }
 void cauth_nonce(uint8_t n[12], uint32_t label, uint64_t seq) { put32(n, label); put64(n + 4, seq); }
 
+// ---------- X25519 (RFC 7748, section 5): the Montgomery ladder over GF(2^255 - 19), sixteen 16-bit limbs in 64-bit words ----------
+// Constant time: the ladder's swaps are masks, no branch or index depends on the secret. Checked against RFC 7748's vectors (5.2, 6.1) in
+// engine/host/tests/t_coop_online.c
+typedef int64_t cgf[16];
+static void gf_carry(cgf o) {
+    for (int i = 0; i < 16; i++) {
+        o[i] += 65536;
+        int64_t c = o[i] >> 16;
+        if (i < 15) o[i + 1] += c - 1; else o[0] += 38 * (c - 1);   // 2^256 = 38 mod p
+        o[i] -= c * 65536;
+    }
+}
+static void gf_swap(cgf p, cgf q, int64_t bit) {   // p and q swapped when bit is 1
+    int64_t m = -bit;
+    for (int i = 0; i < 16; i++) { int64_t t = m & (p[i] ^ q[i]); p[i] ^= t; q[i] ^= t; }
+}
+static void gf_pack(uint8_t out[32], const int64_t *n) {   // reduced fully mod p
+    cgf m, t;
+    for (int i = 0; i < 16; i++) t[i] = n[i];
+    gf_carry(t); gf_carry(t); gf_carry(t);
+    for (int j = 0; j < 2; j++) {
+        m[0] = t[0] - 0xffed;
+        for (int i = 1; i < 15; i++) { m[i] = t[i] - 0xffff - ((m[i - 1] >> 16) & 1); m[i - 1] &= 0xffff; }
+        m[15] = t[15] - 0x7fff - ((m[14] >> 16) & 1);
+        int64_t b = (m[15] >> 16) & 1;
+        m[14] &= 0xffff;
+        gf_swap(t, m, 1 - b);
+    }
+    for (int i = 0; i < 16; i++) { out[2 * i] = (uint8_t)(t[i] & 0xff); out[2 * i + 1] = (uint8_t)(t[i] >> 8); }
+}
+static void gf_unpack(int64_t *o, const uint8_t in[32]) {
+    for (int i = 0; i < 16; i++) o[i] = in[2 * i] + ((int64_t)in[2 * i + 1] << 8);
+    o[15] &= 0x7fff;   // the u-coordinate's top bit is ignored (RFC 7748 5)
+}
+static void gf_add(int64_t *o, const int64_t *a, const int64_t *b) { for (int i = 0; i < 16; i++) o[i] = a[i] + b[i]; }
+static void gf_sub(int64_t *o, const int64_t *a, const int64_t *b) { for (int i = 0; i < 16; i++) o[i] = a[i] - b[i]; }
+static void gf_mul(int64_t *o, const int64_t *a, const int64_t *b) {
+    int64_t t[31] = {0};
+    for (int i = 0; i < 16; i++) for (int j = 0; j < 16; j++) t[i + j] += a[i] * b[j];
+    for (int i = 0; i < 15; i++) t[i] += 38 * t[i + 16];
+    for (int i = 0; i < 16; i++) o[i] = t[i];
+    gf_carry(o); gf_carry(o);
+}
+static void gf_inv(int64_t *o, const int64_t *in) {   // in^(p - 2)
+    cgf c;
+    for (int i = 0; i < 16; i++) c[i] = in[i];
+    for (int a = 253; a >= 0; a--) { gf_mul(c, c, c); if (a != 2 && a != 4) gf_mul(c, c, in); }
+    for (int i = 0; i < 16; i++) o[i] = c[i];
+}
+void cx25519(uint8_t out[CAUTH_DH], const uint8_t scalar[CAUTH_DH], const uint8_t point[CAUTH_DH]) {
+    static const cgf k121665 = {0xDB41, 1};   // (486662 - 2) / 4
+    uint8_t z[32]; cgf x, a = {1}, b, c = {0}, d = {1}, e, f;
+    memcpy(z, scalar, 32);
+    z[31] = (uint8_t)((z[31] & 127) | 64); z[0] &= 248;   // clamped (RFC 7748 5)
+    gf_unpack(x, point);
+    for (int i = 0; i < 16; i++) b[i] = x[i];
+    for (int i = 254; i >= 0; i--) {
+        int64_t r = (z[i >> 3] >> (i & 7)) & 1;
+        gf_swap(a, b, r); gf_swap(c, d, r);
+        gf_add(e, a, c); gf_sub(a, a, c); gf_add(c, b, d); gf_sub(b, b, d);
+        gf_mul(d, e, e); gf_mul(f, a, a); gf_mul(a, c, a); gf_mul(c, b, e);
+        gf_add(e, a, c); gf_sub(a, a, c); gf_mul(b, a, a); gf_sub(c, d, f);
+        gf_mul(a, c, k121665); gf_add(a, a, d); gf_mul(c, c, a); gf_mul(a, d, f); gf_mul(d, b, x); gf_mul(b, e, e);
+        gf_swap(a, b, r); gf_swap(c, d, r);
+    }
+    gf_inv(c, c); gf_mul(a, a, c);
+    gf_pack(out, a);
+    cwipe(z, sizeof z); cwipe(a, sizeof a); cwipe(b, sizeof b); cwipe(c, sizeof c); cwipe(d, sizeof d); cwipe(e, sizeof e); cwipe(f, sizeof f);
+}
+void cx25519_base(uint8_t pub[CAUTH_DH], const uint8_t secret[CAUTH_DH]) { static const uint8_t nine[32] = {9}; cx25519(pub, secret, nine); }
+
 // ---------- a link's handshake and keys ----------
 // The station proves the code first and the host answers only after checking it, so a stranger who dials a host learns nothing it could guess
-// the code from offline. Both proofs bind both nonces; the station's also binds its HELLO (platform and Uid)
-void cauth_proof(const uint8_t k_auth[32], int host, const uint8_t ns[16], const uint8_t nh[16], const uint8_t *hello, size_t hn, uint8_t out[32]) {
+// the code from offline. Both proofs bind both nonces and both X25519 public keys (so no one in between can put in a key of its own without the
+// code); the station's also binds its HELLO (platform and Uid)
+void cauth_dh_new(conn *c) { cplat_random(c->dh_sk, CAUTH_DH); cx25519_base(c->dh_mine, c->dh_sk); }
+void cauth_proof(const uint8_t k_auth[32], int host, const uint8_t ns[16], const uint8_t nh[16], const uint8_t pub_s[CAUTH_DH], const uint8_t pub_h[CAUTH_DH],
+                 const uint8_t *hello, size_t hn, uint8_t out[32]) {
     static const char ls[] = "PKP4 station proof", lh[] = "PKP4 host proof";
     chmac k; csha s; chmac_key(&k, k_auth, 32); chmac_start(&k, &s);
     if (host) csha_update(&s, lh, sizeof lh - 1); else csha_update(&s, ls, sizeof ls - 1);
     csha_update(&s, ns, 16); csha_update(&s, nh, 16);
+    csha_update(&s, pub_s, CAUTH_DH); csha_update(&s, pub_h, CAUTH_DH);
     if (hn) csha_update(&s, hello, hn);
     chmac_end(&k, &s, out);
     cwipe(&k, sizeof k);
 }
-void cauth_link_keys(conn *c, const uint8_t k_auth[32], const uint8_t ns[16], const uint8_t nh[16], int host) {
-    uint8_t salt[32], prk[32], k[32];
+int cauth_link_keys(conn *c, const uint8_t k_auth[32], const uint8_t ns[16], const uint8_t nh[16], int host) {
+    uint8_t salt[32], prk[32], k[32], ikm[32 + CAUTH_DH], zero[CAUTH_DH] = {0};
     memcpy(salt, ns, 16); memcpy(salt + 16, nh, 16);
-    chkdf_extract(salt, 32, k_auth, 32, prk);
+    memcpy(ikm, k_auth, 32); cx25519(ikm + 32, c->dh_sk, c->dh_peer);
+    cwipe(c->dh_sk, sizeof c->dh_sk);
+    if (cct_eq(ikm + 32, zero, CAUTH_DH)) { cwipe(ikm, sizeof ikm); return -1; }   // a low-order public key: no shared secret (RFC 7748 6.1)
+    chkdf_extract(salt, 32, ikm, sizeof ikm, prk);
+    cwipe(ikm, sizeof ikm);
     // each direction and each path its own key (and nonce label): a frame cannot be reflected back or replayed as a datagram
     chkdf_expand(prk, host ? "p4 tcp h2s" : "p4 tcp s2h", 10, k, 32); caead_key(&c->ktx, k);
     chkdf_expand(prk, host ? "p4 tcp s2h" : "p4 tcp h2s", 10, k, 32); caead_key(&c->krx, k);
@@ -281,10 +363,12 @@ void cauth_link_keys(conn *c, const uint8_t k_auth[32], const uint8_t ns[16], co
     c->seq_tx = c->seq_rx = 0; c->useq_tx = 0; c->useq_max = 0; c->uwin = 0;
     c->keyed = 1;
     cwipe(prk, sizeof prk); cwipe(k, sizeof k); cwipe(salt, sizeof salt);
+    return 0;
 }
 void cauth_wipe(conn *c) {   // a link's keys and handshake state, when it closes
     cwipe(&c->ktx, sizeof c->ktx); cwipe(&c->krx, sizeof c->krx); cwipe(&c->kutx, sizeof c->kutx); cwipe(&c->kurx, sizeof c->kurx);
     cwipe(c->ns, sizeof c->ns); cwipe(c->nh, sizeof c->nh); cwipe(c->rtok, sizeof c->rtok); c->keyed = 0;
+    cwipe(c->dh_sk, sizeof c->dh_sk); cwipe(c->dh_mine, sizeof c->dh_mine); cwipe(c->dh_peer, sizeof c->dh_peer);
 }
 // Datagrams arrive unordered: a 64-packet window below the highest sequence number seen; a number seen before or older than the window is refused
 int cauth_replay_ok(uint64_t *max, uint64_t *win, uint64_t seq) {

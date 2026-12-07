@@ -105,6 +105,10 @@ void croom_keys(const char *norm, uint8_t k_auth[32], uint8_t room_id[16]);
 #define CAUTH_TAG 16   // the Poly1305 tag on every frame and datagram of protocol 4
 #define CAUTH_NONCE 16 // the handshake's nonces
 #define CAUTH_RTOK 16  // a resume token
+#define CAUTH_DH 32    // an X25519 key (RFC 7748): each link's ephemeral key exchange
+// X25519 (RFC 7748): out = scalar * point (u-coordinates); cx25519_base: the public key of a secret (point 9). The vectors are in the tests
+void cx25519(uint8_t out[CAUTH_DH], const uint8_t scalar[CAUTH_DH], const uint8_t point[CAUTH_DH]);
+void cx25519_base(uint8_t pub[CAUTH_DH], const uint8_t secret[CAUTH_DH]);
 typedef struct { uint32_t k[8]; } caead;   // a ChaCha20-Poly1305 key as its eight words
 void caead_key(caead *a, const uint8_t key[32]);
 // RFC 8439 2.8: in and out may be the same buffer; open checks the tag first and writes out only when it holds (1), else 0
@@ -156,6 +160,9 @@ typedef struct conn {
     // internet play: the handshake's nonces, then the link's keys (coop_auth.c cauth_link_keys) and sequence numbers
     uint8_t ns[CAUTH_NONCE], nh[CAUTH_NONCE];   // the station's and the host's nonce
     uint8_t hello[17];    // the station's HELLO platform and Uid, which its proof binds
+    // the link's ephemeral X25519 keys (RFC 7748): its own secret and public key, the other end's public key. The link keys come from the
+    // exchange, so whoever knows the room code (a relay, or the lobby of a room open to everyone) and sees every byte still cannot read the link
+    uint8_t dh_sk[CAUTH_DH], dh_mine[CAUTH_DH], dh_peer[CAUTH_DH];
     int keyed;            // frames and datagrams are sealed from here on
     caead ktx, krx, kutx, kurx;                  // TCP and UDP, each direction
     uint32_t ltx, lrx, lutx, lurx;               // their nonce labels
@@ -171,8 +178,13 @@ typedef struct conn {
     // there while direct traffic keeps coming (d_last_rx); probes at d_next
     uint32_t d_ip; uint16_t d_port; int d_on; int64_t d_last_rx, d_next, d_since;
 } conn;
-void cauth_proof(const uint8_t k_auth[32], int host, const uint8_t ns[16], const uint8_t nh[16], const uint8_t *hello, size_t hn, uint8_t out[32]);
-void cauth_link_keys(conn *c, const uint8_t k_auth[32], const uint8_t ns[16], const uint8_t nh[16], int host);
+// A link's handshake (coop_auth.c): cauth_dh_new makes this end's ephemeral key pair; the proofs bind both nonces and both public keys (the
+// station's first); cauth_link_keys makes the keys from the room code and the exchange, and wipes the secret: 0, or -1 for a public key that
+// gives no shared secret (RFC 7748's all-zero check: a low-order point), and the link is refused
+void cauth_dh_new(conn *c);
+void cauth_proof(const uint8_t k_auth[32], int host, const uint8_t ns[16], const uint8_t nh[16], const uint8_t pub_s[CAUTH_DH], const uint8_t pub_h[CAUTH_DH],
+                 const uint8_t *hello, size_t hn, uint8_t out[32]);
+int cauth_link_keys(conn *c, const uint8_t k_auth[32], const uint8_t ns[16], const uint8_t nh[16], int host);
 void cauth_wipe(conn *c);
 int cauth_replay_ok(uint64_t *max, uint64_t *win, uint64_t seq);
 
@@ -385,14 +397,16 @@ enum { U_HELLO = 1, U_ACK, U_DGRAM, U_PROBE, U_PROBE_ACK };   // PROBE / PROBE_A
 #define MP_JOIN_LEN (0x5A + MP_IDENT_LEN)   // NetworkId 0x20, UserConfig 0x30, version u16, passphrase hash u64, identity
 #define MP_ACCEPT_LEN (9 + LDN_NETINFO)     // node id, UDP token, NetworkInfo; newer hosts add a 16-byte resume token (older stations read past it)
 #define MP_PING_LEN 8            // M_PING's body: the sender's u64 send time (ms), which M_PONG echoes (older builds send and echo none)
-// Protocol 4 (internet play, a room code): HELLO adds the station's nonce; the host answers AUTH_CHAL (its nonce), the station AUTH_PROOF
-// (HMAC over both nonces and its HELLO), the host AUTH_OK (its own proof) or AUTH_FAIL. From AUTH_OK on, every frame is sealed with
+// Protocol 4 (internet play, a room code): HELLO adds the station's nonce and ephemeral X25519 public key; the host answers AUTH_CHAL (its
+// nonce and public key), the station AUTH_PROOF (HMAC with the room code's key over both nonces, both public keys and its HELLO), the host
+// AUTH_OK (its own proof) or AUTH_FAIL. The link's keys come from the room code's key and the X25519 exchange together: the code proves who may
+// join, the exchange keeps the link's contents from anyone who only sees the bytes, a relay or lobby that knows the code included. From AUTH_OK on, every frame is sealed with
 // ChaCha20-Poly1305 (u32 length, u8 type: the associated data; the body encrypted; the tag after it; nonce: the direction's label and the frame's
 // number, never sent) and every datagram too (MP_UMAGIC4: its 24-byte header is the associated data, the body encrypted, the tag after it; nonce:
 // the label and the header's sequence number). The rest of protocol 2 is unchanged inside. Protocol 3 (HMAC tags, never shipped) is gone
 #define MP_PROTO_INET 4
-#define MP_HELLO4_LEN (MP_HELLO_LEN + CAUTH_NONCE)
-#define MP_CHAL_LEN (6 + CAUTH_NONCE)     // magic, protocol, the host's nonce
+#define MP_HELLO4_LEN (MP_HELLO_LEN + CAUTH_NONCE + CAUTH_DH)   // HELLO, the station's nonce and its X25519 public key
+#define MP_CHAL_LEN (6 + CAUTH_NONCE + CAUTH_DH)               // magic, protocol, the host's nonce and its X25519 public key
 #define MP_UMAGIC4 0x34554350u   // "PCU4"
 enum { M_AUTH_CHAL = 0x20, M_AUTH_PROOF, M_AUTH_OK, M_AUTH_FAIL };
 // Resume (both protocols, hosts that gave a resume token in ACCEPT): a station whose link went silent dials again and, after the handshake, sends

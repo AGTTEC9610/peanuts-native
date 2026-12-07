@@ -493,9 +493,9 @@ static void host_frame(coop_node *n, conn *c, int type, const uint8_t *b, size_t
         c->newer = proto == MP_PROTO_INET || (len > hl && (b[hl] & MP_HELLO_F_RESUME));
         if (proto == MP_PROTO_INET) {   // the station proves the room code before anything else is said
             if (!auth_allowed(n, c)) { c->closing = 2; return; }
-            memcpy(c->hello, b + 6, 17); memcpy(c->ns, b + MP_HELLO_LEN, CAUTH_NONCE);
-            cplat_random(c->nh, CAUTH_NONCE);
-            uint8_t ch[MP_CHAL_LEN]; put32(ch, MP_MAGIC); put16(ch + 4, MP_PROTO_INET); memcpy(ch + 6, c->nh, CAUTH_NONCE);
+            memcpy(c->hello, b + 6, 17); memcpy(c->ns, b + MP_HELLO_LEN, CAUTH_NONCE); memcpy(c->dh_peer, b + MP_HELLO_LEN + CAUTH_NONCE, CAUTH_DH);
+            cplat_random(c->nh, CAUTH_NONCE); cauth_dh_new(c);
+            uint8_t ch[MP_CHAL_LEN]; put32(ch, MP_MAGIC); put16(ch + 4, MP_PROTO_INET); memcpy(ch + 6, c->nh, CAUTH_NONCE); memcpy(ch + 6 + CAUTH_NONCE, c->dh_mine, CAUTH_DH);
             cmp_send_frame(n, c, M_AUTH_CHAL, ch, sizeof ch);
             c->state = CONN_AUTH;
             return;
@@ -505,14 +505,15 @@ static void host_frame(coop_node *n, conn *c, int type, const uint8_t *b, size_t
     }
     if (c->state == CONN_AUTH) {
         if (type != M_AUTH_PROOF || len < 32) { bad_input(n, c, "a link from", "no room-code proof"); return; }
-        uint8_t want[32]; cauth_proof(n->k_auth, 0, c->ns, c->nh, c->hello, 17, want);
+        uint8_t want[32]; cauth_proof(n->k_auth, 0, c->ns, c->nh, c->dh_peer, c->dh_mine, c->hello, 17, want);
         int ok = cct_eq(want, b, 32);
         cwipe(want, sizeof want);
         if (!ok) { auth_failed(n, c); cmp_send_frame(n, c, M_AUTH_FAIL, NULL, 0); c->closing = 1; return; }
-        uint8_t th[32]; cauth_proof(n->k_auth, 1, c->ns, c->nh, NULL, 0, th);
+        uint8_t th[32]; cauth_proof(n->k_auth, 1, c->ns, c->nh, c->dh_peer, c->dh_mine, NULL, 0, th);
         cmp_send_frame(n, c, M_AUTH_OK, th, 32);   // the last frame in clear
-        cauth_link_keys(c, n->k_auth, c->ns, c->nh, 1);
+        int bad = cauth_link_keys(c, n->k_auth, c->ns, c->nh, 1);
         cwipe(c->ns, sizeof c->ns); cwipe(c->nh, sizeof c->nh); cwipe(th, sizeof th);
+        if (bad) { bad_input(n, c, "a link from", "an X25519 key that gives no shared secret"); c->closing = 2; return; }
         n->auth_ok++;
         host_up(n, c);
         return;
@@ -715,7 +716,10 @@ static uint32_t refuse_code(uint32_t r) {   // a host's REFUSE: only nn::ldn's C
 }
 static void station_hello(coop_node *n, peer *p, conn *c) {   // the link is up (or the relay paired it): HELLO in this link's protocol
     uint8_t h[MP_HELLO4_LEN + 1]; put32(h, MP_MAGIC); put16(h + 4, (uint32_t)c->proto); h[6] = n->cfg.platform; memcpy(h + 7, n->cfg.uid, 16);
-    if (c->proto == MP_PROTO_INET) { memcpy(c->hello, h + 6, 17); cplat_random(c->ns, CAUTH_NONCE); memcpy(h + MP_HELLO_LEN, c->ns, CAUTH_NONCE); }
+    if (c->proto == MP_PROTO_INET) {
+        memcpy(c->hello, h + 6, 17); cplat_random(c->ns, CAUTH_NONCE); memcpy(h + MP_HELLO_LEN, c->ns, CAUTH_NONCE);
+        cauth_dh_new(c); memcpy(h + MP_HELLO_LEN + CAUTH_NONCE, c->dh_mine, CAUTH_DH);
+    }
     size_t hl = c->proto == MP_PROTO_INET ? MP_HELLO4_LEN : MP_HELLO_LEN;
     h[hl] = MP_HELLO_F_RESUME;   // this build comes back after a drop: the host keeps its place
     c->state = CONN_HELLO; c->opened = cplat_now_ms();
@@ -732,8 +736,8 @@ static void station_frame(coop_node *n, peer *p, int type, const uint8_t *b, siz
     conn *c = &p->c; int idx = (int)(p - n->pr); int64_t now = cplat_now_ms(); char t[96];
     if (c->state == CONN_HELLO && c->proto == MP_PROTO_INET && !c->keyed && type == M_AUTH_CHAL) {   // prove the room code
         if (len < MP_CHAL_LEN || get32(b) != MP_MAGIC || get16(b + 4) != MP_PROTO_INET) { bad_input(n, c, "host", "a bad room-code challenge"); return; }
-        memcpy(c->nh, b + 6, CAUTH_NONCE);
-        uint8_t pr[32]; cauth_proof(p->k_auth, 0, c->ns, c->nh, c->hello, 17, pr);
+        memcpy(c->nh, b + 6, CAUTH_NONCE); memcpy(c->dh_peer, b + 6 + CAUTH_NONCE, CAUTH_DH);
+        uint8_t pr[32]; cauth_proof(p->k_auth, 0, c->ns, c->nh, c->dh_mine, c->dh_peer, c->hello, 17, pr);
         cmp_send_frame(n, c, M_AUTH_PROOF, pr, 32);
         cwipe(pr, sizeof pr);
         c->state = CONN_AUTH;
@@ -747,7 +751,7 @@ static void station_frame(coop_node *n, peer *p, int type, const uint8_t *b, siz
             return;
         }
         if (type != M_AUTH_OK || len < 32) { bad_input(n, c, "host", "no answer to the room-code proof"); return; }
-        uint8_t want[32]; cauth_proof(p->k_auth, 1, c->ns, c->nh, NULL, 0, want);
+        uint8_t want[32]; cauth_proof(p->k_auth, 1, c->ns, c->nh, c->dh_mine, c->dh_peer, NULL, 0, want);
         int ok = cct_eq(want, b, 32);
         cwipe(want, sizeof want);
         if (!ok) {
@@ -756,8 +760,9 @@ static void station_frame(coop_node *n, peer *p, int type, const uint8_t *b, siz
             if (cmp_up(n) == p) station_give_up(n, "the host did not prove the room code");
             return;
         }
-        cauth_link_keys(c, p->k_auth, c->ns, c->nh, 0);
+        int bad = cauth_link_keys(c, p->k_auth, c->ns, c->nh, 0);
         cwipe(c->ns, sizeof c->ns); cwipe(c->nh, sizeof c->nh);
+        if (bad) { bad_input(n, c, "host", "an X25519 key that gives no shared secret"); c->closing = 2; return; }
         n->auth_ok++;
         c->state = CONN_HELLO;   // the WELCOME comes next, sealed
         return;
