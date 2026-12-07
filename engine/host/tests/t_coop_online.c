@@ -168,6 +168,8 @@ static void stats_and_scrubber(void) {
     CHECK(closs_permille(&l) == 0, "reordered: nothing lost");
     closs_seen(&l, 5000); CHECK(closs_permille(&l) == 996, "a jump past the window: 255 of 256 lost");
     closs_seen(&l, (uint64_t)-1); CHECK(l.hi == (uint64_t)-1, "the highest sequence number is taken");
+    memset(&l, 0, sizeof l); closs_seen(&l, (uint64_t)-1); l.first = 0;   // a peer's numbers that span the whole range: no division by zero
+    CHECK(closs_permille(&l) >= 0 && closs_permille(&l) <= 1000, "loss over numbers that span the whole u64 range: a rate, no division by zero");
     uint64_t mx = 0, win = 0;
     CHECK(cauth_replay_ok(&mx, &win, UINT64_MAX - 1) && cauth_replay_ok(&mx, &win, UINT64_MAX) && !cauth_replay_ok(&mx, &win, UINT64_MAX) &&
           !cauth_replay_ok(&mx, &win, UINT64_MAX - 1) && !cauth_replay_ok(&mx, &win, 0), "the replay window at the end of the numbers, and 0 never");

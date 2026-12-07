@@ -399,6 +399,7 @@ void closs_seen(closs *l, uint64_t seq) {
 int closs_permille(const closs *l) {
     if (!l->hi) return 0;
     uint64_t span = l->hi - l->first + 1; int got = 0, n = span < 256 ? (int)span : 256;
+    if (!n) n = 256;   // span 0: the numbers seen run over the whole u64 range (first 0, highest the largest), the window is full
     for (int i = 0; i < n; i++) got += (int)(l->bits[i / 64] >> (i % 64) & 1);
     return (n - got) * 1000 / n;
 }
