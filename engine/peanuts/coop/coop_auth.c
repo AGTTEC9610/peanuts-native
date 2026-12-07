@@ -259,8 +259,11 @@ int caead_open(const caead *a, const uint8_t nonce[12], const uint8_t *ad, size_
 void cauth_nonce(uint8_t n[12], uint32_t label, uint64_t seq) { put32(n, label); put64(n + 4, seq); }
 
 // ---------- X25519 (RFC 7748, section 5): the Montgomery ladder over GF(2^255 - 19), sixteen 16-bit limbs in 64-bit words ----------
-// Constant time: the ladder's swaps are masks, no branch or index depends on the secret. Checked against RFC 7748's vectors (5.2, 6.1) in
-// engine/host/tests/t_coop_online.c
+// Adapted from TweetNaCl's crypto_scalarmult (Bernstein, van Gastel, Janssen, Lange, Schwabe, Smetsers; public domain): the same limbs,
+// carry, reduction, inversion chain and ladder steps, renamed, with the shifts of negative numbers written as multiplications (defined C)
+// and the secret's copies wiped. Constant time: the ladder's swaps are masks, no branch or index depends on the secret. Checked against
+// RFC 7748's vectors (5.2, 6.1) in engine/host/tests/t_coop_online.c and against an independent implementation on random keys and points
+// (tests/test_coop_x25519.py)
 typedef int64_t cgf[16];
 static void gf_carry(cgf o) {
     for (int i = 0; i < 16; i++) {
