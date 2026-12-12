@@ -50,9 +50,15 @@ public final class Ping {
                 long best = Long.MAX_VALUE;
                 for (int i = 0; i < ROUNDS; i++) {
                     long t0 = System.nanoTime();
-                    out.write(req);
-                    out.flush();
-                    int again = answer(in);
+                    int again;
+                    try {
+                        out.write(req);
+                        out.flush();
+                        again = answer(in);
+                    } catch (IOException e) {
+                        if (i == 0) throw e;
+                        break;   // a later round failed (the server closed an idle connection): the rounds that answered count
+                    }
                     best = Math.min(best, System.nanoTime() - t0);
                     if (again < 0) break;   // the server closes, or the length is unknown: one round is all
                 }

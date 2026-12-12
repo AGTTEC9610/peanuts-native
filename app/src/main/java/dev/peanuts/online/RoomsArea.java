@@ -39,11 +39,15 @@ public final class RoomsArea {
      * (PlayTogether.offered, read once per main image; the page lays again through Peanuts Local's tile once it is known). Available once the room server has
      * a name (OnlinePrefs.SERVER), and in a test build, which may name its own (OnlinePrefs.SERVER_FILE)
      */
+    private static final java.util.Set<String> withLocalPlay = new java.util.HashSet<>();   // titles read as having local play in this process; main thread
     static final OnlineProvider PROVIDER = new OnlineProvider() {
         @Override public String name() { return "Online rooms"; }
         @Override public boolean available() { return OnlinePrefs.testBuild() || !OnlinePrefs.SERVER.endsWith(".invalid"); }
         @Override public boolean offered(Game g) {
-            return g.plays && g.packDir != null && Boolean.TRUE.equals(dev.peanuts.local.PlayTogether.offered(g.titleId, g.packDir, () -> { }));
+            if (!g.plays || g.packDir == null) return false;
+            Boolean on = dev.peanuts.local.PlayTogether.offered(g.titleId, g.packDir, () -> { });
+            if (Boolean.TRUE.equals(on)) withLocalPlay.add(g.titleId);
+            return Boolean.TRUE.equals(on) || on == null && withLocalPlay.contains(g.titleId);   // while a new build's pack is read, the area stays
         }
         @Override public CharSequence tileLine(Activity a, Game g) { return state(a, g.titleId, true).line; }
         @Override public void area(Activity a, LinearLayout body, Game g, boolean wide) { RoomsArea.area(a, body, g.titleId, g.name, wide, g.again); }

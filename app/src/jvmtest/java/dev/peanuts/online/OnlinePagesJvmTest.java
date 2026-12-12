@@ -88,6 +88,17 @@ public final class OnlinePagesJvmTest {
             t.start();
             eq(Ping.ms("http://127.0.0.1:" + ss.getLocalPort()), -1, "a 404 is no answer");
         }
+        // a server that answers once and then closes without saying so: the answered round counts
+        AtomicInteger once = new AtomicInteger();
+        try (ServerSocket ss = new ServerSocket(0, 4, InetAddress.getLoopbackAddress())) {
+            Thread t = new Thread(() -> serveOnce(ss, once));
+            t.setDaemon(true);
+            t.start();
+            int ms = Ping.ms("http://127.0.0.1:" + ss.getLocalPort());
+            if (ms < 1) throw new AssertionError("one answered round is a time: " + ms);
+            t.join(5000);
+            eq(once.get(), 1, "one round answered");
+        }
         int closed;
         try (ServerSocket ss = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) { closed = ss.getLocalPort(); }
         eq(Ping.ms("http://127.0.0.1:" + closed), -1, "nothing listens");
@@ -98,6 +109,23 @@ public final class OnlinePagesJvmTest {
     }
 
     private static int answer(String s) throws IOException { return Ping.answer(new ByteArrayInputStream(s.getBytes(StandardCharsets.ISO_8859_1))); }
+
+    /** One connection: answers the first GET /v1/ping with a keep-alive 200, then closes */
+    private static void serveOnce(ServerSocket ss, AtomicInteger rounds) {
+        try (Socket s = ss.accept()) {
+            s.setSoTimeout(5000);
+            InputStream in = s.getInputStream();
+            StringBuilder b = new StringBuilder();
+            int c;
+            while ((c = in.read()) >= 0) {
+                b.append((char) c);
+                if (b.toString().endsWith("\r\n\r\n")) break;
+            }
+            rounds.incrementAndGet();
+            s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".getBytes(StandardCharsets.US_ASCII));
+            s.getOutputStream().flush();
+        } catch (IOException ignored) { /* closed */ }
+    }
 
     /** One connection: answers every GET /v1/ping with reply, counting them, until the client closes */
     private static void serve(ServerSocket ss, AtomicInteger rounds, String reply) {

@@ -64,8 +64,11 @@ class Consent(unittest.TestCase):
         for f in sorted((APP / 'main/java').rglob('*.java')):
             n = f.read_text(encoding='utf-8').count('ConsentPage.open(')
             if n and f.name != 'ConsentPage.java':
-                callers[f.name] = n
-        self.assertEqual(callers, {'RoomsArea.java': 2, 'OnlineSettings.java': 1})
+                callers[f.relative_to(APP / 'main/java/dev/peanuts').as_posix()] = n
+        ingame = {k for k in callers if k.startswith('ingame/')}   # the quick menu's Play online too (online-ingame's), a press in the open menu
+        self.assertEqual({k: v for k, v in callers.items() if k not in ingame}, {'online/RoomsArea.java': 2, 'online/OnlineSettings.java': 1})
+        for start in ('local/LocalStart.java', 'local/LocalGame.java'):
+            self.assertNotIn(start, callers, 'never at a game start')
 
     def test_the_words_and_the_rows(self):
         t = src('OnlineText.java')
@@ -101,8 +104,9 @@ class GamePage(unittest.TestCase):
         a = src('RoomsArea.java')
         self.assertIn('@Override public boolean available() { return OnlinePrefs.testBuild() || !OnlinePrefs.SERVER.endsWith(".invalid"); }', a,
                       'a release shows online rooms only once the room server has a name')
-        self.assertIn('return g.plays && g.packDir != null && Boolean.TRUE.equals(dev.peanuts.local.PlayTogether.offered(g.titleId, g.packDir, () -> { }));', a,
+        self.assertIn('Boolean on = dev.peanuts.local.PlayTogether.offered(g.titleId, g.packDir, () -> { });', a,
                       'a game with local play; the page lays again through Local\'s tile once the pack is read')
+        self.assertIn('return Boolean.TRUE.equals(on) || on == null && withLocalPlay.contains(g.titleId);', a, 'the area stays while the pack is read again')
         self.assertIn('@Override public CharSequence tileLine(Activity a, Game g) { return state(a, g.titleId, true).line; }', a)
 
     def test_area_in_its_place(self):
@@ -127,7 +131,7 @@ class GamePage(unittest.TestCase):
         c = src('ConnectionCheck.java')
         self.assertIn('if (running || !OnlinePrefs.consent(c)) return;', c)
         self.assertIn('new Thread(', c, 'off the main thread')
-        self.assertIn('int ms = internet ? Ping.ms(OnlinePrefs.lobby(app)) : -1;', c, 'no request without the internet')
+        self.assertIn('int ms = net > 0 ? Ping.ms(OnlinePrefs.lobby(app)) : -1;', c, 'no request without a network that has the internet')
         a = src('RoomsArea.java')
         self.assertIn('if (OnlinePrefs.consent(a)) { ConnectionCheck.start(a); return; }', a)
         callers = [f.name for f in (APP / 'main/java').rglob('*.java') if 'ConnectionCheck.start(' in f.read_text(encoding='utf-8') and f.name != 'ConnectionCheck.java']

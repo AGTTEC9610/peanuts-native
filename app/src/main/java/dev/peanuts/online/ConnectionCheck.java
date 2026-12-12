@@ -39,8 +39,9 @@ public final class ConnectionCheck {
         Thread t = new Thread(() -> {
             String line;
             try {
-                boolean internet = internet(app);
-                int ms = internet ? Ping.ms(OnlinePrefs.lobby(app)) : -1;
+                int net = network(app);
+                int ms = net > 0 ? Ping.ms(OnlinePrefs.lobby(app)) : -1;
+                boolean internet = net == 2 || ms >= 0;   // a network Android could not check (its check host blocked) counts once the room server answers
                 // shortcut: no direct-path probe yet (the relay's BIND, online-relay-protocol.md); until then friends reach you only through the relay
                 line = OnlineText.checked(internet, ms, false);
             } catch (RuntimeException e) {
@@ -57,11 +58,12 @@ public final class ConnectionCheck {
         t.start();
     }
 
-    /** The network Android uses now has the internet, as Android itself checked it (validated) */
-    static boolean internet(Context c) {
+    /** The network Android uses now: 0 none with the internet, 1 one with the internet Android could not check, 2 one Android checked (validated) */
+    static int network(Context c) {
         ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
         Network n = cm == null ? null : cm.getActiveNetwork();
         NetworkCapabilities nc = n == null ? null : cm.getNetworkCapabilities(n);
-        return nc != null && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        if (nc == null || !nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return 0;
+        return nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? 2 : 1;
     }
 }
