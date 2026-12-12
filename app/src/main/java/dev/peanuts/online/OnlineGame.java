@@ -313,9 +313,11 @@ public final class OnlineGame {
         if (cm == null || code == null) return false;
         try {
             ClipData clip = ClipData.newPlainText(OnlineText.ROOM_CODE, OnlineCode.shown(code));
-            android.os.PersistableBundle extras = new android.os.PersistableBundle();
-            extras.putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true);   // not in the clipboard's preview or a keyboard's history
-            clip.getDescription().setExtras(extras);
+            if (android.os.Build.VERSION.SDK_INT >= 33) {   // Android 13 and later: not in the clipboard's preview or a keyboard's history
+                android.os.PersistableBundle extras = new android.os.PersistableBundle();
+                extras.putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true);
+                clip.getDescription().setExtras(extras);
+            }
             cm.setPrimaryClip(clip);
         } catch (RuntimeException e) {
             Log.w(TAG, "copy: " + e);
