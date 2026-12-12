@@ -11,7 +11,8 @@ against everyone on Nextendo, whether they play on a console, a PC or another ph
 Every device runs the game itself. Peanuts gives the game what a console's system gives it online: the network, the account and
 the secure connections to Nextendo's servers. The races themselves go between the players' devices, as on a Switch.
 
-Labels in bold are the words the app shows. For a game's local wireless mode on the same Wi-Fi, see [Peanuts Local](../local/README.md).
+Labels in bold are the words the app shows. For a game's local wireless mode on the same Wi-Fi, see [Peanuts Local](../local/README.md);
+for the same rooms with friends anywhere, see [online rooms](ROOMS.md), the other provider of Peanuts Online.
 
 ## What you need
 
@@ -145,10 +146,11 @@ A long session keeps working: Peanuts renews the game's online pass in the backg
 | The Co-op module: its files, protocol and tests | [engine/peanuts/coop/README.md](../../../engine/peanuts/coop/README.md) |
 | The host's nn::ldn, nn::socket and nn::pctl hooks over it | `engine/host/hle_coop.c` |
 
-Online rooms, a game's local wireless mode with other Peanuts players over the internet by a room code, are in progress. The
-Co-op module's internet mode (`DM_COOP_INTERNET=1`: every link proves the host's room code and every frame and datagram carries a
-tag, `coop_auth.c`; a relay, `DM_COOP_RELAY`) is compiled only in a build with `COOP_INTERNET_PLAY` defined. The APK plays on the
-LAN only and logs that it ignores the switch ([engine/peanuts/coop/README.md](../../../engine/peanuts/coop/README.md), The protocol).
+Online rooms, a game's local wireless mode with other Peanuts players over the internet by a room code, have their own page:
+[ROOMS.md](ROOMS.md) for players and [SERVER.md](SERVER.md) for the room server, what it needs and what its operator can see. The
+Co-op module's internet mode (`DM_COOP_INTERNET=1`, protocol 4: a room code and an X25519 exchange per link, every frame and
+datagram sealed with ChaCha20-Poly1305, `coop_auth.c`; a relay, `DM_COOP_RELAY`) is in
+[engine/peanuts/coop/README.md](../../../engine/peanuts/coop/README.md), The protocol.
 
 ## Providers
 

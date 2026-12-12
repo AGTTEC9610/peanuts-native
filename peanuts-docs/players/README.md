@@ -55,3 +55,4 @@ Using Peanuts Native: setting it up, playing, the settings, and what to do when 
 | [LAUNCHERS.md](LAUNCHERS.md) | Starting a game from a home screen shortcut or an emulator frontend |
 | [Peanuts Local](../multiplayer/local/README.md) | Playing a game's local wireless mode with other devices on the same Wi-Fi |
 | [Peanuts Online](../multiplayer/online/README.md) | Playing a game's own online mode on Nextendo Network |
+| [Online rooms](../multiplayer/online/ROOMS.md) | Playing a game's local wireless mode with friends anywhere, by a room code |

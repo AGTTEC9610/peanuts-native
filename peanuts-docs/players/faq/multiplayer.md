@@ -65,4 +65,5 @@ row marked **This device**. The host can **Remove** a player, who can join again
 
 Not in 0.2.0. Peanuts Online played a game's own online mode on [Nextendo Network](https://nextendo.network), an independent
 community service, but Nextendo has shut down its servers, so the Nextendo provider is switched off for now. Rooms with other
-Peanuts players across the internet are not in the app yet. See [Peanuts Online](../../multiplayer/online/README.md).
+Peanuts players across the internet come with [online rooms](../../multiplayer/online/ROOMS.md), once their room server has a
+home; see [Peanuts Online](../../multiplayer/online/README.md).
