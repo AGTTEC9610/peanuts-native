@@ -150,6 +150,23 @@ Co-op module's internet mode (`DM_COOP_INTERNET=1`: every link proves the host's
 tag, `coop_auth.c`; a relay, `DM_COOP_RELAY`) is compiled only in a build with `COOP_INTERNET_PLAY` defined. The APK plays on the
 LAN only and logs that it ignores the switch ([engine/peanuts/coop/README.md](../../../engine/peanuts/coop/README.md), The protocol).
 
+## Providers
+
+Peanuts Online is the umbrella; a provider is one way a game plays over the internet. A game has two menus that can go online,
+and each provider serves one of them, so two can serve the same start: the game's local wireless menu over the internet
+(Peanuts' own online rooms) and the game's own online menu (Nextendo, switched off for now). The game page's tile and area and
+the quick menu show only while some provider is available.
+
+| A provider has | Where |
+|---|---|
+| Whether it is available (in this build, and up), what it offers for a game, its tile line and its section of the area | `OnlineProvider`, listed in `OnlineArea.PROVIDERS` |
+| A sign-in, if it needs one | its own; Nextendo's is each user's Online account row in Settings › Users |
+| The lines a start runs with | written only by `PlayMode` (Nextendo) or Peanuts Local's start (rooms); `OnlineEnv.launcherOnly` keeps them out of every file and setting |
+| Its part in the host | its own layer: `engine/peanuts/net` for Nextendo, the Co-op module for rooms; both run in one start |
+
+To add one, such as a game's own server: implement `OnlineProvider`, add it to `OnlineArea.PROVIDERS`, add its start keys to
+`OnlineEnv.launcherOnly` and write its lines in `PlayMode`, then give it a section on this page.
+
 For how it works inside, see [engine/peanuts/net](../../../engine/peanuts/net/README.md) (the online host) and
 [Play together](../PLAY-TOGETHER.md) (how Peanuts Local and Peanuts Online share a start).
 

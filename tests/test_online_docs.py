@@ -30,6 +30,16 @@ class Docs(unittest.TestCase):
         for target in re.findall(r'\]\((?!https?://)([^)#]+)', read(README)):
             self.assertTrue((README.parent / target).resolve().exists(), f'{target} does not exist')
 
+    def test_providers_have_their_place(self):
+        doc = read(README)
+        self.assertIn('## Providers', doc)
+        for name in ('OnlineProvider', 'OnlineArea.PROVIDERS', 'OnlineEnv.launcherOnly', 'PlayMode'):
+            self.assertIn(f'`{name}`', doc, f'the docs name {name}, where a new provider goes')
+        p = read(JAVA / 'online/OnlineProvider.java')
+        self.assertIn('public interface OnlineProvider {', p)
+        self.assertIn('peanuts-docs/multiplayer/online/README.md, Providers', p, 'the code points at the docs')
+        self.assertIn('static final List<OnlineProvider> PROVIDERS = ', read(JAVA / 'online/OnlineArea.java'))
+
     def test_players_pages_point_to_it(self):
         self.assertIn('(../multiplayer/online/README.md)', read(REPO / 'peanuts-docs/players/README.md'))
 
