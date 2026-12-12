@@ -296,9 +296,11 @@ public final class LocalStart {
         int colon = nameAndPort.lastIndexOf(':');
         String name = colon < 0 ? nameAndPort : nameAndPort.substring(0, colon), port = colon < 0 ? "47610" : nameAndPort.substring(colon + 1);
         if (dev.peanuts.online.OnlinePrefs.placeholder(name)) return null;   // the room server has no home yet: no lookup
+        // a test build's own server named as this machine (online-server.txt: 127.0.0.1 or localhost, the PC's through adb reverse) may answer loopback
+        boolean loopbackAsked = name.equals("localhost") || name.matches("127\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}");
         java.util.concurrent.FutureTask<String> f = new java.util.concurrent.FutureTask<>(() -> {
             for (java.net.InetAddress i : java.net.InetAddress.getAllByName(name))   // a relay is a public unicast host: a rewritten answer of a local network's resolver is not
-                if (i instanceof java.net.Inet4Address && !i.isLoopbackAddress() && !i.isAnyLocalAddress() && !i.isLinkLocalAddress() && !i.isMulticastAddress())
+                if (i instanceof java.net.Inet4Address && (loopbackAsked || !i.isLoopbackAddress()) && !i.isAnyLocalAddress() && !i.isLinkLocalAddress() && !i.isMulticastAddress())
                     return i.getHostAddress();
             return null;
         });

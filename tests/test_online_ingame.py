@@ -59,6 +59,13 @@ class Wiring(unittest.TestCase):
         self.assertIn('ready && onlineCode != null ? ArmedStart.online(', lines, 'only a ready start goes online')
         self.assertNotRegex(src(MAIN / 'local/LocalStart.java'), r'Log\.[a-z]\(TAG, [^;]*onlineCode\b[^;]*\+', 'the code is never logged')
 
+    def test_the_relay_answer(self):
+        r = body(src(MAIN / 'local/LocalStart.java'), '    private static String relayAddress(String nameAndPort) {')
+        self.assertIn('if (dev.peanuts.online.OnlinePrefs.placeholder(name)) return null;', r, 'the placeholder is never looked up')
+        self.assertIn('(loopbackAsked || !i.isLoopbackAddress()) && !i.isAnyLocalAddress() && !i.isLinkLocalAddress() && !i.isMulticastAddress()', r,
+                      "a resolver's rewritten answer is no relay")
+        self.assertIn('boolean loopbackAsked = name.equals("localhost") || name.matches(', r, "only a name that is this machine (a test build's server file) may answer loopback")
+
     def test_the_lobby_only_while_the_tab_shows_or_the_game_looks(self):
         g = src(MAIN / 'online/OnlineGame.java')
         self.assertIn('static final long LOBBY_MS = 30000, PUT_MS = 10000;', g)
