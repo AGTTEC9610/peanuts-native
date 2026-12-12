@@ -61,8 +61,8 @@ public final class OnlineArea {
         @Override public void area(Activity a, LinearLayout body, Game g, boolean wide) { nextendoArea(a, body, g.titleId, g.name, wide, g.again, g.openArea); }
     };
 
-    /** Every provider of Peanuts Online, in the order the tile and the area ask them; a new one goes here (OnlineProvider) */
-    static final List<OnlineProvider> PROVIDERS = Collections.unmodifiableList(Arrays.asList(NEXTENDO));
+    /** Every provider of Peanuts Online, in the order the tile and the area ask them: online rooms (the game's local wireless menu), then Nextendo (its online menu); a new one goes here (OnlineProvider) */
+    static final List<OnlineProvider> PROVIDERS = Collections.unmodifiableList(Arrays.asList(RoomsArea.PROVIDER, NEXTENDO));
 
     /**
      * Whether this build has any online provider: Peanuts Online's surfaces (this area, the quick menu's and the Players tab's Online card) show only then.

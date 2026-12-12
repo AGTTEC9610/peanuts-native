@@ -84,7 +84,7 @@ public final class GamePage {
     /** The page's own "make it again", for a result that comes back after a picker (GamePictures); null while no game page shows */
     static Runnable again() { Facts f = facts; return f == null ? null : f.again; }
     private static LinearLayout pane;  // the right side (the page's column)
-    private static View play, paneLast, panelView, modsBody, buildBody;
+    private static View play, paneLast, panelView, modsBody, buildBody, onlineBody;
     private static String playLabel = "Play";   // what Y does on the page: Play, or a game without a build's Build / Add to queue / Add keys
     private static Got got;
     private static Object explained;   // what the second screen explains now (a row, an area's key, "play", "game")
@@ -168,6 +168,7 @@ public final class GamePage {
         if (pending != null) { area = pending; pending = null; entering = true; }
         tileLines.clear();
         modsBody = null;
+        onlineBody = null;
         buildBody = null;
         panelView = null;
         explained = null;
@@ -416,11 +417,15 @@ public final class GamePage {
      */
     private static void dock(Activity a, LinearLayout pane, Facts f) {
         if (f.play != null || f.sheet == null || f.sheet.primary() == null) return;
+        dock(a, pane, primaryButton(a, f));
+    }
+
+    /** The dock with this button (the Build area's yellow one, Play in Peanuts Online's area); nothing for null */
+    private static void dock(Activity a, LinearLayout pane, View pb) {
         LinearLayout content = pane.getParent() instanceof LinearLayout ? (LinearLayout) pane.getParent() : null;
         if (content == null || !(content.getParent() instanceof ScrollView) || !(content.getParent().getParent() instanceof FrameLayout)) return;
         ScrollView scroll = (ScrollView) content.getParent();
         FrameLayout frame = (FrameLayout) scroll.getParent();
-        View pb = primaryButton(a, f);
         if (pb == null) return;
         LinearLayout bar = new LinearLayout(a);
         bar.setOrientation(LinearLayout.VERTICAL);
@@ -878,7 +883,9 @@ public final class GamePage {
                 dev.peanuts.amiibo.AmiiboPage.area(a, body, f.titleId, f.name, wide);
                 return;
             case GameAreas.ONLINE:
+                onlineBody = body;   // online rooms' rows explain themselves on the second screen
                 dev.peanuts.online.OnlineArea.area(a, body, onlineGame(f), wide);
+                if (!wide && f.play != null) { Button b = playButton(a, f); play = b; dock(a, p, b); }   // a phone: Play in the dock at the bottom (A3)
                 return;
             case GameAreas.COMPANION:
                 if (got.companion != null) {   // in a card, as it sat in the Game tab's
@@ -1221,6 +1228,8 @@ public final class GamePage {
             explainArea(GameAreas.MODS);
             return true;
         }
+        if (onlineBody != null && isIn(now, onlineBody))   // online rooms' rows explain themselves (a focus listener of their own); the area's other views as before
+            for (View v = now; v != null && v != onlineBody; v = v.getParent() instanceof View ? (View) v.getParent() : null) if (v.getOnFocusChangeListener() != null) return true;
         if (buildBody != null && isIn(now, buildBody) && facts != null && facts.sheet != null && facts.sheet.explain(now)) return true;
         if (now == play) { if (facts != null && facts.play == null && facts.sheet != null) facts.sheet.explainPrimary(); else explainPlay(); return true; }
         if (now == shaderView) { explainShader(); return true; }

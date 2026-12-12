@@ -256,6 +256,7 @@ public final class LibrarySettings {
                 .toggle(a, dev.peanuts.amiibo.AmiiboSwitch.pictures(a), (b, on) -> { Feel.toggled(b, on); dev.peanuts.amiibo.AmiiboSwitch.pictures(a, on); });
         pics.view.setOnClickListener(v -> pics.toggle.toggle());
         card.addView(pics.view);
+        dev.peanuts.online.OnlineSettings.rows(a, card);   // Peanuts Online's Online rooms and Hide my internet address (SettingsSections: Console › Online)
         refreshRows();
     }
 

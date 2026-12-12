@@ -39,7 +39,7 @@ public final class GameAreas {
             new Area(BUILD, "Build", "build", "Makes the game from your files: the base, its update and DLC, where it goes and how long it takes."),
             new Area(FILES, "Files", "storage", "The game's files, its pack, its folders and its shortcut."),
             new Area(HELP, "Help", "info", "Your play time, the newest log for a bug report, and the game's details."),
-            new Area(ONLINE, "Peanuts Online", "peanuts_online", "Everything about playing this game over the internet: online play with Nextendo, who plays, and why it may be off."),   // Peanuts Online, for a game Nextendo knows (dev.peanuts.online.OnlineArea); its tile sits beside Peanuts Local's
+            new Area(ONLINE, "Peanuts Online", "peanuts_online", "Everything about playing this game over the internet: online rooms with friends anywhere, online play with Nextendo, and why one may be off."),   // Peanuts Online, for a game one of its providers offers (dev.peanuts.online.OnlineArea); its tile sits beside Peanuts Local's
             new Area(ADVANCED, "Advanced", "settings", "For testing and troubleshooting. Each switch starts at Auto.")));
 
     public static Area area(String key) {

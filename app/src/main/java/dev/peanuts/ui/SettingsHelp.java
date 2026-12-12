@@ -91,6 +91,8 @@ public final class SettingsHelp {
         put(m, "Sounds", "Soft sounds for each step, choice and Play, in the app and in the in-game menus. Silent when Android's touch sounds are off or the phone is on silent.", "Off");
         put(m, "Pop-ups", "Short messages over the game and in the app, like when the second screen hides or comes back. Off shows none.", "On");
         put(m, "Place in games", "Where pop-ups show in a game. At the top they come down from the top edge, at the bottom left and right they slide in from that side. Short ones stack away from the edge, the newest nearest it; a longer one shows alone. In the app they always show at the top center, joined into one.", "Top center");
+        put(m, "Online rooms", "Rooms you create in a game's local play are open online too, so friends join from anywhere with the room's code. Off: rooms stay on this Wi-Fi. This sets every game; a game's own page can change it for that game. Turning it on the first time asks once.", "Off");
+        put(m, "Hide my internet address", "Online rooms always go through Peanuts' relay, so no other player sees your internet address. A bit more delay. For every game on this device.", "Off");
         put(m, "Pop-up time", "How long a pop-up stays before it goes. A warning stays half as long again. With TalkBack on, as long as Android's accessibility timeout asks.", "3 seconds");
         put(m, "Pop-up size", "The size of a pop-up's text, and with it the pop-up.", "Normal");
         put(m, "Pop-ups at once", "How many pop-ups show at the same time. The others wait their turn.", "Up to four");

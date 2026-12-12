@@ -195,6 +195,24 @@ public final class OnlineText {
         return "Today: internet ok, room server " + serverMs + " ms, friends can reach you " + (direct ? "directly" : "only through Peanuts' relay");
     }
 
+    /** The area of a game whose local play is known not to work (local_play 0), in place of its switches */
+    public static final String AREA_BROKEN = "This game's local play does not work in Peanuts yet, so it cannot go online either.";
+    public static final String BLOCKED_NONE = "No one is blocked. Blocking someone is in the game's quick menu, under Players.";
+    public static final String BLOCKED_NOTE = "Blocked players can't join your rooms on this device, in any game. Unblock lets them join with the code again.";
+    /** A blocked player whose name was not known */
+    public static final String UNNAMED = "Player";
+
+    /** Blocked players' value: "No one", "1 player", "3 players" */
+    public static String blockedCount(int n) { return n <= 0 ? "No one" : n == 1 ? "1 player" : n + " players"; }
+
+    /** The second screen's words for Check connection and Hide my internet address */
+    public static final String CHECK_HELP = "Checks whether this device reaches the internet and Peanuts' room server, and how quickly. It runs only when you "
+            + "press it.";
+    public static final String HIDE_HELP = "For every game on this device.";
+
+    /** A blocked player's row as one sentence: "Kai, blocked. Unblock" */
+    public static String blockedSentence(String name) { return name + ", blocked. " + UNBLOCK; }
+
     // ---- consent (A4, A5) ----
 
     public static final String CONSENT_TITLE = "Play online", CONSENT_SUB = "Asked once on this device";
@@ -213,6 +231,7 @@ public final class OnlineText {
     // ---- Settings, Console ----
 
     public static final String SETTINGS_GROUP = "Online";
+    public static final String SETTINGS_ROOMS_LINE = "For every game: rooms you create are open online too. Off: this Wi-Fi only.";
 
     // ---- outside the game (3.7) ----
 

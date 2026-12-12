@@ -12,7 +12,7 @@ public final class OnlinePrefs {
 
     public static final String CONSENT = "online_consent";        // asked once, through Turn on
     public static final String ALL = "online_rooms_all";          // Settings, Console, Online: Online rooms for every game (on by default)
-    public static final String OFF_PREFIX = "online_off_";        // + title ID: this game's Online rooms switched off
+    public static final String OFF_PREFIX = "online_off_";        // + title ID: this game's own choice on its page (true: off); none: Settings' ALL
     public static final String WHO_PREFIX = "online_who_";        // + title ID: Who can join new rooms (OnlineText.Who's name), Friends with the code by default
     public static final String HIDE = "online_hide";              // Hide my internet address, device-wide
     public static final String BLOCKED = "online_blocked";        // BlockList's lines, device-wide
@@ -32,10 +32,19 @@ public final class OnlinePrefs {
 
     public static boolean all(Context c) { return prefs(c).getBoolean(ALL, true); }
 
-    public static void setAll(Context c, boolean on) { prefs(c).edit().putBoolean(ALL, on).apply(); }
+    /** Settings' Online rooms sets every game ("for every game"): each game's own choice goes, so every game follows it */
+    public static void setAll(Context c, boolean on) {
+        SharedPreferences p = prefs(c);
+        SharedPreferences.Editor e = p.edit().putBoolean(ALL, on);
+        for (String k : p.getAll().keySet()) if (k.startsWith(OFF_PREFIX)) e.remove(k);
+        e.apply();
+    }
 
-    /** This game's Online rooms switch as shown (consent aside) */
-    public static boolean gameOn(Context c, String titleId) { return all(c) && !prefs(c).getBoolean(OFF_PREFIX + titleId, false); }
+    /** This game's Online rooms switch as shown (consent aside): its own choice on its page, else Settings' for every game */
+    public static boolean gameOn(Context c, String titleId) {
+        SharedPreferences p = prefs(c);
+        return p.contains(OFF_PREFIX + titleId) ? !p.getBoolean(OFF_PREFIX + titleId, false) : p.getBoolean(ALL, true);
+    }
 
     public static void setGameOn(Context c, String titleId, boolean on) { prefs(c).edit().putBoolean(OFF_PREFIX + titleId, !on).apply(); }
 
@@ -62,4 +71,49 @@ public final class OnlinePrefs {
     public static void block(Context c, String playerId, String name) { prefs(c).edit().putString(BLOCKED, BlockList.add(blocked(c), playerId, name)).apply(); }
 
     public static void unblock(Context c, String playerId) { prefs(c).edit().putString(BLOCKED, BlockList.remove(blocked(c), playerId)).apply(); }
+
+    // ---- Check connection's last result (the area keeps it in its line for the day) ----
+
+    /** Check connection's line if it was checked today, else null */
+    public static String checked(Context c) {
+        SharedPreferences p = prefs(c);
+        return p.getLong(CHECK_DAY, -1) == java.time.LocalDate.now().toEpochDay() ? p.getString(CHECK, null) : null;
+    }
+
+    public static void setChecked(Context c, String line) {
+        prefs(c).edit().putString(CHECK, line).putLong(CHECK_DAY, java.time.LocalDate.now().toEpochDay()).apply();
+    }
+
+    // ---- The room server (relay and lobby, CONTRACTS A1) ----
+
+    /** shortcut: a placeholder host (".invalid" never resolves) until the maintainer decides where the room server runs; set the real name here then */
+    public static final String SERVER = "rooms.peanuts.invalid";
+    public static final int RELAY_PORT = 47610, LOBBY_PORT = 47620;
+    /** A test build only: this file in the app's external files folder (adb push) names another room server's host, the PC's: its lobby is then plain http */
+    public static final String SERVER_FILE = "online-server.txt";
+
+    /** Whether this build takes SERVER_FILE: not a release */
+    public static boolean testBuild() {
+        return !dev.peanuts.app.BuildConfig.NX_RELEASE;   // the play and live builds are gone; every other build is a test build
+    }
+
+    /** The test build's own room server (SERVER_FILE's first line), else null. Reads a file: off the main thread */
+    private static String debugServer(Context c) {
+        if (!testBuild()) return null;
+        java.io.File dir = c.getExternalFilesDir(null), f = dir == null ? null : new java.io.File(dir, SERVER_FILE);
+        if (f == null || !f.isFile() || f.length() > 300) return null;
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f))) { return Ping.host(r.readLine()); } catch (java.io.IOException e) { return null; }
+    }
+
+    /** The lobby's address (no slash at the end): https on the room server (TLS from the proxy in front of it), a test build's own server plain on LOBBY_PORT. Off the main thread */
+    public static String lobby(Context c) {
+        String d = debugServer(c);
+        return d != null ? "http://" + d + ":" + LOBBY_PORT : "https://" + SERVER;
+    }
+
+    /** The relay's host and port (DM_COOP_RELAY once resolved). Off the main thread */
+    public static String relay(Context c) {
+        String d = debugServer(c);
+        return (d != null ? d : SERVER) + ":" + RELAY_PORT;
+    }
 }

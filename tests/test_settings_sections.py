@@ -45,6 +45,10 @@ def built_rows():
     if 'Popups.rows(a, card);' in lib:
         popups = (UI / 'Popups.java').read_text(encoding='utf-8')
         rows += re.findall(r'(?:toggle|choice)\(a, card, "([^"]+)"', between(popups, 'public static void rows(Activity a, LinearLayout card) {', '\n    }\n'))
+    # Peanuts Online's rows (OnlineSettings.rows, called from add): Settings › Console › Online
+    if 'dev.peanuts.online.OnlineSettings.rows(a, card);' in lib:
+        online = (APP / 'main/java/dev/peanuts/online/OnlineSettings.java').read_text(encoding='utf-8')
+        rows += ROW.findall(between(online, 'public static void rows(Activity a, LinearLayout card) {', '\n    }\n'))
     return rows
 
 
