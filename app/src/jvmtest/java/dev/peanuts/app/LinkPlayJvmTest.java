@@ -25,13 +25,11 @@ public final class LinkPlayJvmTest {
         equal(false, Profile.parse(String.join("\t", fields)).get(0).linkPlay);
         equal(false, Profile.parse(String.join("\t", Arrays.copyOf(fields, 27))).get(0).linkPlay);
         String code = "0123456789ABCDEF";
-        List<String> off = Arrays.asList("DM_COOP=off", "DM_COOP_INTERNET=0", "DM_COOP_ROOM=");
+        List<String> off = Arrays.asList("DM_COOP=off");   // never online rooms' keys: the launcher's alone (OnlineEnv)
         equal(off, LinkPlayConfig.env(false, "localhost", false, ""));
         equal(off, LinkPlayConfig.env(false, "203.0.113.8", true, code));
-        equal(Arrays.asList("DM_COOP=join:localhost:47600", "DM_COOP_INTERNET=0", "DM_COOP_ROOM="),
-                LinkPlayConfig.env(true, "localhost", false, ""));
-        equal(Arrays.asList("DM_COOP=join:203.0.113.8:65535", "DM_COOP_INTERNET=1", "DM_COOP_ROOM=" + code),
-                LinkPlayConfig.env(true, " 203.000.113.008:65535 ", true, "0123-4567-89ab-cdef"));
+        equal(Arrays.asList("DM_COOP=join:localhost:47600"), LinkPlayConfig.env(true, "localhost", false, ""));
+        equal(off, LinkPlayConfig.env(true, " 203.000.113.008:65535 ", true, "0123-4567-89ab-cdef"));   // an internet join: Peanuts Online's rooms carry it
         equal("localhost:1", LinkPlayConfig.address("localhost:00001"));
         equal("127.0.0.1:47600", LinkPlayConfig.address("127.0.0.1"));
         equal("00113456789ABCDE", LinkPlayConfig.room("OoIl-3456-789A-BCDE"));
@@ -54,8 +52,8 @@ public final class LinkPlayJvmTest {
         for (String invalid : new String[] {"", "0123456789ABCDE", "0123456789ABCDEFG", "0123456789ABCDEU", "0123456789ABCDE\n", "0123456789ABCDE\0"})
             equal(null, LinkPlayConfig.room(invalid));
         equal(code, LinkPlayConfig.room(" 0123 4567 89ab cdef "));
-        equal(Arrays.asList("DM_COOP=join:localhost:47600", "DM_COOP_INTERNET=0", "DM_COOP_ROOM="),
-                LinkPlayConfig.env(true, "localhost", false, code));
+        equal(Arrays.asList("DM_COOP=join:localhost:47600"), LinkPlayConfig.env(true, "localhost", false, code));
+        for (String l : LinkPlayConfig.env(true, "localhost", false, code)) ok(!l.startsWith("DM_COOP_INTERNET=") && !l.startsWith("DM_COOP_ROOM="));
         System.out.println(checks + " Link Play configuration checks passed");
     }
 }
