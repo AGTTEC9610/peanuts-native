@@ -253,7 +253,23 @@ public final class LocalStart {
         uid = playerId(a, startUser);
         modsLine = new String("DM_COOP_MODS=" + ModsFingerprint.NONE);   // its own object: complete finds it by identity
         Log.i(TAG, (ready ? "ready (no room chosen before the start)" : run.host ? "host" : "join " + run.join) + (linkPlay.isEmpty() ? "" : "; Link Play's lines left out for this start"));
-        return run.lines(uid, modsLine);
+        return launcherLines(run.lines(uid, modsLine));
+    }
+
+    private static List<String> launcher = new ArrayList<>();   // this start's online rooms lines: complete puts them in the launcher's own list
+
+    /**
+     * The start's lines without online rooms' keys (OnlineEnv.launcherOnly), which GameActivity.guard would refuse in these lines: they are kept for
+     * {@link #complete}, which puts them where only the launcher writes. So no file or setting can take a room onto the internet
+     */
+    private static List<String> launcherLines(List<String> l) {
+        List<String> out = new ArrayList<>();
+        launcher = new ArrayList<>();
+        for (String kv : l) {
+            int eq = kv.indexOf('=');
+            (eq > 0 && dev.peanuts.online.OnlineEnv.launcherOnly(kv.substring(0, eq)) ? launcher : out).add(kv);
+        }
+        return out;
     }
 
     /**
@@ -263,6 +279,8 @@ public final class LocalStart {
      */
     public static void complete(Activity a, List<String> env, List<String> user) {
         if (run == null || modsLine == null || held != a) return;
+        env.addAll(launcher);   // online rooms' keys, in the launcher's list (no guard), before the player's lines; none of those can name them
+        launcher = new ArrayList<>();
         String titleId = run.titleId;
         List<String> all = new ArrayList<>(env);
         all.addAll(user);

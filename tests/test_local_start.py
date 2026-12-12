@@ -53,17 +53,20 @@ public final class GuardHarness {
         for (ArmedStart s : new ArmedStart[] {ArmedStart.host("0100152000022000", 10), ArmedStart.join("0100152000022000", new RoomCode.Endpoint(10 << 24 | 2, 47600), 10)}) {
             String placeholder = new String("DM_COOP_MODS=0000000000000000");
             List<String> user = new ArrayList<>(g.guard(Arrays.asList("DM_SVC=1"), "env.txt", false));
-            List<String> lines = s.lines(uid, placeholder);
-            user.addAll(g.guard(lines, "Link Play", false));
+            List<String> lines = s.lines(uid, placeholder), aside = new ArrayList<>(), guarded = new ArrayList<>();
+            for (String l : lines) (dev.peanuts.online.OnlineEnv.launcherOnly(l.substring(0, l.indexOf('='))) ? aside : guarded).add(l);   // LocalStart.launcherLines
+            user.addAll(g.guard(guarded, "Link Play", false));
             user.addAll(g.guard(Arrays.asList("DM_COOP_MODS=ffffffffffffffff"), "the game's settings", false));
             check(ArmedStart.settle(user, placeholder, "1234567890abcdef"), "placeholder found after guard");
             check(user.contains("DM_COOP_MODS=1234567890abcdef"), "value in place");
             check("ffffffffffffffff".equals(ArmedStart.last("DM_COOP_MODS", user)), "typed line wins");
-            check(user.size() == 1 + 6 + 1, "nothing refused");
+            check(user.size() == 1 + 4 + 1, "nothing refused");
+            check(aside.equals(Arrays.asList("DM_COOP_INTERNET=0", "DM_COOP_ROOM=")), "online rooms' keys kept for the launcher's own lines");
+            check(g.guard(Arrays.asList("DM_COOP_INTERNET=1", "DM_COOP_RELAY=x:1", "DM_COOP_ROOM=x", "DM_COOP_ACCESS=public"), "env.txt", false).isEmpty(), "a file names none of them");
             for (String l : lines) System.out.println(l.substring(0, l.indexOf('=')));
         }
 
-        // Not Local: LocalStart.lines gives linkPlay itself, complete settles nothing: the same lines as without the hooks
+        // Not Local: LocalStart.lines gives linkPlay itself (its online rooms keys refused, as from any file), complete settles nothing: the same lines as without the hooks
         List<String> before = new ArrayList<>(g.guard(linkPlay, "Link Play", false));
         List<String> after = new ArrayList<>(g.guard(linkPlay, "Link Play", false));
         check(!ArmedStart.settle(after, null, "1234567890abcdef"), "nothing to settle");
@@ -105,7 +108,7 @@ class Wiring(unittest.TestCase):
     def test_not_local_returns_link_play(self):
         s = (LOCAL / 'LocalStart.java').read_text(encoding='utf-8')
         lines = method(s, '    public static List<String> lines(Activity a, String titleId, List<String> linkPlay) {')
-        self.assertEqual(re.findall(r'return [^;]+;', lines), ['return linkPlay;', 'return run.lines(uid, modsLine);'])
+        self.assertEqual(re.findall(r'return [^;]+;', lines), ['return linkPlay;', 'return launcherLines(run.lines(uid, modsLine));'])
         complete = method(s, '    public static void complete(Activity a, List<String> env, List<String> user) {')
         self.assertIn('{\n        if (run == null || modsLine == null || held != a) return;\n', complete)
 

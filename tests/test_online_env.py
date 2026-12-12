@@ -1,5 +1,6 @@
 """Play together (peanuts-docs/multiplayer/PLAY-TOGETHER.md, contract 3): PN_ONLINE* and PN_NEXTENDO_* come only from the launcher. GameActivity.guard refuses them in every
-line a user or a game brings (env.txt, env-<id>.txt, Advanced, Link Play, the game's own lines); OnlineEnv holds the rule. The JVM part is skipped without a JDK."""
+line a user or a game brings (env.txt, env-<id>.txt, Advanced, Link Play, the game's own lines); OnlineEnv holds the rule. So do online rooms' DM_COOP_INTERNET,
+DM_COOP_ROOM, DM_COOP_RELAY and DM_COOP_ACCESS, which Peanuts Local's start puts in the launcher's own lines. The JVM part is skipped without a JDK."""
 import re
 import shutil
 import subprocess
@@ -26,6 +27,15 @@ class Wiring(unittest.TestCase):
         body = t[i:t.index('List<String> env = new ArrayList<>(List.of(', i)]
         for src in ('AdvancedSettings.lines(', 'userEnv(new File(files, "env.txt"))', 'dev.peanuts.play.PlayMode.lines(this, id, LinkPlay.env(', 'envLines(Prefs.gameEnv(', 'userEnv(new File(files, "env-" + id'):   # Link Play's lines pass through PlayMode (a Local start's in their place)
             self.assertRegex(body, r'guard\(' + re.escape(src), src)
+
+    def test_online_rooms_keys_go_past_the_guard_only_from_local(self):
+        l = (ROOT / 'app/src/main/java/dev/peanuts/local/LocalStart.java').read_text(encoding='utf-8')
+        self.assertIn('return launcherLines(run.lines(uid, modsLine));', l, "Local's own lines would be refused by the guard: kept aside")
+        self.assertIn('(eq > 0 && dev.peanuts.online.OnlineEnv.launcherOnly(kv.substring(0, eq)) ? launcher : out).add(kv);', l)
+        c = l[l.index('    public static void complete('):]
+        self.assertLess(c.index('env.addAll(launcher);'), c.index('List<String> all = new ArrayList<>(env);'), "into the launcher's list, before the player's lines")
+        self.assertIn('"DM_COOP_INTERNET", "DM_COOP_ROOM", "DM_COOP_RELAY", "DM_COOP_ACCESS"', SRC.read_text(encoding='utf-8'))
+
 
 
 @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')
