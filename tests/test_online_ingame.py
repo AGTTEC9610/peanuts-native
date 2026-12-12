@@ -66,6 +66,16 @@ class Wiring(unittest.TestCase):
                       "a resolver's rewritten answer is no relay")
         self.assertIn('boolean loopbackAsked = name.equals("localhost") || name.matches(', r, "only a name that is this machine (a test build's server file) may answer loopback")
 
+    def test_a_stopped_game_leaves_the_lobby_and_shows_its_whole_code(self):
+        e = body(src(MAIN / 'local/LocalGame.java'), '    public static void ended() {')
+        self.assertLess(e.index('Thread off = first == null ? null : first.get();'), e.index('localEndSafe()'), 'the delete starts first, the node ends meanwhile')
+        self.assertIn('LocalGame.stopping = OnlineGame::unpublish;', src(MAIN / 'online/OnlineGame.java'), "Online hands Local its step: Local's classes know none of Online's")
+        self.assertIn('off.join(400)', e, 'a moment for it before the kill, never long')
+        self.assertIn('Lobby.delete(OnlinePrefs.lobby(app), id, secret)', body(src(MAIN / 'online/OnlineGame.java'), '    public static Thread unpublish() {'))
+        card = body(src(MAIN / 'ingame/PlayersTab.java'), '    private View onlineCodeCard(Context c, String code) {')
+        self.assertIn('t.setAutoSizeTextTypeUniformWithConfiguration(12, 24, 1, TypedValue.COMPLEX_UNIT_SP);', card, 'smaller where the panel is narrow')
+        self.assertNotIn('setEllipsize', card, 'never cut off')
+
     def test_the_lobby_only_while_the_tab_shows_or_the_game_looks(self):
         g = src(MAIN / 'online/OnlineGame.java')
         self.assertIn('static final long LOBBY_MS = 30000, PUT_MS = 10000;', g)

@@ -95,6 +95,7 @@ public final class OnlineGame {
         game = a.getIntent().getStringExtra("name");
         main = new Handler(Looper.getMainLooper());
         net = Executors.newSingleThreadExecutor(r -> new Thread(r, "pn-online-net"));
+        LocalGame.stopping = OnlineGame::unpublish;   // a stop deletes this run's published room (Local's classes do not know Online's)
         if (LocalStart.onlineCode() != null) Log.i(TAG, "online: rooms of this run may go online");
         return true;
     }
@@ -190,6 +191,19 @@ public final class OnlineGame {
         String spec = r.looking() && here != null ? OnlineRooms.feed(rooms, here, ownMs, anyway, new ArrayList<>(typed), LocalStart.onlineRelay()) : "";
         if (spec.equals(fed)) return;
         if (Bridge.onlineRoomsSafe(spec) >= 0) fed = spec;
+    }
+
+    /**
+     * The game stops (LocalGame.ended, right before the kill): a room this device published leaves the lobby now, on a thread of its own the caller may wait
+     * for a moment; the tick that would delete it never comes. Without it the room stayed listed until the lobby's 30 s ran out. Null when none is published
+     */
+    public static Thread unpublish() {
+        String id = pubId, secret = pubSecret;
+        if (id == null || app == null) return null;
+        pubId = pubSecret = null;
+        Thread t = new Thread(() -> { try { Lobby.delete(OnlinePrefs.lobby(app), id, secret); } catch (IOException | RuntimeException e) { Lobby.log("delete", e); } }, "pn-online-end");
+        t.start();
+        return t;
     }
 
     /** A room everyone can join, published while it is open at the relay; deleted when it closes or stops being public */

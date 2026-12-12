@@ -105,8 +105,14 @@ public final class LocalGame {
      * The player stops the game, whose process is killed next (ExitWatch.stopped): a host's guests hear the game stopped, a guest's host that it left,
      * instead of a lost link. The KICK or LEAVE is in the socket at once; the short wait lets it out before the kill resets the link
      */
+    /** What a stop does first besides the node's end, as a thread to wait a moment for (Peanuts Online sets it: its room leaves the lobby); null for none */
+    public static volatile java.util.function.Supplier<Thread> stopping;
+
     public static void ended() {
+        java.util.function.Supplier<Thread> first = stopping;
+        Thread off = first == null ? null : first.get();   // a room everyone could join leaves the lobby too, not 30 s later
         if (dev.peanuts.Bridge.localEndSafe() == 1) android.os.SystemClock.sleep(150);
+        if (off != null) try { off.join(400); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }   // a moment more for it: the kill follows
     }
 
     private static void tick() {
