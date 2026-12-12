@@ -238,7 +238,9 @@ public final class OnlineGame {
         if (guest) {
             RoomState.Node h = r.node(0);
             OnlineRooms.Room listed = null;
-            if (h != null) for (OnlineRooms.Room x : rooms) if (x.name.equals(h.name)) listed = x;
+            int named = 0;
+            if (h != null) for (OnlineRooms.Room x : rooms) if (x.name.equals(h.name)) { listed = x; named++; }
+            if (named > 1) listed = null;   // two listed rooms of that name: not guessed which (another room can take a host's name)
             String code = joinedCode != null ? joinedCode : listed != null ? listed.code : null;
             if (h != null && !h.name.isEmpty() && code != null && r.link != null && (RoomState.ROUTE_RELAY.equals(r.link.route) || RoomState.ROUTE_DIRECT.equals(r.link.route))) {
                 lastHost = h.name;
@@ -296,7 +298,11 @@ public final class OnlineGame {
         ClipboardManager cm = c.getSystemService(ClipboardManager.class);
         if (cm == null || code == null) return false;
         try {
-            cm.setPrimaryClip(ClipData.newPlainText(OnlineText.ROOM_CODE, OnlineCode.shown(code)));
+            ClipData clip = ClipData.newPlainText(OnlineText.ROOM_CODE, OnlineCode.shown(code));
+            android.os.PersistableBundle extras = new android.os.PersistableBundle();
+            extras.putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true);   // not in the clipboard's preview or a keyboard's history
+            clip.getDescription().setExtras(extras);
+            cm.setPrimaryClip(clip);
         } catch (RuntimeException e) {
             Log.w(TAG, "copy: " + e);
             return false;

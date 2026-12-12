@@ -295,8 +295,11 @@ public final class LocalStart {
         if (nameAndPort == null) return null;
         int colon = nameAndPort.lastIndexOf(':');
         String name = colon < 0 ? nameAndPort : nameAndPort.substring(0, colon), port = colon < 0 ? "47610" : nameAndPort.substring(colon + 1);
+        if (dev.peanuts.online.OnlinePrefs.placeholder(name)) return null;   // the room server has no home yet: no lookup
         java.util.concurrent.FutureTask<String> f = new java.util.concurrent.FutureTask<>(() -> {
-            for (java.net.InetAddress i : java.net.InetAddress.getAllByName(name)) if (i instanceof java.net.Inet4Address) return i.getHostAddress();
+            for (java.net.InetAddress i : java.net.InetAddress.getAllByName(name))   // a relay is a public unicast host: a rewritten answer of a local network's resolver is not
+                if (i instanceof java.net.Inet4Address && !i.isLoopbackAddress() && !i.isAnyLocalAddress() && !i.isLinkLocalAddress() && !i.isMulticastAddress())
+                    return i.getHostAddress();
             return null;
         });
         new Thread(f, "pn-online-relay").start();

@@ -26,8 +26,12 @@ public final class OnlineCode {
         r.nextBytes(b);
         char[] out = new char[LEN];
         for (int i = 0; i < LEN; i++) out[i] = B32.charAt(b[i] & 31);
-        return new String(out);
+        String c = new String(out);
+        return digitsOnly(c) ? make(r) : c;   // never all digits (odds 1 in 10^8): a card or phone number in a message is then never read as a code
     }
+
+    /** All 16 symbols digits: no code this app makes */
+    static boolean digitsOnly(String c) { return c.chars().allMatch(Character::isDigit); }
 
     /** As players see it: four groups of four, joined by hyphens; anything that is not a code as it is */
     public static String shown(String code) {
@@ -64,15 +68,15 @@ public final class OnlineCode {
     public static Typed read(String input) {
         String t = input == null ? "" : input.trim();
         String online = normalize(t);
-        if (online != null) return new Typed(online, null, null);
+        if (online != null && !digitsOnly(online)) return new Typed(online, null, null);
         String error = RoomCode.joinError(t);
         if (error == null) return new Typed(null, RoomCode.join(t), null);
         if (t.length() <= 21 && (t.matches("[0-9A-Za-z-]*") || t.matches("[0-9.:]+"))) {   // one word: a code or an address typed wrong, not a message
             return new Typed(null, null, t.isEmpty() || t.indexOf('.') >= 0 ? error : OnlineText.NO_ROOM);   // Local's words for an address, else R1's
         }
         Matcher m = SHOWN.matcher(t);
-        while (m.find()) { String c = normalize(m.group()); if (c != null) return new Typed(c, null, null); }
-        for (String w : t.split("[^0-9A-Za-z-]+")) { String c = normalize(w); if (c != null) return new Typed(c, null, null); }
+        while (m.find()) { String c = normalize(m.group()); if (c != null && !digitsOnly(c)) return new Typed(c, null, null); }
+        for (String w : t.split("[^0-9A-Za-z-]+")) { String c = normalize(w); if (c != null && !digitsOnly(c)) return new Typed(c, null, null); }
         m = ADDRESS.matcher(t);
         while (m.find()) if (RoomCode.joinError(m.group()) == null) return new Typed(null, RoomCode.join(m.group()), null);
         for (String w : t.split("[^0-9A-Za-z]+")) {

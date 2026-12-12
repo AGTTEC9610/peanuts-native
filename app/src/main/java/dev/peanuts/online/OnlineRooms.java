@@ -55,7 +55,7 @@ public final class OnlineRooms {
         if (code == null || !code.matches("[0-9A-HJKMNP-TV-Z]{16}") || max < 1 || max > 8 || count < 0 || count > max) return null;
         if (info == null || !(info.isEmpty() || info.length() == INFO_CHARS && info.matches("[A-Za-z0-9+/]+={0,2}"))) return null;
         if (name == null || name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 32) return null;
-        String n = name.replaceAll("\\p{Cntrl}", " ").trim();
+        String n = name.replaceAll("[\\p{Cc}\\u200B\\u200C\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u2069\\uFEFF\\u061C]", " ").trim();   // controls, zero-width and direction marks (a ZWJ in an emoji stays)
         if (n.isEmpty()) return null;
         int p = peanuts != null && peanuts.matches("[0-9]{1,4}") ? Integer.parseInt(peanuts) : -1;
         return new Room(title.toUpperCase(Locale.ROOT), build.toLowerCase(Locale.ROOT), mods.toLowerCase(Locale.ROOT), p, n, count, max, closed, code,

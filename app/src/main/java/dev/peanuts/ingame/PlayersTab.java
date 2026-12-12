@@ -404,7 +404,7 @@ public final class PlayersTab extends LinearLayout {
         else if (ended) add(card(c, OnlineText.ENDED_TITLE, PlayersList.ended(r, o.last != null ? o.last[0] : null, o.last != null), false));
         else if (o.on) add(card(c, OnlineText.READY_TITLE, o.mobile ? OnlineText.MOBILE_LINE : OnlineText.READY_LINE, false));
         else add(card(c, LocalText.READY_TITLE, LocalText.READY_LINE, false));
-        if (!o.consent) add(playOnlineRow(c));
+        if (!o.consent && OnlinePrefs.available()) add(playOnlineRow(c));   // no consent asked in a build without online rooms
         else if (o.allowed && !o.on) add(note(c, OnlineText.NEXT_START));
         if (o.on) {
             add(whoRow(c, o, false));

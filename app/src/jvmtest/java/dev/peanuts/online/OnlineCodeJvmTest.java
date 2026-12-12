@@ -65,6 +65,11 @@ public final class OnlineCodeJvmTest {
         eq(OnlineCode.read("Join my Mario Kart 8 Deluxe room in Peanuts").error, OnlineText.NO_ROOM, "a message without a code");
         eq(OnlineCode.read("Code:7KQ2M9XD4TBAWP3R").online, "7KQ2M9XD4TBAWP3R", "a short message without a space");
         eq(OnlineCode.read("see 8.8.8.8 and nothing else here").error, OnlineText.NO_ROOM, "only an internet address in a message");
+        // never all digits: none is made, and a card or phone number in a message is not read as one
+        for (int i = 0; i < 2000; i++) eq(OnlineCode.digitsOnly(OnlineCode.make(r)), false, "a made code has a letter");
+        eq(OnlineCode.read("my card 1234-5678-9012-3456 thanks").online, null, "a card number in a message is no code");
+        eq(OnlineCode.read("1234567890123456").online, null, "16 digits typed are no code either");
+        eq(OnlineCode.read("code 7KQ2-M9XD-4TBA-WP3R").online, "7KQ2M9XD4TBAWP3R", "a code with letters still is");
         System.out.println("ok");
     }
 }

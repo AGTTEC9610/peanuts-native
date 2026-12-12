@@ -34,6 +34,7 @@ public final class Http {
         if (!tls && !"http".equals(u.getScheme()) || u.getHost() == null) throw new IOException("lobby: not an address");
         String host = u.getHost(), path = u.getRawPath() == null || u.getRawPath().isEmpty() ? "/" : u.getRawPath();
         if (u.getRawQuery() != null) path += "?" + u.getRawQuery();
+        if (host.toLowerCase(java.util.Locale.ROOT).endsWith(".invalid")) throw new IOException("lobby: no room server yet");   // never looked up (Ping.placeholder)
         int port = u.getPort() > 0 ? u.getPort() : tls ? 443 : 80;
         long end = System.nanoTime() + DEADLINE_MS * 1_000_000L;
         try (Socket raw = new Socket()) {

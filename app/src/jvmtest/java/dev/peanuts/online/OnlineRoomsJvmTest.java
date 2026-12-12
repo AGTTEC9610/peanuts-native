@@ -106,6 +106,11 @@ public final class OnlineRoomsJvmTest {
         eq(OnlineRooms.room(MK8D, BUILD, MODS, "4", "\u0001", 1, 8, false, code, info, 18, MK8D), null, "a name of control characters only");
         eq(OnlineRooms.room(MK8D, BUILD, MODS, "4.0", "Mara", 1, 8, false, code, info, 18, MK8D).peanuts, -1, "a peanuts value that is no protocol number");
         eq(OnlineRooms.room(MK8D, BUILD, MODS, "5", "Mara", 1, 8, false, code, info, 18, MK8D).peanuts, 5, "a newer protocol");
+        // a host's name from the lobby: no direction marks or invisible characters, an emoji's joiner stays
+        OnlineRooms.Room bidi = OnlineRooms.room(MK8D, BUILD, MODS, "4", "Ma\u202Era\u200B", 1, 8, false, "7KQ2M9XD4TBAWP3R", "", 20, MK8D);
+        eq(bidi.name, "Ma ra", "a direction override and a zero-width space go");
+        OnlineRooms.Room emoji = OnlineRooms.room(MK8D, BUILD, MODS, "4", "Kai \uD83D\uDC69\u200D\uD83D\uDCBB", 1, 8, false, "7KQ2M9XD4TBAWP3R", "", 20, MK8D);
+        eq(emoji.name, "Kai \uD83D\uDC69\u200D\uD83D\uDCBB", "the joiner of an emoji sequence stays");
         System.out.println("ok");
     }
 

@@ -33,12 +33,13 @@ public final class Lobby {
     /** GET /v1/ping, timed, then GET /v1/rooms?title=. IOException when the lobby cannot be reached or answers what is not a list */
     public static Found rooms(String base, String titleId) throws IOException {
         long t0 = System.nanoTime();
+        if (titleId == null || !titleId.matches("[0-9A-Fa-f]{16}")) throw new IOException("lobby: not a title ID");   // the request line takes nothing else
         Http.call(base + "/v1/ping", "GET", null, null);
         int ms = (int) Math.min(60000, (System.nanoTime() - t0) / 1_000_000);
         String body = Http.call(base + "/v1/rooms?title=" + titleId.toUpperCase(Locale.ROOT), "GET", null, null);
         try {
             return new Found(parse(new JSONObject(body), titleId), ms);
-        } catch (JSONException e) {
+        } catch (JSONException | StackOverflowError e) {   // org.json recurses: a deeply nested answer must not end the game's process
             throw new IOException("lobby: not a room list");
         }
     }
@@ -78,7 +79,7 @@ public final class Lobby {
             String id = o.optString("id", ""), secret = o.optString("secret", "");
             if (!id.matches("[0-9A-Za-z_-]{1,64}") || !secret.matches("[\\x21-\\x7e]{1,256}")) throw new IOException("lobby: no room id");
             return new String[] {id, secret};
-        } catch (JSONException e) {
+        } catch (JSONException | StackOverflowError e) {
             throw new IOException("lobby: no room id");
         }
     }
