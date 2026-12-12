@@ -59,16 +59,23 @@ Peanuts Co-op carries a game's local wireless mode between devices on the same n
 - **Link stats.** Every link pings each second with its send time (older builds answer without it): the RTT, smoothed. Each datagram's
   sequence number shows the gaps, over the last 256: the loss. The route is `lan`, `relay` or `direct`.
 - **Resume.** A host gives each station a resume token in ACCEPT. A station whose link is silent for 2 s dials again at once (its room's
-  relay, or with a code every other try through the relay: it may have left the network) and asks for its node with the token; the host
+  relay, or with a code every other try through the relay: it may have left the network) and asks for its node with the token, proven over a
+  value of the new link's own keys (never the token itself, so someone with the code who stands in for the host meanwhile learns nothing that
+  works at the real host); the host
   kept the node's place for 10 s and gives it back on new keys, and the game sees nothing. A station removed or blocked meanwhile learns it
   when it comes back. After 10 s it is lost as before. Only stations whose HELLO says they resume (a flags byte older hosts read past) have their place kept;
   an older guest's node goes when its link does. On protocol 2 the token travels in clear, as everything there does: anyone on the LAN can
   join such a room anyway.
 - **Direct path.** For a room with a code (not one open to everyone), when neither end hides its address, the relay tells each end the
   other's public UDP endpoint (`X_PEER`), both send sealed probes, and once one is answered the datagrams go end to end; the control link
-  stays on the relay, and after 2 s without direct traffic the datagrams go through the relay again.
+  stays on the relay, and after 2 s without direct traffic the datagrams go through the relay again. Only a public address is tried (or one where
+  the relay itself is), one new endpoint a second at most, and one that never answers gets no probes after a minute.
+- **Limits.** Wrong room codes count per address (a relay link's address is the relay's, which counts its own); there is no budget for all links
+  together, which anyone could use up to refuse every handshake. A host dials at most 4 relay links that are not in the room yet, and closes
+  one that has not joined within 30 s, so visitors that only hold a link cannot take every slot.
 - **Block list.** Player IDs the app lists are refused at JOIN (the station's Connect gets `CONNECT_REJECTED`) and at a resume.
-- **Logs** never hold a room code or a key; `hle_coop.c` takes addresses and anything that looks like a code out of each line as well.
+- **Logs** never hold a room code or a key; `hle_coop.c` takes addresses and anything that looks like a code out of each line as well, and the
+  launcher writes `DM_COOP_ROOM` into the run log as `(hidden)`.
 - Through a relay, the relay UDP extension (marked in `coop_int.h` and `coop_mpnet.c`) sends game datagrams over UDP when the host, the
   visitor and the relay all support it; on the LAN it does nothing.
 

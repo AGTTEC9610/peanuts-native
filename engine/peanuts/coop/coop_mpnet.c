@@ -64,7 +64,6 @@
 #define LOG_GAP_MS 5000          // repeated refusals and drops: one line per this
 // Internet play
 #define AUTH_HELLO_MS 6000       // HELLO to READY with the room-code handshake (a relay adds a pairing and longer round trips)
-#define AUTH_FAILS_MIN 30        // failed proofs a minute for all links (burst as much); beyond, new handshakes are refused until the budget refills
 #define AUTH_FAILS_IP_MIN 6      // and from one address
 #define AUTH_RETRY_MS 30000      // a station whose code a host refused, or a host that did not prove it, is not dialled again for this long
 #define RELAY_WAIT_MS 12000      // a station's link to the relay waits this long for the relay to pair it (the relay gives up after 10 s)
@@ -74,6 +73,10 @@
 #define DIRECT_IDLE_MS 2000      // the direct path without traffic this long: datagrams go through the relay again (probes go on)
 #define PROBE_MS 200             // probes while the direct path is tried: this often for PROBE_FAST_MS, then every PROBE_SLOW_MS
 #define PROBE_FAST_MS 10000
+#define PROBE_GIVEUP_MS 60000    // a direct endpoint that never answered gets no probes after this
+#define XPEER_GAP_MS 1000        // a new direct endpoint from X_PEER at most this often
+#define RELAY_UNJOINED 4         // the host's relay links that have not joined yet, at most: a visitor past them is not dialled
+#define RELAY_JOIN_MS 30000      // a relay link up this long without a join (or a resume) is closed
 #define PROBE_SLOW_MS 1000
 #define PROBE_KEEP_MS 500        // and while it is up (keeps both NAT mappings and DIRECT_IDLE_MS fed)
 // The biggest UDP payload (our header, the datagram, its tag) a game datagram takes: with 8 bytes of UDP and 20 of IPv4 the packet stays within
@@ -233,13 +236,14 @@ static int host_dh(coop_node *n, conn *c) {
 }
 static int auth_allowed(coop_node *n, conn *c) {   // may this link try the room code now?
     int64_t now = cplat_now_ms();
-    int ok = fail_left(&n->fail_all, now, AUTH_FAILS_MIN) && (c->relay || fail_left(fail_ip(n, c->peer_ip), now, AUTH_FAILS_IP_MIN));
+    // per address only: one budget for every link would let anyone who reaches the host refuse every handshake, resumes too; 80 random bits need none
+    int ok = c->relay || fail_left(fail_ip(n, c->peer_ip), now, AUTH_FAILS_IP_MIN);
     if (!ok) {
         n->auth_fail++;
         if (now - n->log_auth_at >= LOG_GAP_MS) {
             char a[16]; ipstr(a, c->peer_ip);
-            coop_logf(n, "mp: a link from %s closed before its handshake: too many wrong room codes in the last minute%s (%llu failures so far)", a,
-                      c->relay ? "" : " (from it, or from everyone)", (unsigned long long)n->auth_fail);
+            coop_logf(n, "mp: a link from %s closed before its handshake: too many wrong room codes from it in the last minute (%llu failures so far)", a,
+                      (unsigned long long)n->auth_fail);
             n->log_auth_at = now;
         }
     }
@@ -247,7 +251,6 @@ static int auth_allowed(coop_node *n, conn *c) {   // may this link try the room
 }
 static void auth_failed(coop_node *n, conn *c) {
     int64_t now = cplat_now_ms();
-    fail_left(&n->fail_all, now, AUTH_FAILS_MIN); n->fail_all.milli -= 1000;
     if (!c->relay) { bucket *b = fail_ip(n, c->peer_ip); fail_left(b, now, AUTH_FAILS_IP_MIN); b->milli -= 1000; }
     n->auth_fail++;
     if (n->auth_fail <= 4 || now - n->log_auth_at >= LOG_GAP_MS) {
@@ -448,11 +451,17 @@ static void host_up(coop_node *n, conn *c) {
     else coop_logf(n, "mp: station link %d up from %s:%u%s", (int)(c - n->hc), a, c->peer_port, c->keyed ? ", room code proven" : "");
 }
 // M_RESUME: the station of a node whose link went down is back on this new link c (its handshake done), with the resume token its ACCEPT gave
-static void host_resume(coop_node *n, conn *c, const uint8_t *tok) {
+static int resume_is(const conn *c, const uint8_t tok[CAUTH_RTOK], const uint8_t *proof) {   // proof (32 bytes) is this token's, proven on link c
+    uint8_t want[32]; cauth_resume_proof(tok, c, want);
+    int ok = cct_eq(want, proof, 32);
+    cwipe(want, sizeof want);
+    return ok;
+}
+static void host_resume(coop_node *n, conn *c, const uint8_t *tok) {   // tok: the station's proof of its token on c (cauth_resume_proof)
     int64_t now = cplat_now_ms(); uint8_t r[4];
     if (c->node > 0 || n->ls != COOP_LS_AP_CREATED) { put32(r, COOP_LDN_INVALID_STATE); cmp_send_frame(n, c, M_REFUSE, r, 4); return; }
     for (int i = 0; i < KICKED_MAX; i++)
-        if (n->kicked[i].until > now && cct_eq(n->kicked[i].tok, tok, CAUTH_RTOK)) {   // removed while it was away: it hears so now
+        if (n->kicked[i].until > now && resume_is(c, n->kicked[i].tok, tok)) {   // removed while it was away: it hears so now
             uint8_t why = (uint8_t)n->kicked[i].reason; n->kicked[i].until = 0;
             cmp_send_frame(n, c, M_KICK, &why, 1); c->closing = 1; n->resume_fails++;
             coop_logf(n, "mp: a removed station came back: told it was removed");
@@ -461,7 +470,7 @@ static void host_resume(coop_node *n, conn *c, const uint8_t *tok) {
     conn *x = NULL;
     for (int i = 0; i < HOST_CONNS && !x; i++) {
         conn *o = &n->hc[i];
-        if (o != c && (o->state == CONN_READY || o->state == CONN_PARKED) && o->node > 0 && o->has_rtok && !o->accept_pending && cct_eq(o->rtok, tok, CAUTH_RTOK)) x = o;
+        if (o != c && (o->state == CONN_READY || o->state == CONN_PARKED) && o->node > 0 && o->has_rtok && !o->accept_pending && resume_is(c, o->rtok, tok)) x = o;
     }
     if (!x || memcmp(x->uid, c->uid, 16)) {   // a token from no node, or from another player's: nothing is given back
         put32(r, COOP_LDN_CONNECT_REJECTED); cmp_send_frame(n, c, M_REFUSE, r, 4); c->closing = 1; n->resume_fails++;
@@ -574,7 +583,7 @@ static void host_frame(coop_node *n, conn *c, int type, const uint8_t *b, size_t
         break;
     }
     case M_RESUME:
-        if (len < CAUTH_RTOK) { bad_input(n, c, "station", "a short RESUME"); return; }
+        if (len < 32) { bad_input(n, c, "station", "a short RESUME"); return; }
         if (!bucket_take(&c->joins, now, RATE_JOINS, RATE_JOINS, 1)) { uint8_t r[4]; put32(r, COOP_LDN_CONNECT_REJECTED); cmp_send_frame(n, c, M_REFUSE, r, 4); rate_drop(n, c, "resumes"); break; }
         host_resume(n, c, b);
         break;
@@ -669,6 +678,7 @@ int cmp_host_open(coop_node *n) {
 void cmp_host_close(coop_node *n) {
     if (!n->hosting) return;
     n->hosting = 0; n->disc.adv_want = 0;
+    cwipe(n->dh_sk, sizeof n->dh_sk); n->dh_at = 0;   // the host's X25519 key goes with its room, not at the next HELLO
     if (n->rc.state != CONN_FREE && !n->rc.closing) { n->rc.closing = 1; coop_logf(n, "mp: the relay room closes"); }   // the relay forgets the room
     n->rc_open = 0;
     zap(n, n->lsock); zap(n, n->husock);
@@ -788,11 +798,9 @@ static void station_frame(coop_node *n, peer *p, int type, const uint8_t *b, siz
         if (type != M_WELCOME || len < 6 || get32(b) != MP_MAGIC) { bad_input(n, c, "host", "no coop WELCOME"); return; }
         int proto = get16(b + 4);
         if (proto != c->proto) {
-            if (proto == MP_PROTO && !c->relay && p->room[0] && lan_addr(p->ip)) {   // a LAN host that takes only protocol 2: dialled again without the code
-                coop_logf(n, "mp: host %s takes coop protocol 2 only: dialled again without the room code", peer_tag(p, t, sizeof t));
-                peer_code(p, ""); c->closing = 1; p->next_dial = p->dead_until = now;
-                return;
-            }   // else not dialled again while this peer lasts (a DNS-SD entry that comes back is a new one)
+            // never dialled again without the code: a host that has a code speaks protocol 4, so a protocol 2 answer here is no host of this room (and a
+            // clear WELCOME is what anyone on the path could send). Not dialled again while this peer lasts (a DNS-SD entry that comes back is a new one)
+            if (proto == MP_PROTO && c->proto == MP_PROTO_INET) coop_logf(n, "[RED] mp: host %s answered protocol 4 with protocol 2: not dialled again without its room code", peer_tag(p, t, sizeof t));
             coop_logf(n, "mp: host %s speaks coop protocol %d, this link %d: hidden from scans (%s)", peer_tag(p, t, sizeof t), proto, c->proto,
                       proto == MP_PROTO_INET || c->proto == MP_PROTO_INET ? "internet play and the room code decide it" : "both players need the same build of this app");
             p->compat = -2; c->closing = 1;
@@ -806,7 +814,10 @@ static void station_frame(coop_node *n, peer *p, int type, const uint8_t *b, siz
         peer_compat(n, p);
         coop_logf(n, "mp: host link up: %s%s%s", peer_tag(p, t, sizeof t), c->relay ? " through the relay" : "", c->keyed ? ", room code proven" : "");
         if (c->x_rtok) cmp_send_frame(n, c, M_X_RUDP, NULL, 0);   // relay UDP extension
-        if (cmp_up(n) == p && n->lost_since) cmp_send_frame(n, c, M_RESUME, n->rtok, CAUTH_RTOK);   // back for the node this station had
+        if (cmp_up(n) == p && n->lost_since) {   // back for the node this station had: its token proven on this link, never the token itself
+            uint8_t pr[32]; cauth_resume_proof(n->rtok, c, pr);
+            cmp_send_frame(n, c, M_RESUME, pr, sizeof pr); cwipe(pr, sizeof pr);
+        }
         return;
     }
     if (!bucket_take(&c->frames, now, RATE_FRAMES, 2 * RATE_FRAMES, 1)) { rate_drop(n, c, "frames"); return; }
@@ -925,13 +936,14 @@ static void x_bind(coop_node *n, conn *c) {
     cplat_sendto(n->x_rsock, m, sizeof m, c->peer_ip, c->peer_port);
 }
 static void d_off(coop_node *n, conn *c, const char *why) {
-    if (c->d_on) coop_logf(n, "mp: datagrams through the relay again (%s)", why);
+    if (c->d_on) { coop_logf(n, "mp: datagrams through the relay again (%s)", why); c->d_since = cplat_now_ms(); }   // a new try of the same endpoint
     c->d_on = 0;
 }
 static void d_tick(coop_node *n, conn *c, int64_t now) {
     if (!d_want(n, c)) { if (c->d_ip) { d_off(n, c, "the direct path is not allowed now"); c->d_ip = 0; c->d_port = 0; } return; }
     if (c->d_on && now - c->d_last_rx >= DIRECT_IDLE_MS) d_off(n, c, "no direct traffic for 2 s");
     if (!c->d_ip || now < c->d_next) return;
+    if (!c->d_on && c->d_since && now - c->d_since >= PROBE_GIVEUP_MS) return;   // an X_PEER's endpoint never answered: no more probes there (a new X_PEER tries again)
     uint8_t *body = n->scratch + DG_OFF; put64(body, (uint64_t)now);
     d_send(n, c, U_PROBE, link_token(n, c), 8);
     c->d_next = now + (c->d_on ? PROBE_KEEP_MS : now - c->d_since < PROBE_FAST_MS ? PROBE_MS : PROBE_SLOW_MS);
@@ -939,8 +951,10 @@ static void d_tick(coop_node *n, conn *c, int64_t now) {
 static void d_peer(coop_node *n, conn *c, const uint8_t *m) {   // X_PEER: the other end's public endpoint, as the relay saw it
     uint32_t ip = (uint32_t)m[0] << 24 | (uint32_t)m[1] << 16 | (uint32_t)m[2] << 8 | m[3];
     uint16_t port = (uint16_t)(m[4] << 8 | m[5]);
-    if (!d_want(n, c) || !port || coop_addr4_class(ip) == COOP_ADDR_INVALID) return;
+    int k = coop_addr4_class(ip);   // a public endpoint, or one where the relay itself is (a test relay on this machine or network): never another of this network's hosts
+    if (!d_want(n, c) || !port || k == COOP_ADDR_INVALID || (k != COOP_ADDR_PUBLIC && k != coop_addr4_class(c->peer_ip))) return;   // c is through the relay: peer_ip is the relay's
     if (ip == c->d_ip && port == c->d_port) return;
+    if (c->d_ip && cplat_now_ms() - c->d_since < XPEER_GAP_MS) return;   // a relay that keeps naming new targets gets one a second, no more
     int fresh = !c->d_ip;
     c->d_ip = ip; c->d_port = port; c->d_next = 0; c->d_since = cplat_now_ms();
     if (fresh) coop_logf(n, "mp: trying the direct path%s", is_host_conn(n, c) ? " to a station" : " to the host");   // never the address itself
@@ -1315,6 +1329,7 @@ static void link_timers(coop_node *n, conn *c, peer *p, int64_t now) {
         if (now - c->ping_at >= PING_MS) { uint8_t t[MP_PING_LEN]; put64(t, (uint64_t)now); cmp_send_frame(n, c, M_PING, t, sizeof t); c->ping_at = now; }
         int64_t quiet = p && cmp_up(n) == p && n->has_rtok ? LOST_MS : LINK_TIMEOUT_MS;   // a station that can resume does not wait 10 s
         if (now - c->last_rx >= quiet) conn_close(n, c, p, quiet == LOST_MS ? "silent for 2 s" : "silent for 10 s");
+        else if (!p && c->relay && c->node <= 0 && !c->accept_pending && now - c->opened >= RELAY_JOIN_MS) conn_close(n, c, NULL, "through the relay 30 s without joining");
     } else if ((c->state == CONN_HELLO || c->state == CONN_AUTH || c->state == CONN_RELAY) &&
                now - c->opened >= (p && cmp_up(n) == p && n->lost_since ? RESUME_DIAL_MS :   // getting back in: a stuck try makes room for the next
                                    c->state == CONN_RELAY ? RELAY_WAIT_MS : c->proto == MP_PROTO_INET || c->relay ? AUTH_HELLO_MS : HELLO_TIMEOUT_MS)) {
@@ -1349,9 +1364,16 @@ static void rc_msg(coop_node *n, const uint8_t *m) {
     case RLY_VISITOR: {   // a visitor asks for this room: a link of its own to the relay, which pairs the two
         uint32_t id = get32(m + 8), cookie = get32(m + 12);
         if (n->access < COOP_ACCESS_CODE) break;   // the room is closing at the relay
-        conn *slot = NULL;
-        for (int i = 0; i < HOST_CONNS && !slot; i++) if (n->hc[i].state == CONN_FREE) slot = &n->hc[i];
-        if (!slot) { n->rate_drops++; coop_logf(n, "mp: visitor %u through the relay not answered: every link slot is taken", id); break; }
+        conn *slot = NULL; int waiting = 0;
+        for (int i = 0; i < HOST_CONNS; i++) {
+            if (n->hc[i].state == CONN_FREE) { if (!slot) slot = &n->hc[i]; }
+            else if (n->hc[i].relay && n->hc[i].node <= 0) waiting++;
+        }
+        if (!slot || waiting >= RELAY_UNJOINED) {   // a code holder's visitors that never join cannot take every slot: Wi-Fi players and joins keep theirs
+            n->rate_drops++;
+            if (now - n->log_visit_at >= LOG_GAP_MS) { coop_logf(n, "mp: visitor %u through the relay not answered: %s", id, !slot ? "every link slot is taken" : "too many relay links not in the room yet"); n->log_visit_at = now; }
+            break;
+        }
         csock s = cplat_tcp_connect(n->cfg.relay_ip, n->cfg.relay_port);
         if (s == CSOCK_BAD) break;
         conn_init(n, slot, s, CONN_CONNECTING);
@@ -1456,7 +1478,11 @@ static void conn_io(coop_node *n, conn *c, peer *p, csock s, int got) {
 static void close_due(coop_node *n, conn *c, peer *p, int64_t now) {
     if (c->state == CONN_FREE || c->state == CONN_PARKED || !c->closing) return;
     if (c->closing == 1 && !c->close_by) c->close_by = now + CLOSE_FLUSH_MS;
-    if (c->closing >= 2 || !c->txn || now >= c->close_by) conn_close(n, c, p, c->closing == 3 ? "closed" : c->closing == 2 ? "error" : "done");
+    if (c->closing >= 2 || !c->txn || now >= c->close_by) {
+        int early = p && c->relay && c->state != CONN_READY && cmp_up(n) != p;   // the relay closed a try before the room took it: the normal pause, not 500 ms
+        conn_close(n, c, p, c->closing == 3 ? "closed" : c->closing == 2 ? "error" : "done");
+        if (early) peer_failed(n, p);
+    }
 }
 enum { PK_LISTEN = 1, PK_HUDP, PK_SUDP, PK_DISC, PK_HC, PK_PEER, PK_RELAY, PK_XRLY };   // PK_XRLY: relay UDP extension and the direct path
 static void io_main(void *arg) {
@@ -1556,6 +1582,7 @@ void cmp_stop(coop_node *n) {
     cplat_close(n->x_rsock); n->x_rsock = CSOCK_BAD;   // relay UDP extension
     n->io_on = 0; n->hosting = 0; n->bound_port = n->udp_port = 0; n->udp_ok = 0; n->token = 0; n->upi = -1;
     cwipe(n->rtok, sizeof n->rtok); n->has_rtok = 0; n->lost_since = 0;
+    cwipe(n->dh_sk, sizeof n->dh_sk); n->dh_at = 0;   // the host's X25519 key
     cnode_unlock(n);
 }
 

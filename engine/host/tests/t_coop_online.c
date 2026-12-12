@@ -149,6 +149,21 @@ static void rfc8439(void) {
             eve_has |= !memcmp(&a, &hs_.ktx, sizeof a) || !memcmp(&a, &hs_.krx, sizeof a) || !memcmp(&a, &hs_.kutx, sizeof a) || !memcmp(&a, &hs_.kurx, sizeof a); }
     }
     CHECK(!eve_has, "who knows the room code and sees every byte gets no key of the link (igawa6's condition for rooms open to everyone)");
+    // a resume: the token is proven over the link's own value, which both ends share and another link does not (a stand-in host with the code
+    // that forwards a station's proof to the real host gets nothing: its own link to the host has another value)
+    {
+        uint8_t tok[CAUTH_RTOK], pa[32], pb[32], pe[32];
+        for (int i = 0; i < CAUTH_RTOK; i++) tok[i] = (uint8_t)rnd();
+        CHECK(!memcmp(st_.rbind, hs_.rbind, 32) && memcmp(st_.rbind, zero32, 32), "both ends of a link have the same resume value");
+        cauth_resume_proof(tok, &st_, pa); cauth_resume_proof(tok, &hs_, pb);
+        CHECK(!memcmp(pa, pb, 32), "the station's proof is the one the host makes for the same token on that link");
+        static conn other; memset(&other, 0, sizeof other); cauth_dh_new(&other); memcpy(other.dh_peer, hs_.dh_mine, 32);
+        CHECK(cauth_link_keys(&other, k_auth, nh_, ns_, 0) == 0, "another link, keyed");
+        cauth_resume_proof(tok, &other, pe);
+        CHECK(memcmp(pa, pe, 32) != 0, "the same token on another link: another proof (a forwarded proof is refused)");
+        CHECK(memcmp(pa, tok, CAUTH_RTOK) != 0, "the token itself never goes on the wire");
+        cauth_wipe(&other);
+    }
     // a low-order public key (all zero here): no shared secret, the link is refused, never keyed from the room code alone
     conn lo; memset(&lo, 0, sizeof lo); cauth_dh_new(&lo); memset(lo.dh_peer, 0, 32);
     CHECK(cauth_link_keys(&lo, k_auth, ns_, nh_, 1) == -1 && !lo.keyed, "an X25519 key that gives no shared secret is refused");
@@ -524,6 +539,11 @@ int main(int argc, char **argv) {
         sendto(fake, junk, sizeof junk, 0, (struct sockaddr *)&to, sizeof to);
         sleep_ms(200); close(fake);
         cnode_lock(SR); CHECK(cmp_up(SR)->c.d_ip == dip, "an X_PEER not from the relay changes nothing"); cnode_unlock(SR);
+        // from the relay itself, a private address (the relay is on loopback here): ignored too, also past the one-endpoint-per-try pause
+        cnode_lock(SR); cmp_up(SR)->c.d_since = 0; cnode_unlock(SR);
+        pthread_mutex_lock(&R.mu); sendto(R.ufd, m, RLY_X_PEER_LEN, 0, (struct sockaddr *)&to, sizeof to); pthread_mutex_unlock(&R.mu);
+        sleep_ms(200);
+        cnode_lock(SR); CHECK(cmp_up(SR)->c.d_ip == dip, "an X_PEER from the relay naming another network's private host: ignored"); cnode_unlock(SR);
         CHECK(st(SR).bad_input > bt, "a datagram without the key: dropped");
     }
 

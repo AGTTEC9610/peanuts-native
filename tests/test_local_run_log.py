@@ -36,6 +36,8 @@ class LogEnv(unittest.TestCase):
         cases = [('DM_COOP', f'join:{host}:47600', 'join:<lan>:47600'),
                  ('DM_COOP', 'auto', 'auto'),
                  ('DM_COOP_ROOM', '', ''),
+                 ('DM_COOP_ROOM', '7KQ2M9XD4TBAWP3R', '(hidden)'),             # an online room's code: whoever has it can join
+                 ('DM_COOP_ROOMS', '7KQ2M9XD4TBAWP3R', '7KQ2M9XD4TBAWP3R'),    # the exact key only
                  ('DM_COOP', f'join:{".".join(map(str, (10, 1, 2, 3)))}', 'join:<lan>'),
                  ('NX_GAME_VERSION', '1.2.3.4.5', '1.2.3.4.5'),          # a longer dotted number is not an address
                  ('DM_COOP', 'join:127.0.0.1:47600', 'join:127.0.0.1:47600'),

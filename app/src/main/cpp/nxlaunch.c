@@ -356,20 +356,26 @@ static int g_win_ready;
 // are what players attach to issues). The same rule as the host's own log lines (pn_local_ipv4_at)
 static void log_env(const char *k, const char *v) {
     if (!strncmp(k, "PN_NEXTENDO_", 12)) v = "(hidden)";   // nothing of the Nextendo account reaches a run log: its ID, game token and country (engine/peanuts/net)
+    if (!strcmp(k, "DM_COOP_ROOM") && *v) v = "(hidden)";   // nor an online room's code: whoever has it can join (Peanuts Online)
     flockfile(stderr);
     fprintf(stderr, "[nxlaunch] env %s=", k);
     for (const char *p = v; *p;) {
-        size_t n = pn_local_ipv4_at(v, p);
+        size_t n = pn_local_ipv4_at(v, p);   // no general code mask here: a title ID (16 digits) has a code's shape
         if (n) { fputs("<lan>", stderr); p += n; } else fputc(*p++, stderr);
     }
     fputc('\n', stderr);
     funlockfile(stderr);
 }
 
-// online play's keys (PN_ONLINE*, PN_NEXTENDO_*) are the launcher's alone (dev.peanuts.online.OnlineEnv, GameActivity.guard): any the process holds before start's own
+// online play's keys (PN_ONLINE*, PN_NEXTENDO_*, and online rooms' DM_COOP_INTERNET, DM_COOP_ROOM, DM_COOP_RELAY, DM_COOP_ACCESS) are the
+// launcher's alone (dev.peanuts.online.OnlineEnv, GameActivity.guard): any the process holds before start's own
 // lines are set (the readiness check sets the game's environment first, Native.readiness) are dropped, so none from a file or setting reaches the host
 extern char **environ;
-static int online_key(const char *kv) { return !strncmp(kv, "PN_ONLINE", 9) || !strncmp(kv, "PN_NEXTENDO_", 12); }
+static int key_is(const char *kv, const char *k) { size_t n = strlen(k); return !strncmp(kv, k, n) && (kv[n] == '=' || !kv[n]); }
+static int online_key(const char *kv) {
+    return !strncmp(kv, "PN_ONLINE", 9) || !strncmp(kv, "PN_NEXTENDO_", 12) || key_is(kv, "DM_COOP_INTERNET") || key_is(kv, "DM_COOP_ROOM") || key_is(kv, "DM_COOP_RELAY")
+            || key_is(kv, "DM_COOP_ACCESS");
+}
 static void drop_online_env(void) {
     for (int found = 1; found;) {   // unsetenv changes environ: look again from the start after each one
         found = 0;
@@ -378,7 +384,7 @@ static void drop_online_env(void) {
             const char *eq = strchr(*e, '='); char *k = strndup(*e, eq ? (size_t)(eq - *e) : strlen(*e));
             if (!k) return;
             fprintf(stderr, "[RED] [nxlaunch] env %s was in the process before start: dropped (online play's keys are the launcher's)\n", k);
-            int r = unsetenv(k); free(k); if (r) return;   // never with a PN_ name, but no loop if it were
+            int r = unsetenv(k); free(k); if (r) return;   // never with these names, but no loop if it were
             found = 1; break;
         }
     }

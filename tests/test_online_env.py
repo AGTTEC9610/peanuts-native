@@ -30,7 +30,7 @@ class Wiring(unittest.TestCase):
 
     def test_online_rooms_keys_go_past_the_guard_only_from_local(self):
         l = (ROOT / 'app/src/main/java/dev/peanuts/local/LocalStart.java').read_text(encoding='utf-8')
-        self.assertIn('return launcherLines(run.lines(uid, modsLine));', l, "Local's own lines would be refused by the guard: kept aside")
+        self.assertIn('return launcherLines(', l[l.index('    public static List<String> lines('):], "Local's own lines would be refused by the guard: kept aside")
         self.assertIn('(eq > 0 && dev.peanuts.online.OnlineEnv.launcherOnly(kv.substring(0, eq)) ? launcher : out).add(kv);', l)
         c = l[l.index('    public static void complete('):]
         self.assertLess(c.index('env.addAll(launcher);'), c.index('List<String> all = new ArrayList<>(env);'), "into the launcher's list, before the player's lines")

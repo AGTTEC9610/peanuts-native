@@ -371,6 +371,7 @@ int cauth_link_keys(conn *c, const uint8_t k_auth[32], const uint8_t ns[16], con
     chkdf_expand(prk, host ? "p4 tcp s2h" : "p4 tcp h2s", 10, k, 32); caead_key(&c->krx, k);
     chkdf_expand(prk, host ? "p4 udp h2s" : "p4 udp s2h", 10, k, 32); caead_key(&c->kutx, k);
     chkdf_expand(prk, host ? "p4 udp s2h" : "p4 udp h2s", 10, k, 32); caead_key(&c->kurx, k);
+    chkdf_expand(prk, "p4 resume", 9, c->rbind, 32);   // the same at both ends: what a resume token is proven over on this link
     c->ltx = host ? CAUTH_L_FH2S : CAUTH_L_FS2H; c->lrx = host ? CAUTH_L_FS2H : CAUTH_L_FH2S;
     c->lutx = host ? CAUTH_L_DH2S : CAUTH_L_DS2H; c->lurx = host ? CAUTH_L_DS2H : CAUTH_L_DH2S;
     c->seq_tx = c->seq_rx = 0; c->useq_tx = 0; c->useq_max = 0; c->uwin = 0;
@@ -381,7 +382,12 @@ int cauth_link_keys(conn *c, const uint8_t k_auth[32], const uint8_t ns[16], con
 void cauth_wipe(conn *c) {   // a link's keys and handshake state, when it closes
     cwipe(&c->ktx, sizeof c->ktx); cwipe(&c->krx, sizeof c->krx); cwipe(&c->kutx, sizeof c->kutx); cwipe(&c->kurx, sizeof c->kurx);
     cwipe(c->ns, sizeof c->ns); cwipe(c->nh, sizeof c->nh); cwipe(c->rtok, sizeof c->rtok); c->keyed = 0;
-    cwipe(c->dh_sk, sizeof c->dh_sk); cwipe(c->dh_mine, sizeof c->dh_mine); cwipe(c->dh_peer, sizeof c->dh_peer);
+    cwipe(c->dh_sk, sizeof c->dh_sk); cwipe(c->dh_mine, sizeof c->dh_mine); cwipe(c->dh_peer, sizeof c->dh_peer); cwipe(c->rbind, sizeof c->rbind);
+}
+void cauth_resume_proof(const uint8_t tok[CAUTH_RTOK], const conn *c, uint8_t out[32]) {   // a link without keys (protocol 2, the LAN): rbind is zeros
+    uint8_t m[11 + 32]; memcpy(m, "coop resume", 11); memcpy(m + 11, c->rbind, 32);
+    chmac_once(tok, CAUTH_RTOK, m, sizeof m, out);
+    cwipe(m, sizeof m);
 }
 // Datagrams arrive unordered: a 64-packet window below the highest sequence number seen; a number seen before or older than the window is refused
 int cauth_replay_ok(uint64_t *max, uint64_t *win, uint64_t seq) {

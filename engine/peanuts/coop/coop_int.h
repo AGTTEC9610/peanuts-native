@@ -164,6 +164,7 @@ typedef struct conn {
     // the link's ephemeral X25519 keys (RFC 7748): its own secret and public key, the other end's public key. The link keys come from the
     // exchange, so whoever knows the room code (a relay, or the lobby of a room open to everyone) and sees every byte still cannot read the link
     uint8_t dh_sk[CAUTH_DH], dh_mine[CAUTH_DH], dh_peer[CAUTH_DH];
+    uint8_t rbind[32];    // this link's own value for a resume (HKDF, "p4 resume"): a resume token is proven over it, never sent (cauth_resume_proof)
     int keyed;            // frames and datagrams are sealed from here on
     caead ktx, krx, kutx, kurx;                  // TCP and UDP, each direction
     uint32_t ltx, lrx, lutx, lurx;               // their nonce labels
@@ -187,6 +188,9 @@ int cauth_dh_new(conn *c);
 void cauth_proof(const uint8_t k_auth[32], int host, const uint8_t ns[16], const uint8_t nh[16], const uint8_t pub_s[CAUTH_DH], const uint8_t pub_h[CAUTH_DH],
                  const uint8_t *hello, size_t hn, uint8_t out[32]);
 int cauth_link_keys(conn *c, const uint8_t k_auth[32], const uint8_t ns[16], const uint8_t nh[16], int host);
+// A resume token proven on link c: HMAC-SHA256 keyed with the token over c's rbind. Whoever forwards the proof to another link (a host stand-in that has
+// the room code) gets nothing the host takes there: that link has another rbind
+void cauth_resume_proof(const uint8_t tok[CAUTH_RTOK], const conn *c, uint8_t out[32]);
 void cauth_wipe(conn *c);
 int cauth_replay_ok(uint64_t *max, uint64_t *win, uint64_t seq);
 
@@ -279,10 +283,9 @@ struct coop_node {
     // the host's X25519 key pair for the links' handshakes, made again after DH_KEY_MS (coop_mpnet.c host_dh): a HELLO then costs no X25519
     // before its proof (the exchange itself waits for a proven code), and each link's secret still differs, as its station's key is new
     uint8_t dh_sk[CAUTH_DH], dh_pub[CAUTH_DH]; int64_t dh_at;
-    bucket fail_all;      // failed proofs, every link (a budget per minute)
     struct { uint32_t ip; bucket b; } fail_ip[16];   // and per address (links through the relay all come from it: only the first limit)
     uint64_t auth_ok, auth_fail, bad_tag, replays, resumes, resume_fails;
-    int64_t log_auth_at, log_roam_at;
+    int64_t log_auth_at, log_roam_at, log_visit_at;
     // who may join (coop_online_set): access COOP_ACCESS_*, flags COOP_ONLINE_HIDE; oset: the app said so at least once (no direct path before)
     int access, oflags, oset;
     uint8_t block[BLOCK_MAX][16]; int nblock;   // coop_block_set: refused at JOIN and RESUME

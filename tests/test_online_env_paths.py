@@ -52,8 +52,11 @@ class DropOnlineEnv(unittest.TestCase):
 int main(void) {
     setenv("PN_ONLINE", "1", 1); setenv("PN_ONLINE_UNVERIFIED", "1", 1); setenv("PN_NEXTENDO_SERVER", "192.0.2.1", 1);
     setenv("PN_NEXTENDO_TOKEN", "secret-token", 1); setenv("PN_NET_TRACE", "1", 1); setenv("DM_VK_DRIVER", "system", 1); setenv("XPN_ONLINE", "1", 1);
+    setenv("DM_COOP_INTERNET", "1", 1); setenv("DM_COOP_ROOM", "7KQ2M9XD4TBAWP3R", 1); setenv("DM_COOP_RELAY", "192.0.2.1:47610", 1); setenv("DM_COOP_ACCESS", "public", 1);
+    setenv("DM_COOP_MODS", "0000000000000000", 1);
     drop_online_env();
-    const char *keys[] = {"PN_ONLINE", "PN_ONLINE_UNVERIFIED", "PN_NEXTENDO_SERVER", "PN_NEXTENDO_TOKEN", "PN_NET_TRACE", "DM_VK_DRIVER", "XPN_ONLINE"};
+    const char *keys[] = {"PN_ONLINE", "PN_ONLINE_UNVERIFIED", "PN_NEXTENDO_SERVER", "PN_NEXTENDO_TOKEN", "PN_NET_TRACE", "DM_VK_DRIVER", "XPN_ONLINE",
+                          "DM_COOP_INTERNET", "DM_COOP_ROOM", "DM_COOP_RELAY", "DM_COOP_ACCESS", "DM_COOP_MODS"};
     for (unsigned i = 0; i < sizeof keys / sizeof *keys; i++) printf("%s=%s\n", keys[i], getenv(keys[i]) ? getenv(keys[i]) : "-");
     return 0;
 }
@@ -64,7 +67,8 @@ int main(void) {
             subprocess.run(['cc', '-std=c11', '-Wall', '-Werror', '-o', str(exe), str(src)], check=True)
             r = subprocess.run([str(exe)], capture_output=True, text=True, check=True)
         self.assertEqual(r.stdout.split(), ['PN_ONLINE=-', 'PN_ONLINE_UNVERIFIED=-', 'PN_NEXTENDO_SERVER=-', 'PN_NEXTENDO_TOKEN=-',
-                                            'PN_NET_TRACE=1', 'DM_VK_DRIVER=system', 'XPN_ONLINE=1'])
+                                            'PN_NET_TRACE=1', 'DM_VK_DRIVER=system', 'XPN_ONLINE=1',
+                                            'DM_COOP_INTERNET=-', 'DM_COOP_ROOM=-', 'DM_COOP_RELAY=-', 'DM_COOP_ACCESS=-', 'DM_COOP_MODS=0000000000000000'])
         self.assertNotIn('secret-token', r.stderr)   # the key is named, never the value
         self.assertIn('env PN_NEXTENDO_TOKEN was in the process before start: dropped', r.stderr)
 
