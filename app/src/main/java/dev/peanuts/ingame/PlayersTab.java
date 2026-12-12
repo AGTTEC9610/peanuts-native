@@ -900,9 +900,9 @@ public final class PlayersTab extends LinearLayout {
         TextView t = text(c, OnlineCode.shown(code), 24, Look.TEXT, false);
         t.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
         t.setLetterSpacing(0.04f);
-        t.setSingleLine(true);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        card.addView(t);
+        t.setMaxLines(1);   // the whole code on one line, smaller where the panel is narrow (the quick menu with its rail): a code cut off cannot be read out
+        t.setAutoSizeTextTypeUniformWithConfiguration(12, 24, 1, TypedValue.COMPLEX_UNIT_SP);
+        card.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Look.dp(c, 34)));
         String line = pad() ? OnlineText.CODE_CARD_LINE : OnlineText.canJoin(LocalGame.titleId() != null ? OnlinePrefs.who(c, LocalGame.titleId()).title : OnlineText.Who.FRIENDS.title);
         TextView l = text(c, line, 12, Look.TAN, false);
         l.setPadding(0, Look.dp(c, 4), 0, 0);
