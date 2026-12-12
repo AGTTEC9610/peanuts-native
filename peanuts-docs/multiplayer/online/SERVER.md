@@ -75,6 +75,12 @@ used twice. A link that would give no shared secret (a low-order key) is refused
   code would, and can then read and change that room's traffic. For a room everyone can join, the operator has the code from the
   lobby. The same holds for anyone who has the code and sits on the network path between a player and the relay. For a room shared
   only by its code, the operator never sees the code, so this is not possible unless the code reaches them another way.
+- **Someone with the code can also stand in for the host** while the host's own link to the relay is down for a moment: guests
+  who come back then reach them instead, and they can read what those guests send while it lasts, as in the point above. A
+  guest's way back in (its resume token) is never sent in a form that works at the real host, so nobody takes a player's place.
+- **On the same Wi-Fi, a room is as open as it is on a console.** Players there join without the code, and a room that is also
+  online shows its code in its local announcement, so a station there joins it with the code and the same encryption. A guest
+  without the code (an older build) plays as Peanuts Local always has, unencrypted on that network.
 - **The operator can always stop a room**: drop, delay or refuse its traffic, or refuse to list it. The module notices a link that
   goes silent and says so; it cannot make a refused room work.
 - **Addresses.** The relay sees every player's address. On the direct path (a room shared by its code, neither end hiding) the
