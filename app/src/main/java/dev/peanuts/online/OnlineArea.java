@@ -14,7 +14,10 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -25,7 +28,9 @@ import dev.peanuts.ui.PUi;
 import dev.peanuts.users.UsersPort;
 
 /**
- * A game's page: Peanuts Online's tile and area (SPEC 3.4) with its Online play with Nextendo section, and the tile's line. For a game whose profile has online play (Nextendo.offered): whether it plays
+ * A game's page: Peanuts Online's tile and area (SPEC 3.4), the umbrella its providers show up in (OnlineProvider, {@link #PROVIDERS}): the tile's line is
+ * the first offering provider's, and the area holds each offering provider's section. Nextendo's section, Online play with Nextendo, is here too ({@link
+ * #NEXTENDO}). For a game whose profile has online play (Nextendo.offered): whether it plays
  * online now and as whom, the version Nextendo plays and the installed one, and, when it does not go online, why in one calm sentence with the way out
  * (NextendoText.say: Connect, Sign in again, Build, Mods &amp; Cheats, Turn on, nextendo.network). Nothing is chosen before Play: every start of the game goes
  * online too when it can (PlayMode). The one switch turns that off for this game. The installed version and the mods are read off the UI thread
@@ -45,14 +50,48 @@ public final class OnlineArea {
     public static boolean on(Context c, String titleId) { return titleId == null || !prefs(c).getBoolean(key(titleId), false); }
     static void on(Context c, String titleId, boolean on) { prefs(c).edit().putBoolean(key(titleId), !on).commit(); }   // commit: the game's process reads it at its start
 
+    // ---- The providers ----
+
+    /** Nextendo (the game's own online menu), parked unless -PnxNextendo=true: its section is the rest of this file */
+    static final OnlineProvider NEXTENDO = new OnlineProvider() {
+        @Override public String name() { return "Nextendo"; }
+        @Override public boolean available() { return Nextendo.on(); }
+        @Override public boolean offered(Game g) { return Nextendo.offered(g.titleId); }
+        @Override public CharSequence tileLine(Activity a, Game g) { return nextendoLine(a, g.titleId, g.again); }
+        @Override public void area(Activity a, LinearLayout body, Game g, boolean wide) { nextendoArea(a, body, g.titleId, g.name, wide, g.again, g.openArea); }
+    };
+
+    /** Every provider of Peanuts Online, in the order the tile and the area ask them; a new one goes here (OnlineProvider) */
+    static final List<OnlineProvider> PROVIDERS = Collections.unmodifiableList(Arrays.asList(NEXTENDO));
+
     /**
      * Whether this build has any online provider: Peanuts Online's surfaces (this area, the quick menu's and the Players tab's Online card) show only then.
-     * Nextendo alone so far, and parked unless -PnxNextendo=true; Peanuts' own internet rooms join here as a second provider
+     * Nextendo is parked unless -PnxNextendo=true
      */
-    public static boolean anyProvider() { return Nextendo.on(); }
+    public static boolean anyProvider() {
+        for (OnlineProvider p : PROVIDERS) if (p.available()) return true;
+        return false;
+    }
 
-    /** Whether the game has the area: a provider is available and knows it (Nextendo) */
-    public static boolean offered(String titleId) { return anyProvider() && Nextendo.offered(titleId); }
+    /** The first available provider that offers the game; null for none */
+    private static OnlineProvider first(OnlineProvider.Game g) {
+        for (OnlineProvider p : PROVIDERS) if (p.available() && p.offered(g)) return p;
+        return null;
+    }
+
+    /** Whether the game has the area: an available provider offers it */
+    public static boolean offered(OnlineProvider.Game g) { return first(g) != null; }
+
+    /** The tile's line: the first offering provider's */
+    public static CharSequence tileLine(Activity a, OnlineProvider.Game g) {
+        OnlineProvider p = first(g);
+        return p == null ? "" : p.tileLine(a, g);
+    }
+
+    /** The area into body: each offering provider's section, in order */
+    public static void area(Activity a, LinearLayout body, OnlineProvider.Game g, boolean wide) {
+        for (OnlineProvider p : PROVIDERS) if (p.available() && p.offered(g)) p.area(a, body, g, wide);
+    }
 
     // ---- What the game's files say (off the UI thread) ----
 
@@ -97,8 +136,8 @@ public final class OnlineArea {
 
     // ---- The tile ----
 
-    /** The tile's line (GamePage); each time the page lays, the game's files are read again, and again lays it anew only when they say something else (a mod turned off) */
-    public static CharSequence tileLine(Activity a, String titleId, Runnable again) {
+    /** Nextendo's tile line; each time the page lays, the game's files are read again, and again lays it anew only when they say something else (a mod turned off) */
+    private static CharSequence nextendoLine(Activity a, String titleId, Runnable again) {
         if (again != null) readFiles(a, titleId, again);
         NextendoText.Say say = say(a, titleId);
         // the first read still runs: the version is not known yet, so the tile waits for it (again lays it anew) instead of asking for a build it may not need
@@ -108,10 +147,10 @@ public final class OnlineArea {
     // ---- The area ----
 
     /**
-     * The area into body. openArea opens another area of the page (Build, Mods &amp; Cheats); again lays the page anew (after the switch, a sign-in). wide: the
-     * Thor's or a tablet's page
+     * Nextendo's section into body. openArea opens another area of the page (Build, Mods &amp; Cheats); again lays the page anew (after the switch, a sign-in).
+     * wide: the Thor's or a tablet's page
      */
-    public static void area(Activity a, LinearLayout body, String titleId, String name, boolean wide, Runnable again, Consumer<String> openArea) {
+    private static void nextendoArea(Activity a, LinearLayout body, String titleId, String name, boolean wide, Runnable again, Consumer<String> openArea) {
         String uid = UsersPort.defaultUid(a), user = OnlineAccount.userName(a, uid);
         OnlineStatus s = Nextendo.status(a, uid, titleId);
         Read r = read.get(titleId);

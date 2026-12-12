@@ -58,9 +58,11 @@ class Switch(unittest.TestCase):
 
     def test_surfaces_ask_for_any_provider(self):
         a = src(ONLINE / 'OnlineArea.java')
-        self.assertIn('public static boolean anyProvider() { return Nextendo.on(); }', a, 'Nextendo alone so far')
-        self.assertIn('public static boolean offered(String titleId) { return anyProvider() && Nextendo.offered(titleId); }', a)
-        self.assertIn('case GameAreas.ONLINE: return dev.peanuts.online.OnlineArea.offered(f.titleId);', src(JAVA / 'dev/peanuts/ui/GamePage.java'), "the game page's part")
+        self.assertIn('@Override public boolean available() { return Nextendo.on(); }', a, "Nextendo's availability is its switch")
+        self.assertIn('for (OnlineProvider p : PROVIDERS) if (p.available()) return true;', method(a, '    public static boolean anyProvider() {'))
+        self.assertIn('for (OnlineProvider p : PROVIDERS) if (p.available() && p.offered(g)) return p;', a, 'offered, the tile and the area ask only available providers')
+        self.assertIn('for (OnlineProvider p : PROVIDERS) if (p.available() && p.offered(g)) p.area(a, body, g, wide);', a)
+        self.assertIn('case GameAreas.ONLINE: return dev.peanuts.online.OnlineArea.offered(onlineGame(f));', src(JAVA / 'dev/peanuts/ui/GamePage.java'), "the game page's part")
         self.assertIn('static boolean wanted() { return OnlineArea.anyProvider() && PlayMode.online().offered(); }', src(JAVA / 'dev/peanuts/ingame/OnlineCard.java'),
                       "the quick menu's and the Players tab's card")
 

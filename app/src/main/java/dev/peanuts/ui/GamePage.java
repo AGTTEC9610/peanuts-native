@@ -831,6 +831,11 @@ public final class GamePage {
         return t;
     }
 
+    /** The game as Peanuts Online's providers read it (dev.peanuts.online.OnlineProvider) */
+    private static dev.peanuts.online.OnlineProvider.Game onlineGame(Facts f) {
+        return new dev.peanuts.online.OnlineProvider.Game(f.titleId, f.name, f.packDir, f.play != null, f.again, GamePage::open);
+    }
+
     private static void open(String key) {
         Facts f = facts;
         if (f == null || key.equals(area)) return;
@@ -873,7 +878,7 @@ public final class GamePage {
                 dev.peanuts.amiibo.AmiiboPage.area(a, body, f.titleId, f.name, wide);
                 return;
             case GameAreas.ONLINE:
-                dev.peanuts.online.OnlineArea.area(a, body, f.titleId, f.name, wide, f.again, GamePage::open);
+                dev.peanuts.online.OnlineArea.area(a, body, onlineGame(f), wide);
                 return;
             case GameAreas.COMPANION:
                 if (got.companion != null) {   // in a card, as it sat in the Game tab's
@@ -988,7 +993,7 @@ public final class GamePage {
                 case GameAreas.SAVES: case GameAreas.FILES: case GameAreas.HELP: return true;
                 case GameAreas.COMPANION: return companion != null;
                 case GameAreas.AMIIBO: return dev.peanuts.amiibo.AmiiboStand.usesAmiibo(a, f.titleId);   // AmiiboAPI lists the game, or it looked for one
-                case GameAreas.ONLINE: return dev.peanuts.online.OnlineArea.offered(f.titleId);   // Nextendo knows the game
+                case GameAreas.ONLINE: return dev.peanuts.online.OnlineArea.offered(onlineGame(f));   // a provider of Peanuts Online offers the game
                 case GameAreas.GRAPHICS: return recommend != null || rows.containsKey(key);
                 default: return rows.containsKey(key);
             }
@@ -1164,7 +1169,7 @@ public final class GamePage {
                 case GameAreas.AMIIBO:
                     return dev.peanuts.amiibo.AmiiboPage.tileLine(a, f.titleId);
                 case GameAreas.ONLINE:
-                    return dev.peanuts.online.OnlineArea.tileLine(a, f.titleId, f.again);
+                    return dev.peanuts.online.OnlineArea.tileLine(a, onlineGame(f));
                 case GameAreas.SAVES:
                     return f.savesLine != null ? f.savesLine : "Back up, restore and import";
                 case GameAreas.OPTIONS: {
