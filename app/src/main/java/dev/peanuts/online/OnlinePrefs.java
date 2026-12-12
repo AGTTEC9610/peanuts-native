@@ -35,7 +35,8 @@ public final class OnlinePrefs {
 
     public static boolean consent(Context c) { return prefs(c).getBoolean(CONSENT, false); }
 
-    public static void setConsent(Context c, boolean on) { prefs(c).edit().putBoolean(CONSENT, on).apply(); }
+    // commit, not apply: the game's process reads these at its start (LocalStart, OnlineGame), right after the player changed them
+    public static void setConsent(Context c, boolean on) { prefs(c).edit().putBoolean(CONSENT, on).commit(); }
 
     public static boolean all(Context c) { return prefs(c).getBoolean(ALL, true); }
 
@@ -44,7 +45,7 @@ public final class OnlinePrefs {
         SharedPreferences p = prefs(c);
         SharedPreferences.Editor e = p.edit().putBoolean(ALL, on);
         for (String k : p.getAll().keySet()) if (k.startsWith(OFF_PREFIX)) e.remove(k);
-        e.apply();
+        e.commit();
     }
 
     /** This game's Online rooms switch as shown (consent aside): its own choice on its page, else Settings' for every game */
@@ -53,10 +54,10 @@ public final class OnlinePrefs {
         return p.contains(OFF_PREFIX + titleId) ? !p.getBoolean(OFF_PREFIX + titleId, false) : p.getBoolean(ALL, true);
     }
 
-    public static void setGameOn(Context c, String titleId, boolean on) { prefs(c).edit().putBoolean(OFF_PREFIX + titleId, !on).apply(); }
+    public static void setGameOn(Context c, String titleId, boolean on) { prefs(c).edit().putBoolean(OFF_PREFIX + titleId, !on).commit(); }
 
-    /** Whether rooms of this game may go online at all: consent, Settings and the game's switch */
-    public static boolean allowed(Context c, String titleId) { return consent(c) && gameOn(c, titleId); }
+    /** Whether rooms of this game may go online at all: online rooms available in this build (the room server has a name), consent, Settings and the game's switch */
+    public static boolean allowed(Context c, String titleId) { return available() && consent(c) && gameOn(c, titleId); }
 
     public static OnlineText.Who who(Context c, String titleId) {
         String v = prefs(c).getString(WHO_PREFIX + titleId, null);
@@ -64,20 +65,20 @@ public final class OnlinePrefs {
         return OnlineText.Who.FRIENDS;
     }
 
-    public static void setWho(Context c, String titleId, OnlineText.Who w) { prefs(c).edit().putString(WHO_PREFIX + titleId, w.name()).apply(); }
+    public static void setWho(Context c, String titleId, OnlineText.Who w) { prefs(c).edit().putString(WHO_PREFIX + titleId, w.name()).commit(); }
 
     /** What the node gets for this game: This Wi-Fi only until online is allowed */
     public static int access(Context c, String titleId) { return allowed(c, titleId) ? who(c, titleId).ordinal() : ACCESS_WIFI; }
 
     public static boolean hide(Context c) { return prefs(c).getBoolean(HIDE, false); }
 
-    public static void setHide(Context c, boolean on) { prefs(c).edit().putBoolean(HIDE, on).apply(); }
+    public static void setHide(Context c, boolean on) { prefs(c).edit().putBoolean(HIDE, on).commit(); }
 
     public static String blocked(Context c) { return prefs(c).getString(BLOCKED, ""); }
 
-    public static void block(Context c, String playerId, String name) { prefs(c).edit().putString(BLOCKED, BlockList.add(blocked(c), playerId, name)).apply(); }
+    public static void block(Context c, String playerId, String name) { prefs(c).edit().putString(BLOCKED, BlockList.add(blocked(c), playerId, name)).commit(); }
 
-    public static void unblock(Context c, String playerId) { prefs(c).edit().putString(BLOCKED, BlockList.remove(blocked(c), playerId)).apply(); }
+    public static void unblock(Context c, String playerId) { prefs(c).edit().putString(BLOCKED, BlockList.remove(blocked(c), playerId)).commit(); }
 
     // ---- Check connection's last result (the area keeps it in its line for the day) ----
 
@@ -98,6 +99,12 @@ public final class OnlinePrefs {
     public static final int RELAY_PORT = 47610, LOBBY_PORT = 47620;
     /** A test build only: this file in the app's external files folder (adb push) names another room server's host, the PC's: its lobby is then plain http */
     public static final String SERVER_FILE = "online-server.txt";
+
+    /** Whether online rooms are in this build: the room server has a name, or a test build (which may name its own, SERVER_FILE). No file read */
+    public static boolean available() { return testBuild() || !placeholder(SERVER); }
+
+    /** A name that never resolves (Ping.placeholder): no lookup is made for it, not even in a test build */
+    public static boolean placeholder(String host) { return Ping.placeholder(host); }
 
     /** Whether this build takes SERVER_FILE: not a release */
     public static boolean testBuild() {

@@ -102,7 +102,7 @@ class Settings(unittest.TestCase):
         p = src('OnlinePrefs.java')
         self.assertIn('for (String k : p.getAll().keySet()) if (k.startsWith(OFF_PREFIX)) e.remove(k);', p, "Settings sets every game")
         self.assertIn('return p.contains(OFF_PREFIX + titleId) ? !p.getBoolean(OFF_PREFIX + titleId, false) : p.getBoolean(ALL, true);', p)
-        self.assertIn('public static boolean allowed(Context c, String titleId) { return consent(c) && gameOn(c, titleId); }', p)
+        self.assertIn('public static boolean allowed(Context c, String titleId) { return available() && consent(c) && gameOn(c, titleId); }', p)
 
 
 class GamePage(unittest.TestCase):
@@ -110,8 +110,12 @@ class GamePage(unittest.TestCase):
         o = src('OnlineArea.java')
         self.assertIn('Arrays.asList(RoomsArea.PROVIDER, NEXTENDO)', o, "online rooms first: the game's local wireless menu, then Nextendo's online menu")
         a = src('RoomsArea.java')
-        self.assertIn('@Override public boolean available() { return OnlinePrefs.testBuild() || !OnlinePrefs.SERVER.endsWith(".invalid"); }', a,
-                      'a release shows online rooms only once the room server has a name')
+        self.assertIn('@Override public boolean available() { return OnlinePrefs.available(); }', a)
+        prefs = src('OnlinePrefs.java')
+        self.assertIn('public static boolean available() { return testBuild() || !placeholder(SERVER); }', prefs, 'a release shows online rooms only once the room server has a name')
+        self.assertIn('return available() && consent(c) && gameOn(c, titleId);', prefs, 'and no start goes online without them, whatever was stored')
+        self.assertNotIn('.apply();', prefs[:prefs.index('// ---- Check connection')], "the game's process reads them at its start: commit")
+        self.assertIn('if (placeholder(host)) return -1;', src('Ping.java'), 'no lookup of the placeholder')
         self.assertIn('Boolean on = dev.peanuts.local.PlayTogether.offered(g.titleId, g.packDir, () -> { });', a,
                       'a game with local play; the page lays again through Local\'s tile once the pack is read')
         self.assertIn('return Boolean.TRUE.equals(on) || on == null && withLocalPlay.contains(g.titleId);', a, 'the area stays while the pack is read again')

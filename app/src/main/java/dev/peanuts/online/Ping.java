@@ -29,6 +29,7 @@ public final class Ping {
             boolean tls = "https".equals(u.getScheme());
             if (!tls && !"http".equals(u.getScheme()) || u.getHost() == null) return -1;
             String host = u.getHost();
+            if (placeholder(host)) return -1;   // the room server has no home yet: no lookup
             int port = u.getPort() > 0 ? u.getPort() : tls ? 443 : 80;
             try (Socket raw = new Socket()) {
                 raw.connect(new InetSocketAddress(host, port), TIMEOUT_MS);
@@ -106,6 +107,9 @@ public final class Ping {
     }
 
     /** A room server's host as a test build may name it (OnlinePrefs.server): a name or an IPv4 address, trimmed; null when it is neither */
+    /** A name that never resolves (".invalid", RFC 6761): no lookup is made for it */
+    public static boolean placeholder(String host) { return host == null || host.toLowerCase(java.util.Locale.ROOT).endsWith(".invalid"); }
+
     public static String host(String s) {
         if (s == null) return null;
         String h = s.trim().toLowerCase(java.util.Locale.ROOT);

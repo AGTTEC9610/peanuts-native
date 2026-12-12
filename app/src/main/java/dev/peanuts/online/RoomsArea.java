@@ -42,7 +42,7 @@ public final class RoomsArea {
     private static final java.util.Set<String> withLocalPlay = new java.util.HashSet<>();   // titles read as having local play in this process; main thread
     static final OnlineProvider PROVIDER = new OnlineProvider() {
         @Override public String name() { return "Online rooms"; }
-        @Override public boolean available() { return OnlinePrefs.testBuild() || !OnlinePrefs.SERVER.endsWith(".invalid"); }
+        @Override public boolean available() { return OnlinePrefs.available(); }
         @Override public boolean offered(Game g) {
             if (!g.plays || g.packDir == null) return false;
             Boolean on = dev.peanuts.local.PlayTogether.offered(g.titleId, g.packDir, () -> { });
