@@ -354,6 +354,14 @@ Most service calls can be found before they crash, before the first boot or the 
 - **Check:** `t_fs` section 10 verifies mounting/unmounting multiple DLC folders and RomFS images under `"aoc"`, 520 repeated mount/unmount cycles, detached image lifetime across `Unmount` + remount, duplicate mounts and `0x7802` conflict, handle generation mismatch after slot reuse, failed soft add-on mount cleanup, concurrent `GetFileSize`/`ReadFile`/`CloseFile` while `g_path_lock` is held, and open save-fd slot protection.
 - **Found on:** Hyrule Warriors: Age of Calamity (1.3.0, `01002B00111A2000`, [peanuts-native#396](https://github.com/igawa6/peanuts-native/issues/396)).
 
+### A mod for a DLC that is not in a folder of the DLC's title ID (Android)
+
+- **Symptom:** a files mod made for a DLC is on, and the DLC's content shows none of it: its models or files are missing in the game. The start's log has the mod's folder in `DM_ROMFS_OVERLAY` and no `DM_AOC_OVERLAY_<index>` line.
+- **Cause:** the importer gives files to an add-on only when their folder is named after the add-on's title ID (`ModStore.addOnIndex`). Any other mod is files of the game, laid over `rom`, which the game does not read the DLC's content from.
+- **Fix:** **Apply files to** under the mod (`dev.peanuts.settings.ModsSection`) names one of the game's add-ons. It is kept as `add_on` in the mod's `mod.json`, and the mod's `romfs` then goes into `DM_AOC_OVERLAY_<index>` in place of `DM_ROMFS_OVERLAY` (`ModStore.enabledRomfsDirs`, `enabledAddOnRomfsDirs`). Without a choice there is no such key and nothing changes. A code mod's files stay the game's.
+- **Check:** the log of the run has `fs mount <name>: add-on content <index> reads <the mod's folder> first`.
+- **Found on:** [Breath of the Wild](../../games/01007EF00011E000/README.md) 1.6.0 with Second Wind, whose DLC files were a mod of their own: set to DLC 1, all of its models loaded on an AYN Thor (Android 13, Turnip T31v2).
+
 ## Input
 
 ### Controller disconnect between style and player lookup
