@@ -249,7 +249,13 @@ public final class UpdatePage extends Activity {
         return c;
     }
 
-    private static String version(Offer o) { return dev.peanuts.update.Shown.offer(o.version, BuildConfig.VERSION_NAME) + (o.beta ? " (beta)" : ""); }
+    /** An offered version as the screens say it: the release, and "Patch" beside it when it differs from this app only in the hotfix number */
+    static String offered(String v) {
+        String s = dev.peanuts.update.Shown.version(v);
+        return dev.peanuts.update.Shown.patch(v, BuildConfig.VERSION_NAME) ? PUi.joined(s, "Patch").toString() : s;
+    }
+
+    private static String version(Offer o) { return offered(o.version) + (o.beta ? " (beta)" : ""); }
 
     private static String have() { return "You have " + dev.peanuts.update.Shown.version(BuildConfig.VERSION_NAME) + (Updates.runningBeta() ? ", a beta." : "."); }
 
@@ -301,10 +307,10 @@ public final class UpdatePage extends Activity {
                 break;
             case FOUND:
                 if (wide) words("Version " + version(o), facts(o));   // else the card over the notes says it
-                buttons(main("Update", () -> Updates.download(this, false)), other("Later", this::finish), other("Skip " + dev.peanuts.update.Shown.offer(o.version, BuildConfig.VERSION_NAME), () -> { Updates.skip(this); finish(); }));
+                buttons(main("Update", () -> Updates.download(this, false)), other("Later", this::finish), other("Skip " + offered(o.version), () -> { Updates.skip(this); finish(); }));
                 break;
             case RUNNING:
-                words("Downloading " + dev.peanuts.update.Shown.offer(o.version, BuildConfig.VERSION_NAME), null);
+                words("Downloading " + offered(o.version), null);
                 progress();
                 PUi.add(state, PUi.small(this, "You can leave this page. The download goes on while the app is open."), 10);
                 buttons(other("Pause", Updates::pause));
@@ -316,7 +322,7 @@ public final class UpdatePage extends Activity {
                 buttons(main("Go on", () -> Updates.download(this, false)), other("Delete download", () -> Updates.discard(this)));
                 break;
             case READY:
-                words("Downloaded and checked", "Android asks once. Then the app closes, and the next start is " + dev.peanuts.update.Shown.offer(o.version, BuildConfig.VERSION_NAME) + ".");
+                words("Downloaded and checked", "Android asks once. Then the app closes, and the next start is " + offered(o.version) + ".");
                 buttons(main("Install", () -> Updates.install(this)), other("Later", this::finish));
                 break;
             case INSTALLING:
@@ -436,11 +442,11 @@ public final class UpdatePage extends Activity {
                 e.text = (o.beta ? "A beta: it becomes a full release after about a day. " : "") + "Downloads " + Problem.mb(o.apk.size) + " and checks the file. Android then asks once before it installs. Nothing is installed without your yes.";
                 break;
             case RUNNING:
-                e.title = "Downloading " + dev.peanuts.update.Shown.offer(o.version, BuildConfig.VERSION_NAME);
+                e.title = "Downloading " + offered(o.version);
                 e.value = Updates.done() * 100 / Math.max(1, Updates.total()) + " %";
                 e.text = "If the app or the network closes, the download goes on from here next time. The file is checked before Android gets it.";
                 break;
-            case READY: e.title = "Install " + dev.peanuts.update.Shown.offer(o.version, BuildConfig.VERSION_NAME); e.text = "Games, builds, saves, mods and settings stay. The app closes, and the next start is the new version."; break;
+            case READY: e.title = "Install " + offered(o.version); e.text = "Games, builds, saves, mods and settings stay. The app closes, and the next start is the new version."; break;
             case FAILED: e.title = p.why.title; e.text = p.text; break;
             case PAUSED: e.title = "Paused"; e.text = "What is downloaded is kept, also when you close the app."; break;
             case INSTALLING: e.title = "Android asks you"; e.text = "Confirm the installation there. Nothing is installed without your yes."; break;

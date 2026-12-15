@@ -44,10 +44,11 @@ public final class UpdateJvmTest {
         eq("0.2.2-rc1", Shown.version("0.2.2.1-rc1"), "a suffix stays");
         eq("0.1-bringup", Shown.version("0.1-bringup"), "no version");
         eq(null, Shown.version(null), "null");
-        eq("0.2.2 \u00b7 Patch", Shown.offer("0.2.2.1", "0.2.2"), "0.2.2.1 offered to 0.2.2");
-        eq("0.2.2 \u00b7 Patch", Shown.offer("0.2.2.2", "0.2.2.1"), "the next hotfix");
-        eq("0.2.3", Shown.offer("0.2.3", "0.2.2.1"), "a release over a hotfix");
-        eq("0.2.2", Shown.offer("0.2.2.1", "0.2.1"), "a hotfix offered to the release before");
+        eq(true, Shown.patch("0.2.2.1", "0.2.2"), "0.2.2.1 offered to 0.2.2");
+        eq(true, Shown.patch("0.2.2.2", "0.2.2.1"), "the next hotfix");
+        eq(false, Shown.patch("0.2.3", "0.2.2.1"), "a release over a hotfix");
+        eq(false, Shown.patch("0.2.2.1", "0.2.1"), "a hotfix offered to the release before");
+        eq(false, Shown.patch("0.2.2", "0.2.2"), "the same version");
     }
 
     // ---- a release server that can be cut, lied about and taken away
