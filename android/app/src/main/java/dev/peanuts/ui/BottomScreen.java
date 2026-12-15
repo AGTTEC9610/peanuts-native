@@ -532,6 +532,8 @@ public final class BottomScreen {
                 if (x == popsOf) { popsOf = null; pops = null; }
                 if (x != owner) return;
                 launch = null; UI.removeCallbacks(launchEnd); UI.removeCallbacks(launchStuck); UI.removeCallbacks(launchDialog);
+                if (pendingCard != null) { UI.removeCallbacks(pendingCard); pendingCard = null; }
+                if (pendingExplain != null) { UI.removeCallbacks(pendingExplain); pendingExplain = null; }
                 dismiss();
                 if (dm != null && displays != null) { try { dm.unregisterDisplayListener(displays); } catch (RuntimeException ignored) { } }
                 dm = null; displays = null; owner = null; openSettings = null; card = null; focused = null; building = null; explain = null; started = resumed = false;

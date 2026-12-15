@@ -89,7 +89,7 @@ public final class BackgroundFlow {
 
     private static double[] clocked(View v, float speedX, float speedY) {
         if (!CLOCK.contains(v)) return null;
-        if (ValueAnimator.areAnimatorsEnabled()) phase = AnimationUtils.currentAnimationTimeMillis() / 1000.0;
+        if (ValueAnimator.areAnimatorsEnabled() && Backdrop.moves(v)) phase = AnimationUtils.currentAnimationTimeMillis() / 1000.0;
         float density = v.getResources().getDisplayMetrics().density;
         return new double[] {phase * speedX * density, phase * speedY * density};
     }

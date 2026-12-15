@@ -83,7 +83,7 @@ final class LazyGrid implements ViewTreeObserver.OnPreDrawListener {
         stopped = true;
         ViewTreeObserver cur = page != null ? page.getViewTreeObserver() : null;
         if (cur != null && cur.isAlive()) cur.removeOnPreDrawListener(this);
-        if (vto != null && vto.isAlive()) vto.removeOnPreDrawListener(this);
+        if (vto != null && vto != cur && vto.isAlive()) vto.removeOnPreDrawListener(this);
     }
 
     @Override public boolean onPreDraw() {

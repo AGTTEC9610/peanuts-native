@@ -688,9 +688,6 @@ public final class BottomPanel extends Presentation {
         if (tile.width != side) { tile.width = side; tile.height = side; cardTile.setLayoutParams(tile); }
         setLine(cardTogetherLine, cardTogetherLine, together ? PlayTogetherCard.line(dev.peanuts.local.LdnGames.tested(k.titleId)) : null);
         setLine(cardNearby, cardNearby, together ? CardRooms.line(k.titleId) : null);
-        cardBox.setAlpha(1f);
-        cardBox.setTranslationX(0f);
-        cardBox.setTranslationY(0f);
     }
 
     /** A cover's art landed after its card showed */
