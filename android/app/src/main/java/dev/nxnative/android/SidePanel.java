@@ -823,7 +823,7 @@ final class SidePanel extends FrameLayout {
                     cb.setChecked(Prefs.gameOption(act, game(), opt.env));
                     cb.setOnCheckedChangeListener((b, on) -> {
                         Prefs.gameOption(act, game(), opt.env, on);
-                        if (opt.hasImplies()) build();
+                        if (opt.hasImplies()) restyle(0);
                     });
                 }
                 box.addView(cb);

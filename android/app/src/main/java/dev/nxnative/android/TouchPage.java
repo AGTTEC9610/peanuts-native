@@ -553,8 +553,8 @@ public final class TouchPage extends Activity {
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 if (w != null) { failed("The file was not imported", "It could not be kept on this device (" + w + ")."); return; }
-                refresh();
                 dev.peanuts.ui.Toasts.makeText(this, b.layout == null ? "Skin imported and in use" : "Layout imported", android.widget.Toast.LENGTH_SHORT).show();
+                recreate();
             });
         }, "controls-import").start();
     }

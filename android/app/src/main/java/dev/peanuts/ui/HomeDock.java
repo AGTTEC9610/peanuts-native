@@ -240,7 +240,10 @@ final class HomeDock extends FrameLayout {
         this.typed = typed;
         this.closed = closed;
         finding = true;
-        away(false);
+        bar.animate().cancel();
+        away = false;
+        bar.setTranslationY(0);
+        bar.setAlpha(1f);
         bar.setVisibility(GONE);
         field.setVisibility(VISIBLE);
         if (Motion.on()) { field.setAlpha(0f); field.setScaleX(0.92f); field.animate().alpha(1f).scaleX(1f).setDuration(Motion.ENTER).setInterpolator(Motion.OUT); }

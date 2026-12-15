@@ -92,7 +92,7 @@
     </style>
     <style name="PeanutsParts.PagesStill" parent="@android:style/Animation.Activity">
         <item name="android:activityOpenEnterAnimation">@anim/peanuts_fade_in</item>
-        <item name="android:activityOpenExitAnimation">@anim/peanuts_hold</item>
+        <item name="android:activityOpenExitAnimation">@anim/peanuts_hold_in</item>
         <item name="android:activityCloseEnterAnimation">@anim/peanuts_hold</item>
         <item name="android:activityCloseExitAnimation">@anim/peanuts_fade_out</item>
     </style>

@@ -245,7 +245,10 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         Lift l = lift;
         View m = mover();
         if (l == null || m == null) { endLift(); return; }
-        if (!l.measured && !measure(l, m)) { endLift(); return; }
+        if (!l.measured) {
+            if (getWidth() <= 0 || m.getWidth() <= 0) return;   // wait for the first laid-out frame before measuring
+            if (!measure(l, m)) { endLift(); return; }
+        }
         float d = getResources().getDisplayMetrics().density;
         LaunchPose p = LaunchPose.at(SystemClock.uptimeMillis() - l.at, l.from, l.restX, l.restY, l.restSize, l.restRadius, d, !Motion.on());
         float s = p.size / l.restSize;
