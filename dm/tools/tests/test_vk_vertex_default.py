@@ -44,6 +44,9 @@ static vka_span g_zero = {11, 0, 0}, g_vdef = {22, 64, 0};
 #define VKA_VIN_CVT 16
 static VkFormat vin_format(int f, int want, int *changed, int *retype, int *cvt) { (void)f; (void)want; (void)changed; (void)retype; (void)cvt; return VK_FORMAT_R8G8B8A8_UNORM; }
 static uint64_t vka_gpu_addr_run(uint64_t a, uint64_t n, VkBuffer *b, VkDeviceSize *o) { *b = 33; *o = a; return n; }
+typedef struct { uint64_t seg, sparse; } vka_gmem_gen_t;   // vka.h: the placement generation a cached vertex buffer range was resolved in
+static vka_gmem_gen_t vka_gmem_gen(void) { return (vka_gmem_gen_t){1, 1}; }
+static int vka_gmem_gen_eq(vka_gmem_gen_t x, vka_gmem_gen_t y) { return x.seg == y.seg && x.sparse == y.sparse; }
 static struct { VkBuffer b; VkDeviceSize o, sz; } bound[64]; static uint32_t nbound;
 static void bind_vb(VkCommandBuffer cb, uint32_t first, uint32_t n, const VkBuffer *b, const VkDeviceSize *o, const VkDeviceSize *s, const void *st) {
     (void)cb; (void)st; for (uint32_t i = 0; i < n; i++) { bound[first + i].b = b[i]; bound[first + i].o = o[i]; bound[first + i].sz = s[i]; nbound++; } }
@@ -103,7 +106,7 @@ class VertexDefault(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             c = Path(td, 't.c'); exe = Path(td, 't')
             c.write_text(PRELUDE + words + body + MAIN)
-            r = subprocess.run(['cc', '-std=c11', '-Wall', '-Wno-unused-function', '-Wno-unused-variable', '-I', str(REPO), str(c), '-o', str(exe)],
+            r = subprocess.run(['cc', '-std=gnu11', '-Wall', '-Wno-unused-function', '-Wno-unused-variable', '-I', str(REPO), str(c), '-o', str(exe)],
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             r = subprocess.run([str(exe)], capture_output=True, text=True)
