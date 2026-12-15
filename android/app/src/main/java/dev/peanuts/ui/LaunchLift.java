@@ -44,7 +44,6 @@ public final class LaunchLift {
     private static Activity home;
     private static StartCover layer;
     private static View hidden;
-    private static float hiddenAlpha;
     private static boolean marks, paused;
     private static Application.ActivityLifecycleCallbacks watch;
 
@@ -96,8 +95,13 @@ public final class LaunchLift {
 
         marks = smooth;
         layer = StartCover.layer(launcher, armedId, armedName, new StartCover.Lift(now, new LaunchPose.From(from[0], from[1], from[2], from[3], from[4]), screen[0], screen[1]), smooth);
+        FocusGlide.hideNow(decor);   // the decor's overlay draws above the lift layer: hide the focus ring immediately while the game starts
         ((ViewGroup) decor).addView(layer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        if (Motion.on()) { hidden = tile; hiddenAlpha = tile.getAlpha(); tile.setAlpha(0f); }   // the cover travels in the layer now
+        if (Motion.on()) {
+            View hide = tile.getParent() instanceof FrameLayout ? (View) tile.getParent() : tile;   // hide tile, focus ring and badges together while the cover lifts
+            hidden = hide;
+            hide.setAlpha(0f);
+        }
         home = launcher;
         paused = false;
         watch = new Watch(launcher);
@@ -120,6 +124,9 @@ public final class LaunchLift {
     /** Motion.launched: this start has its own window animation */
     static boolean active(Activity a) { return layer != null && home == a; }
 
+    /** FocusGlide: true while a lift layer covers this window's decor */
+    static boolean activeDecor(View decor) { return layer != null && home != null && home.getWindow() != null && home.getWindow().getDecorView() == decor; }
+
     /** The game's start screen (StartCover.add): where its cover comes from and when, from the intent; null when the start did not lift Home's cover */
     static StartCover.Lift from(Intent i) {
         if (i == null || !i.hasExtra(EXTRA_AT)) return null;
@@ -139,11 +146,16 @@ public final class LaunchLift {
         if (l != null && l.getParent() instanceof ViewGroup) ((ViewGroup) l.getParent()).removeView(l);
         View t = hidden;
         hidden = null;
-        if (t != null) t.setAlpha(hiddenAlpha);
+        if (t != null) t.setAlpha(1f);
         Activity h = home;
         home = null;
         if (h != null && watch != null) h.unregisterActivityLifecycleCallbacks(watch);
         watch = null;
+        if (h != null && !h.isFinishing() && h.getWindow() != null && ThemeParts.glides(h)) {
+            View decor = h.getWindow().getDecorView();
+            View focused = decor.findFocus();
+            if (focused != null && !focused.isInTouchMode()) FocusGlide.follow(decor, focused);
+        }
     }
 
     private static final class Watch implements Application.ActivityLifecycleCallbacks {

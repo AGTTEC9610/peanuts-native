@@ -53,6 +53,14 @@ final class HomeDock extends FrameLayout {
         return d;
     }
 
+    /** Back / B while portrait Find is open: closes the search bar instead of exiting Home */
+    static boolean onBack(android.app.Activity a) {
+        if (a == null || a.getWindow() == null) return false;
+        View v = a.getWindow().getDecorView().findViewWithTag(TAG);
+        if (v instanceof HomeDock && ((HomeDock) v).finding()) { ((HomeDock) v).close(); return true; }
+        return false;
+    }
+
     /** The frame's dock if it has one */
     static HomeDock of(FrameLayout frame) {
         View v = frame == null ? null : frame.findViewWithTag(TAG);

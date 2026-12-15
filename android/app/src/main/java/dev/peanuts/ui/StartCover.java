@@ -213,6 +213,8 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         if (!marks) { peanut.setAlpha(0f); if (title != null) title.setAlpha(0f); }
         if (lift != null) {   // nothing of the start screen before its first pose (Home's layer: only the cover, over its tile)
             if (home) ground.setAlpha(0f);
+            View m = mover();
+            if (m != null) m.setAlpha(0f);
             peanut.setAlpha(0f);
             if (title != null) title.setAlpha(0f);
         }
