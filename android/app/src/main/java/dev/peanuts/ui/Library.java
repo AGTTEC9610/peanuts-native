@@ -2214,7 +2214,7 @@ public final class Library {
         }
         playTimes = next;
         for (Map.Entry<String, dev.peanuts.launch.PlayLedger.Entry> e : playTimes.entrySet()) BottomScreen.playTime(e.getKey(), e.getValue());
-        if (changed && box != null && box.isAttachedToWindow()) render();
+        if (changed && played == null && box != null && box.isAttachedToWindow()) render();   // when played != null, onActivityResumed runs refresh immediately after
     }
 
     /** The title's play time for the bottom screen's card, null when the game was never played with this app */

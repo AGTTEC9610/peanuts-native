@@ -86,11 +86,16 @@ public final class ThemePage extends Activity {
         PUi.add(content, grid, 12);
         TextView hint = PUi.small(this, "A tap uses the theme at once; Custom opens its own page. Classic is the app's own look.");
         PUi.add(content, hint, 12);
+        View glassRowView = glassCard instanceof ViewGroup && ((ViewGroup) glassCard).getChildCount() > 0 ? ((ViewGroup) glassCard).getChildAt(0) : glassCard;
         if (getIntent().getBooleanExtra("focus_glass", false)) {
-            View glassRowView = glassCard instanceof ViewGroup && ((ViewGroup) glassCard).getChildCount() > 0 ? ((ViewGroup) glassCard).getChildAt(0) : glassCard;
+            getIntent().removeExtra("focus_glass");
             glassRowView.setFocusedByDefault(true);
             focusGlassView = glassRowView;
-        } else if (first != null && getIntent().getBooleanExtra(CHANGED, false)) first.setFocusedByDefault(true);
+        } else if (first != null && getIntent().getBooleanExtra(CHANGED, false)) {
+            first.setFocusedByDefault(true);
+        } else {
+            glassRowView.setFocusedByDefault(true);
+        }
         watchFocus();
         if (getIntent().getBooleanExtra(OPEN_CUSTOM, false)) {   // Custom was just chosen: its page comes up over this one, in its look
             getIntent().removeExtra(OPEN_CUSTOM);
@@ -103,9 +108,7 @@ public final class ThemePage extends Activity {
         if (hasFocus && focusGlassView != null) {
             View v = focusGlassView;
             focusGlassView = null;
-            v.setFocusableInTouchMode(true);
-            v.requestFocus();
-            v.setFocusableInTouchMode(false);
+            if (!v.isInTouchMode()) v.requestFocus();
         }
     }
 

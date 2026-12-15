@@ -151,7 +151,7 @@ public final class LaunchLift {
         home = null;
         if (h != null && watch != null) h.unregisterActivityLifecycleCallbacks(watch);
         watch = null;
-        if (h != null && !h.isFinishing() && h.getWindow() != null && ThemeParts.glides(h)) {
+        if (h != null && !h.isFinishing() && !h.isDestroyed() && h.getWindow() != null && ThemeParts.glides(h)) {
             View decor = h.getWindow().getDecorView();
             View focused = decor.findFocus();
             if (focused != null && !focused.isInTouchMode()) FocusGlide.follow(decor, focused);
