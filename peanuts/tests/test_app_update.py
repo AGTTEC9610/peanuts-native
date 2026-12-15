@@ -16,7 +16,7 @@ TEST = APP / 'jvmtest/java/dev/peanuts/update/UpdateJvmTest.java'
 class Jvm(unittest.TestCase):
     def test_jvm(self):
         with tempfile.TemporaryDirectory(prefix='appupdate_') as t:
-            c = subprocess.run(['javac', '-encoding', 'UTF-8', '-Xlint:all', '-Werror', '-d', t] + [str(UPDATE / f'{n}.java') for n in ('Problem', 'ApkDownload', 'ApkCheck', 'HttpWeb')]
+            c = subprocess.run(['javac', '-encoding', 'UTF-8', '-Xlint:all', '-Werror', '-d', t] + [str(UPDATE / f'{n}.java') for n in ('Problem', 'ApkDownload', 'ApkCheck', 'HttpWeb', 'Shown')]
                                + [str(TEST)], capture_output=True, text=True)
             self.assertEqual(c.returncode, 0, c.stderr)
             r = subprocess.run(['java', '-Djava.io.tmpdir=' + t, '-cp', t, 'dev.peanuts.update.UpdateJvmTest'], capture_output=True, text=True, timeout=120)

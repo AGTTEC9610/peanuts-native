@@ -36,7 +36,7 @@ final class UpdateHint {
             Offer o = Updates.offer();
             if (o != null) {
                 b.word.setText(word());
-                b.setContentDescription("Update " + o.version + ". " + line());
+                b.setContentDescription("Update " + dev.peanuts.update.Shown.offer(o.version, dev.nxnative.android.BuildConfig.VERSION_NAME) + ". " + line());
             }
         });
         return b;
@@ -55,7 +55,7 @@ final class UpdateHint {
     static String line() {
         Offer o = Updates.offer();
         if (o == null) return "";
-        String v = "Version " + o.version + (o.beta ? " (beta)" : ""), part = Math.round(Updates.done() / 1048576.0) + " of " + Problem.mb(Updates.total());
+        String v = "Version " + dev.peanuts.update.Shown.offer(o.version, dev.nxnative.android.BuildConfig.VERSION_NAME) + (o.beta ? " (beta)" : ""), part = Math.round(Updates.done() / 1048576.0) + " of " + Problem.mb(Updates.total());
         switch (Updates.phase()) {
             case RUNNING: return v + ", downloading, " + part;
             case PAUSED: return v + ", paused at " + part;
