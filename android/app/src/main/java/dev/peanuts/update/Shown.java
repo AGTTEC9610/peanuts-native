@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 
 /**
  * A hotfix release (0.2.2.1) is the same release as 0.2.2 with a fix: the screens say 0.2.2, and the update page, offering 0.2.2.1 to an app on 0.2.2, says
- * "0.2.2 · Patch". The full version stays where it is read back: logs, build logs, reports, the update check (UpdateCheck) and the release tags.
+ * "0.2.2" with a middle dot and "Patch". The full version stays where it is read back: logs, build logs, reports, the update check (UpdateCheck) and the release tags.
  */
 public final class Shown {
     private Shown() { }
@@ -20,9 +20,9 @@ public final class Shown {
         return m.find() ? m.replaceAll("$1") : text;
     }
 
-    /** An offered version beside the one installed: "0.2.2 · Patch" when they differ only in the hotfix number, else the offered version as shown */
+    /** An offered version beside the one installed: "0.2.2", a middle dot and "Patch" when they differ only in the hotfix number, else the offered version as shown */
     public static String offer(String offered, String installed) {
         String o = version(offered);
-        return offered != null && !offered.equals(installed) && o.equals(version(installed)) ? o + " · Patch" : o;
+        return offered != null && !offered.equals(installed) && o.equals(version(installed)) ? o + " \u00b7 Patch" : o;
     }
 }
