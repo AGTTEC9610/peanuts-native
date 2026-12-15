@@ -283,7 +283,7 @@ final class Motion {
         a.setInterpolator(LINEAR);
         boolean[] cancelled = {false};
         a.addListener(new AnimatorListenerAdapter() {
-            @Override public void onAnimationCancel(Animator x) { cancelled[0] = true; }
+            @Override public void onAnimationCancel(Animator x) { cancelled[0] = true; tile.setTextColor(ink); }   // the tile is bound again: its letter as it was, not half faded
             @Override public void onAnimationEnd(Animator x) {
                 coverFades--;
                 running.remove(x);
