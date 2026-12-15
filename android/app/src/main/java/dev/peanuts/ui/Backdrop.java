@@ -47,9 +47,10 @@ public final class Backdrop {
         float[] f = BackgroundFlow.place(v);
         float ox = 0, oy = 0, fw = w / d, fh = h / d, hz = fh * 0.56f;
         if (f != null) { ox = f[0]; oy = f[1]; fw = f[2]; fh = f[3]; hz = f[4] * HORIZON_ON_TOP; }
+        double t = BackgroundFlow.ms(v) / 1000.0;   // Home's backgrounds stand still while idle (Ambient) or under reduced motion
         double[] at = DRAWN.get(v);
-        if (at == null) { at = new double[2]; DRAWN.put(v, at); }
-        double t = moves(v) ? BackgroundFlow.ms(v) / 1000.0 : at[0];   // Home's backgrounds stand still while idle (Ambient) or under reduced motion
+        if (at == null) { at = new double[] {t, 0}; DRAWN.put(v, at); }
+        if (!moves(v)) t = at[0];
         at[0] = t;
         at[1] = SystemClock.uptimeMillis();
         paint(c, v.getContext(), k, ox, oy, fw, fh, hz, w / d, h / d, d, t);
