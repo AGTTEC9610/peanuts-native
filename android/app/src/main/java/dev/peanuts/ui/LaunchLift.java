@@ -44,6 +44,7 @@ public final class LaunchLift {
     private static Activity home;
     private static StartCover layer;
     private static View hidden;
+    private static float hiddenAlpha;
     private static boolean marks, paused;
     private static Application.ActivityLifecycleCallbacks watch;
 
@@ -100,6 +101,7 @@ public final class LaunchLift {
         if (Motion.on()) {
             View hide = tile.getParent() instanceof FrameLayout ? (View) tile.getParent() : tile;   // hide tile, focus ring and badges together while the cover lifts
             hidden = hide;
+            hiddenAlpha = hide.getAlpha();
             hide.setAlpha(0f);
         }
         home = launcher;
@@ -146,7 +148,7 @@ public final class LaunchLift {
         if (l != null && l.getParent() instanceof ViewGroup) ((ViewGroup) l.getParent()).removeView(l);
         View t = hidden;
         hidden = null;
-        if (t != null) t.setAlpha(1f);
+        if (t != null) t.setAlpha(hiddenAlpha);
         Activity h = home;
         home = null;
         if (h != null && watch != null) h.unregisterActivityLifecycleCallbacks(watch);
