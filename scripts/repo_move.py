@@ -1541,15 +1541,25 @@ def rebase(branch, onto='upstream/dev'):
         # renames, and left every file only the branch has where it was, with the old names in it. A plain rebase leaves them there too
         there, had = ls_tree(onto), [s for s, c in done if c]
         stray = sorted(p for p in ls_tree(branch) if p not in there and last_place(p, had) != p)
+        # the branch's last commit from before the day, when the new dev was merged into it (and not it into dev)
+        was = next((c for c in git('rev-list', '--first-parent', '-n', '200', branch).split()
+                    if subprocess.run(['git', 'merge-base', '--is-ancestor', done[0][1], c]).returncode), None) if had else None
+        merged = was and subprocess.run(['git', 'merge-base', '--is-ancestor', was, onto]).returncode != 0
         if stray:
-            was = next((c for c in git('rev-list', '--first-parent', '-n', '200', branch).split()
-                        if subprocess.run(['git', 'merge-base', '--is-ancestor', done[0][1], c]).returncode), None)
-            merged = was and subprocess.run(['git', 'merge-base', '--is-ancestor', was, onto]).returncode != 0
             print('%s has the new dev in it already, and %d of its own files are still at places the day moved:\n  %s%s' % (
                 branch, len(stray), '\n  '.join('%s  (now: %s)' % (p, last_place(p, had)) for p in stray[:20]),
                 '\n  and %d more' % (len(stray) - 20) if len(stray) > 20 else ''))
-            print(('Carry it as it was before it merged the new dev: git branch %s-before %s; python3 scripts/repo_move.py rebase %s-before %s'
-                   % (branch, was[:12], branch, onto)) if merged else 'Move them by hand (git mv), and read their text for old paths and names.')
+        elif merged:   # it only changes files dev has: git carried those edits by its renames, with every line the branch adds as written
+            print('%s merged the new dev into commits made before the day: git moved its edits to the files\' new places, but the lines it adds'
+                  ' are as they were written, old paths and names in them (a package, a ../ path, a script\'s name).' % branch)
+        if merged:
+            later = int(git('rev-list', '--count', '--no-merges', was + '..' + branch, '^' + onto))
+            print('Carry it as it was before it merged the new dev: git branch %s-before %s; python3 scripts/repo_move.py rebase %s-before %s%s'
+                  % (branch, was[:12], branch, onto, '' if not later else '\nThe %d commits made after that merge are not in %s-before: pick them'
+                     ' onto the result by hand (git cherry-pick), and read them for old paths and names.' % (later, branch)))
+            return 1
+        if stray:
+            print('Move them by hand (git mv), and read their text for old paths and names.')
             return 1
         print('%s and %s are on the same side of every step: a plain git rebase does' % (branch, onto))
         return 0
