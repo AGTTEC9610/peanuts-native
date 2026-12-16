@@ -1,7 +1,7 @@
 # Contributors
 
-<!-- Written by peanuts/scripts/credits.py from peanuts/contributors.tsv and the game catalog. To add someone, or something: a row in
-contributors.tsv, then run the script. A game needs no row, its contributor is in peanuts/games.tsv. -->
+<!-- Written by scripts/credits.py from release/contributors.tsv and the game catalog. To add someone, or something: a row in
+contributors.tsv, then run the script. A game needs no row, its contributor is in release/games.tsv. -->
 
 Everyone who brought code, games and tools to Peanuts Native, with what they made. The README has the same list under
 [Credits](../../README.md#credits-and-license). What they made is also listed [by feature](#features).
@@ -368,7 +368,7 @@ Everyone who brought code, games and tools to Peanuts Native, with what they mad
 
 - **Brought to Peanuts Native:** Ori and the Blind Forest: Definitive Edition
 - **Graphics:** Shader keys of copied programs and blending that keeps no NaN (Ori and the Will of the Wisps). (#914, #1211)
-- **Tools:** bananative.ps1 hands a whole word to the tool. (#1633)
+- **Tools:** peanuts-packer.ps1 hands a whole word to the tool. (#1633)
 - **Games:** Ori and the Will of the Wisps starts on Qualcomm's driver and no longer crashes at the start, with a host lock a game's own code lacks. (#1212, #1213)
 - **Graphics:** Compute shaders that pin a subgroup size no longer crash Qualcomm's driver. (#2705)
 
