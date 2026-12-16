@@ -4,6 +4,7 @@ Building, testing and changing the app, its games and its kits. How a change get
 
 | Page | Covers |
 |---|---|
+| [carrying-a-pull-request.md](carrying-a-pull-request.md) | A branch made before the repository move: carrying it to the new layout with `scripts/repo_move.py` |
 | [NEW-GAME.md](NEW-GAME.md) | A Switch 1 game with no profile yet: from the survey to a profile that builds and plays |
 | [FPS-METHODS.md](FPS-METHODS.md) | The methods games with FPS support use, and which profile rows each takes |
 | [BUILD-KITS.md](BUILD-KITS.md) | Build kits and mod kits: what a kit holds, its versions, signing, and making and checking kits |
