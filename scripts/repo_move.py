@@ -1536,6 +1536,13 @@ def rebase(branch, onto='upstream/dev'):
     over = git('rev-parse', onto + '^{tree}').strip()
     index = os.path.join(tempfile.mkdtemp(prefix='repo-move-'), 'index')
     picks, pr_paths = [], set()
+    early = steps[:steps.index(LAYOUT_STEP)] if LAYOUT_STEP in steps else steps   # the steps before the layout step
+    if LAYOUT_STEP in steps:
+        # the tree the layout step reads relative paths against, as apply and verify give it theirs: <onto> right before that step, and the
+        # pull request's own files where the steps before it put them. Without it no ../ path is carried, and a carried file differs from
+        # <onto>'s in every such line: a conflict beside it, and the pull request's own ../ paths left as they were
+        own = [p for p in git('diff', '--name-only', '-z', '--no-renames', base, tip).split('\0') if p]
+        layout_tree(list(ls_tree(dict(done)[LAYOUT_STEP] + '^')) + [last_place(p, early) for p in own])
     for c in commits:
         touched = [p for p in git('diff-tree', '-r', '-z', '--no-renames', '--no-commit-id', '--name-only', c + '^', c).split('\0') if p]
         pr_paths.update(touched)
