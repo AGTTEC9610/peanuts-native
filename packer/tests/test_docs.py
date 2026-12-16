@@ -245,7 +245,7 @@ BESIDE = {
 }
 # Old paths installed apps open: each stays as one line linking the moved page
 # Pages installed 0.2.x apps open by their old path (errors.tsv and log_rules.tsv rows, About's notices): one line that links the new place
-STUBS = {'android/README.md': 'app/README.md', 'android/NOTICE.md': 'app/NOTICE.md', 'dm/third_party/README.md': 'third_party/README.md'}
+STUBS = {'android/README.md': 'app/README.md', 'android/NOTICE.md': 'app/NOTICE.md', 'dm/third_party/README.md': 'third_party/README.md'}   # legacy link
 
 
 def tracked(root=REPO, *paths):
