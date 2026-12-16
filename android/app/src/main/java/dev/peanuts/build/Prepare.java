@@ -143,6 +143,13 @@ final class Prepare {
                 existing = null;   // another format or damaged: a new job replaces it
             }
         }
+        File otherPack = existing == null ? null : Upstream.jobPack(existing);
+        if (otherPack != null && OtherApp.foreign(otherPack.getPath(), c.getPackageName())) {   // another app's unfinished build beside the game files
+            log("prepare: the unfinished build beside the game files is " + OtherApp.owner(otherPack.getPath()) + "'s (pack " + otherPack
+                    + "): this app cannot write its pack, so it starts its own build");
+            existing = null;
+            anyBuild = false;   // its Try anyway was that app's player's choice
+        }
         long firstRead = existing == null ? -1 : updatedOf(existing);   // job.json's "updated" as this run first read it: a job the packer still holds from then is not this run's
         // The game file was imported again since the job's pack was made (BuildService's import marked it: PackNote). The old job says nothing about the new
         // file: it is left below, and its Try anyway with it, unless the version itself needed that (had). Without this a job that finished without the DLC's
