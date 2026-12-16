@@ -1379,7 +1379,12 @@ def climb_warnings(files, exists):
     out = []
     for n, new, o, old in files:
         if o and o != n and old is not None:
-            out += ['warning: ' + p for p in climb_problems(o, n, old, new)]
+            if layout_place(o) == n:   # moved by the layout step: checked as verify checks that step (its own map; a listed fix is on purpose)
+                if n not in {e[0] for e in LAYOUT_EXTRA}:
+                    out += ['warning: ' + p for p in (py_lookup_problems(o, n, old, new) if o.endswith('.py')
+                                                      else climb_problems(o, n, old, new, layout_place))]
+            else:
+                out += ['warning: ' + p for p in climb_problems(o, n, old, new)]
             continue
         for i, c, text in climbs(new):
             at = landing(n, c)
@@ -1474,14 +1479,18 @@ def verify(step, old_ref, new_ref, report=None):
     return 1 if problems else 0
 
 
-def carry(path, mode, data, steps):
-    """A file of a commit made before the steps, as the steps make it: (its path after them, its bytes)"""
+def carry(path, mode, data, steps, used=None):
+    """A file of a commit made before the steps, as the steps make it: (its path after them, its bytes); used collects the listed fixes that
+    applied to it, as (the step's name, the fix's number)"""
     for s in steps:
         new = s.place(path)
         if mode == '120000':
             data = s.link(data.decode('utf-8', 'surrogateescape'), path, new).encode('utf-8', 'surrogateescape')
         elif not (s.frozen(path) or s.frozen(new)) and is_text(data):
-            data = s.fix_text(data, path, new)
+            fixes = set()
+            data = s.fix_text(data, path, new, fixes)
+            if used is not None:
+                used.update((s.name, i) for i in fixes)
         path = new
     return path, data
 
@@ -1550,9 +1559,10 @@ def rebase(branch, onto='upstream/dev'):
             for p in touched:
                 if p.startswith('peanuts/') and new_place(p) == p:
                     print('%s: %s has no place in the move (a new folder under peanuts/?): it stays where it is; move it by hand' % (c[:9], p))
-        sides = []
+        sides, fixes = [], []
         for ref in (c + '^', c):
             have = {}
+            fixes.append({})
             for e in (git('ls-tree', '-z', ref, '--', *touched).split('\0') if touched else []):
                 if e:
                     meta, p = e.split('\t', 1)
@@ -1566,11 +1576,17 @@ def rebase(branch, onto='upstream/dev'):
                     files[last_place(p, steps)] = None
                     continue
                 mode, sha = have[p]
-                new, out = carry(p, mode, data[sha], steps)
+                new, out = carry(p, mode, data[sha], steps, fixes[-1].setdefault(p, set()))
                 if out != data[sha]:
                     sha = subprocess.run(['git', 'hash-object', '-w', '--stdin'], input=out, check=True, stdout=subprocess.PIPE).stdout.decode().strip()
                 files[new] = (mode, sha)
             sides.append(tree_with(over, files, index))
+        for p in touched:   # a listed fix finds its old text before the commit and not after it: the commit's line wins, without the fix
+            for name, i in sorted(fixes[0].get(p, set()) - fixes[1].get(p, set())) if p in fixes[1] else ():
+                old = step_of(name).extra[i][1]
+                print('warning: %s changes text in %s that a listed fix of the step %s rewrites (%r): the fix is not in the result; write'
+                      ' that place for the new layout by hand  (check it before you push)'
+                      % (c[:9], last_place(p, steps), name, (old.pattern if hasattr(old, 'pattern') else old)[:80]))
         meta = git('log', '-1', '--format=%an%x00%ae%x00%ad%x00%B', '--date=raw', c).split('\0', 3)
         env = dict(os.environ, GIT_AUTHOR_NAME=meta[0], GIT_AUTHOR_EMAIL=meta[1], GIT_AUTHOR_DATE=meta[2])
         before = subprocess.run(['git', 'commit-tree', sides[0], '-p', onto, '-m', 'before ' + c], check=True, stdout=subprocess.PIPE,
@@ -1583,11 +1599,17 @@ def rebase(branch, onto='upstream/dev'):
         print('A commit needs a hand: resolve, `git add`, `git cherry-pick --continue`. %s is unchanged.' % branch)
         return r.returncode
     print('%s-moved: %d commits on %s. Compare with: git range-diff %s..%s %s..%s-moved' % (branch, len(picks), onto, base, branch, onto, branch))
-    files = []   # the pull request's files as they are now, each with its text before the day (the branch's own), for verify's climb check
+    # the pull request's files as they are now, each with its place and text right before the step that moved it, for that step's check of
+    # the lookups that start at the file (verify's): the branch's own for a file the move step moved, carried up to the layout step for one
+    # that step moved
+    files = []
     for p in sorted(pr_paths):
         n = last_place(p, steps)
         if has('HEAD', n) and is_text(git('show', 'HEAD:' + n).encode('utf-8', 'surrogateescape')):
-            files.append((n, git('show', 'HEAD:' + n), p, git('show', '%s:%s' % (tip, p)) if has(tip, p) else None))
+            o, old = p, git('show', '%s:%s' % (tip, p)).encode('utf-8', 'surrogateescape') if has(tip, p) else None
+            if old is not None and LAYOUT_STEP in steps and LAYOUT_STEP.place(last_place(p, early)) != last_place(p, early):
+                o, old = carry(p, '100644', old, early)
+            files.append((n, git('show', 'HEAD:' + n), o, old.decode('utf-8', 'surrogateescape') if old is not None else None))
     for w in climb_warnings(files, lambda folder: has('HEAD', folder)):
         print(w + '  (check it before you push)')
     print('Then, with the pull request\'s owner\'s OK: git push --force-with-lease <remote> %s-moved:%s' % (branch, branch))
