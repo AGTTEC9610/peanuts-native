@@ -1572,8 +1572,14 @@ def rebase(branch, onto='upstream/dev'):
     # a branch with merges of dev in it: its commits are replayed without them, as git rebase does. What a merge itself settled or fixed is in
     # no commit, so the replay asks for it again (a conflict) or, worse, goes on without it. Both are said, with the way round
     merges = git('rev-list', '--merges', base + '..' + tip).split()
+    # the one commit is made by whoever runs this: its author is named when the branch has one, so a maintainer who carries a contributor's
+    # branch keeps the credit; and the result goes to the pull request's own branch, not to one named after the -flat copy
+    authors = sorted(set(git('log', '--no-merges', '--format=%an <%ae>', base + '..' + tip).splitlines()))
     flat = ('The short way, as one commit (a landing squashes a pull request anyway): git checkout -b %s-flat %s; git merge --squash %s;'
-            ' git commit; then run this on %s-flat.' % (branch, pre[:12], branch, branch))
+            ' git commit%s; git switch --detach %s; python3 scripts/repo_move.py rebase %s-flat %s; and push that result to the pull request\'s'
+            ' own branch: git push --force-with-lease <remote> %s-flat-moved:%s'
+            % (branch, pre[:12], branch, ' --author="%s"' % authors[0] if len(authors) == 1 and '"' not in authors[0] else
+               ' (its commits have %d authors: name the others in Co-authored-by lines)' % len(authors), onto, branch, onto, branch, branch))
     if base != pre or merges:   # each commit merged three ways onto the one before, as git rebase does, without touching the checkout (git 2.40+)
         whole = subprocess.run(['git', 'merge-tree', '--write-tree', pre, tip], stdout=subprocess.PIPE)   # the branch merged into <pre> whole
         # a branch with merges that does not merge into <pre> as a whole: the replay cannot be checked against the branch's files, and a
@@ -1714,7 +1720,10 @@ def rebase(branch, onto='upstream/dev'):
                 if line in was and line not in there and any(OWN_TAIL.match(line[m.end():]) for rx, count in CLIMB_ANCHORS for m in rx.finditer(line)):
                     print('note: %s:%d is the pull request\'s own lookup from the file\'s place, which moved (%s -> %s), and no rule rewrote'
                           ' it: %s  (check it before you push)' % (n, i, o, n, line.strip()[:120]))
-    print('Then, with the pull request\'s owner\'s OK: git push --force-with-lease <remote> %s-moved:%s' % (branch, branch))
+    # the one-commit copy <name>-flat of a branch with merges goes to the pull request's own branch <name>
+    target = branch[:-len('-flat')] if branch.endswith('-flat') and subprocess.run(
+        ['git', 'show-ref', '-q', '--verify', 'refs/heads/' + branch[:-len('-flat')]]).returncode == 0 else branch
+    print('Then, with the pull request\'s owner\'s OK: git push --force-with-lease <remote> %s-moved:%s' % (branch, target))
     return 0
 
 
