@@ -1633,6 +1633,15 @@ def rebase(branch, onto='upstream/dev'):
             files.append((n, git('show', 'HEAD:' + n), o, old.decode('utf-8', 'surrogateescape') if old is not None else None))
     for w in climb_warnings(files, lambda folder: has('HEAD', folder)):
         print(w + '  (check it before you push)')
+    # the pull request's own lookups from a file's place, in a file the day moved: the rules read the forms the tree had, and a form of the
+    # pull request's own (Path(os.path.dirname(__file__)).parents[1] / 'gfx') is carried as written. Each such line is named once
+    for n, new, o, old in files:
+        if o and o != n:
+            there = set(git('show', '%s:%s' % (onto, n)).splitlines()) if has(onto, n) else set()
+            for i, line in enumerate(new.splitlines(), 1):
+                if line not in there and any(rx.search(line) for rx, count in CLIMB_ANCHORS):
+                    print('note: %s:%d is the pull request\'s own lookup from the file\'s place, which moved (%s -> %s): %s  (check it before'
+                          ' you push)' % (n, i, o, n, line.strip()[:120]))
     print('Then, with the pull request\'s owner\'s OK: git push --force-with-lease <remote> %s-moved:%s' % (branch, branch))
     return 0
 
