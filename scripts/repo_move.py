@@ -1149,7 +1149,8 @@ def docs_tree():
          "STUBS = {'peanuts/docs/FAQ.md': 'peanuts-docs/players/faq/README.md'}\n",
          "# Old paths kept as a one-line page that links the moved page: none\nSTUBS = {}\n"),
         ('peanuts-docs/STYLE.md', 'The old path gets no stub, except\n  the paths installed apps open (below).\n', 'The old path gets no stub.\n'),
-        ('peanuts-docs/STYLE.md', re.compile(r'\n## Paths installed apps open\n.*\Z', re.S), ''),
+        # that section alone, up to the next heading: a section a pull request adds after it stays (rebase)
+        ('peanuts-docs/STYLE.md', re.compile(r'\n## Paths installed apps open\n.*?(?=\n## |\Z)', re.S), ''),
     ])
     EXTRA[:] = [e for e in EXTRA if e[0] != 'scripts/credits.py']
     root = {'docs/AGENTS.md': 'AGENTS.md', 'docs/CONTRIBUTING.md': 'CONTRIBUTING.md'}
@@ -1653,8 +1654,10 @@ def rebase(branch, onto='upstream/dev'):
                     sha = subprocess.run(['git', 'hash-object', '-w', '--stdin'], input=out, check=True, stdout=subprocess.PIPE).stdout.decode().strip()
                 files[new] = (mode, sha)
             sides.append(tree_with(over, files, index))
-        if sides[0] == sides[1]:   # carried, the commit changes nothing: the day made the same change (a listed fix). cherry-pick --empty=drop
-            print('%s is in the new dev already (the day made the same change): dropped, as a rebase drops it' % c[:9])   # stops at such a commit
+        if sides[0] == sides[1]:   # carried, the commit changes nothing: the day made the same change (a listed fix), or a listed fix
+            # rewrites the very place it changes. cherry-pick --empty=drop stops at such a commit. Not said to be in the new dev: only read
+            print('%s changes nothing once it is carried (the day made the same change, or rewrote the place it changes): dropped. Read it'
+                  ' once to see nothing of it is missing: git show %s' % (c[:9], c[:9]))
             continue
         for p in touched:   # a listed fix finds its old text before the commit and not after it: the commit's line wins, without the fix
             for name, i in sorted(fixes[0].get(p, set()) - fixes[1].get(p, set())) if p in fixes[1] else ():
@@ -1686,7 +1689,7 @@ def rebase(branch, onto='upstream/dev'):
     made = int(git('rev-list', '--count', onto + '..HEAD'))   # what is left of them: a change the new dev has already is dropped
     print('%s-moved: %d commits on %s. Compare with: git range-diff %s..%s %s..%s-moved' % (branch, made, onto, base, branch, onto, branch))
     if not made:
-        print('Nothing of %s is left to carry: the new dev has all of it.' % branch)
+        print('Nothing of %s is left to carry: no commit of it changes anything on %s.' % (branch, onto))
         return 0
     # the pull request's files as they are now, each with its place and text right before the step that moved it, for that step's check of
     # the lookups that start at the file (verify's): the branch's own for a file the move step moved, carried up to the layout step for one
