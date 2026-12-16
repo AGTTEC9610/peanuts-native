@@ -1565,15 +1565,26 @@ def rebase(branch, onto='upstream/dev'):
             ' git commit; then run this on %s-flat.' % (branch, pre[:12], branch, branch))
     if base != pre or merges:   # each commit merged three ways onto the one before, as git rebase does, without touching the checkout (git 2.40+)
         whole = subprocess.run(['git', 'merge-tree', '--write-tree', pre, tip], stdout=subprocess.PIPE)   # the branch merged into <pre> whole
+        # a branch with merges that does not merge into <pre> as a whole: the replay cannot be checked against the branch's files, and a
+        # git rebase would drop what the merges settled or fixed without a word. The conflict is settled in one more merge, in the old layout
+        merge_first = ('%s has %d merge commits and conflicts with %s, dev as it was before the day: settle that in the old layout with one'
+                       ' more merge, not a rebase (a rebase drops what the merges settled or fixed): git checkout %s; git merge %s; then run this'
+                       ' again from a checkout of %s. %s is unchanged.' % (branch, len(merges), pre[:12], branch, pre[:12], onto, branch))
         cur = pre
         for c in git('rev-list', '--reverse', '--no-merges', base + '..' + tip).split():
             r = subprocess.run(['git', 'merge-tree', '--write-tree', '--merge-base=' + c + '^', cur, c], stdout=subprocess.PIPE)
             if r.returncode:
                 print('\n'.join(l for l in r.stdout.decode('utf-8', 'replace').splitlines() if l.startswith('CONFLICT')))
-                print('%s does not rebase cleanly onto %s, the last commit before the day (%s): run `git rebase %s %s`, resolve, then run this'
-                      ' again. %s is unchanged.' % (branch, pre[:12], c[:12], pre[:12], branch, branch))
-                if whole.returncode == 0:
-                    print('As a whole it merges into %s without a conflict; only its commits do not replay one by one. %s' % (pre[:12], flat))
+                if merges and whole.returncode:
+                    print(merge_first)
+                elif merges:   # no git rebase for it: that drops what its merges settled, and nothing would say so afterwards
+                    print('%s does not replay commit by commit onto %s, the last commit before the day (%s), though as a whole it merges into'
+                          ' it without a conflict: its merges settled that. %s is unchanged. %s' % (branch, pre[:12], c[:12], branch, flat))
+                else:
+                    print('%s does not rebase cleanly onto %s, the last commit before the day (%s): run `git rebase %s %s`, resolve, then run'
+                          ' this again from a checkout of %s. %s is unchanged.' % (branch, pre[:12], c[:12], pre[:12], branch, onto, branch))
+                    if whole.returncode == 0:
+                        print('As a whole it merges into %s without a conflict; only its commits do not replay one by one. %s' % (pre[:12], flat))
                 return 1
             tree = r.stdout.decode().split()[0]
             if tree == git('rev-parse', cur + '^{tree}').strip():
@@ -1582,7 +1593,11 @@ def rebase(branch, onto='upstream/dev'):
             env = dict(os.environ, GIT_AUTHOR_NAME=meta[0], GIT_AUTHOR_EMAIL=meta[1], GIT_AUTHOR_DATE=meta[2])
             cur = subprocess.run(['git', 'commit-tree', tree, '-p', cur], input=meta[3].encode('utf-8', 'surrogateescape'), check=True,
                                  stdout=subprocess.PIPE, env=env).stdout.decode().strip()
-        if merges and whole.returncode == 0 and whole.stdout.decode().split()[0] != git('rev-parse', cur + '^{tree}').strip():
+        if merges and whole.returncode:   # its commits replay, yet the branch as a whole conflicts: something of it is only in a merge
+            print('\n'.join(l for l in whole.stdout.decode('utf-8', 'replace').splitlines() if l.startswith('CONFLICT')))
+            print(merge_first)
+            return 1
+        if merges and whole.stdout.decode().split()[0] != git('rev-parse', cur + '^{tree}').strip():
             print('%s has %d merge commits, and they hold changes of their own (a conflict settled, a fix made while merging): its other commits'
                   ' replayed one by one do not give the branch\'s files, so carrying them would lose those changes. %s is unchanged. %s'
                   % (branch, len(merges), branch, flat))
