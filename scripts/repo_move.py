@@ -1323,6 +1323,8 @@ CLIMB_ANCHORS = [
     (re.compile(r'\$\{0:A((?::h)+)\}'), lambda m: m.group(1).count(':h')),
     (re.compile(r'%~dp0((?:\.\.\\)*)'), lambda m: 1 + m.group(1).count('..')),
 ]
+# what follows a lookup that goes on from the file's own folder: .parent, .parents[n], / 'name', , 'name' or /.. after its closing parentheses
+OWN_TAIL = re.compile(r'''[)"'\s]*(?:\.parents?\b|/\s*['"]|,\s*['"]|/\.\.)''')
 CLIMB_TAIL = re.compile(r'''^[)"\s]*(?:,\s*((?:['"]\.\.['"]\s*,?\s*)*))?(?:['"]?((?:/?\.\.(?=/|['"\s)]|$))+))?''')
 
 
@@ -1556,7 +1558,13 @@ def rebase(branch, onto='upstream/dev'):
     # detection; only the day's own commits are carried by the rules
     pre = git('rev-parse', dict(done)[steps[0]] + '^').strip()
     tip = git('rev-parse', branch).strip()
-    if base != pre:   # each commit merged three ways onto the one before, as git rebase does, without touching the checkout (git 2.40+)
+    # a branch with merges of dev in it: its commits are replayed without them, as git rebase does. What a merge itself settled or fixed is in
+    # no commit, so the replay asks for it again (a conflict) or, worse, goes on without it. Both are said, with the way round
+    merges = git('rev-list', '--merges', base + '..' + tip).split()
+    flat = ('The short way, as one commit (a landing squashes a pull request anyway): git checkout -b %s-flat %s; git merge --squash %s;'
+            ' git commit; then run this on %s-flat.' % (branch, pre[:12], branch, branch))
+    if base != pre or merges:   # each commit merged three ways onto the one before, as git rebase does, without touching the checkout (git 2.40+)
+        whole = subprocess.run(['git', 'merge-tree', '--write-tree', pre, tip], stdout=subprocess.PIPE)   # the branch merged into <pre> whole
         cur = pre
         for c in git('rev-list', '--reverse', '--no-merges', base + '..' + tip).split():
             r = subprocess.run(['git', 'merge-tree', '--write-tree', '--merge-base=' + c + '^', cur, c], stdout=subprocess.PIPE)
@@ -1564,11 +1572,8 @@ def rebase(branch, onto='upstream/dev'):
                 print('\n'.join(l for l in r.stdout.decode('utf-8', 'replace').splitlines() if l.startswith('CONFLICT')))
                 print('%s does not rebase cleanly onto %s, the last commit before the day (%s): run `git rebase %s %s`, resolve, then run this'
                       ' again. %s is unchanged.' % (branch, pre[:12], c[:12], pre[:12], branch, branch))
-                if subprocess.run(['git', 'merge-tree', '--write-tree', pre, tip], stdout=subprocess.DEVNULL).returncode == 0:
-                    # a branch with merges of dev in it: a rebase asks again for what those merges settled
-                    print('As a whole it merges into %s without a conflict; only its commits do not replay one by one. The short way, as one'
-                          ' commit (a landing squashes a pull request anyway): git checkout -b %s-flat %s; git merge --squash %s; git commit;'
-                          ' then run this on %s-flat.' % (pre[:12], branch, pre[:12], branch, branch))
+                if whole.returncode == 0:
+                    print('As a whole it merges into %s without a conflict; only its commits do not replay one by one. %s' % (pre[:12], flat))
                 return 1
             tree = r.stdout.decode().split()[0]
             if tree == git('rev-parse', cur + '^{tree}').strip():
@@ -1577,6 +1582,11 @@ def rebase(branch, onto='upstream/dev'):
             env = dict(os.environ, GIT_AUTHOR_NAME=meta[0], GIT_AUTHOR_EMAIL=meta[1], GIT_AUTHOR_DATE=meta[2])
             cur = subprocess.run(['git', 'commit-tree', tree, '-p', cur], input=meta[3].encode('utf-8', 'surrogateescape'), check=True,
                                  stdout=subprocess.PIPE, env=env).stdout.decode().strip()
+        if merges and whole.returncode == 0 and whole.stdout.decode().split()[0] != git('rev-parse', cur + '^{tree}').strip():
+            print('%s has %d merge commits, and they hold changes of their own (a conflict settled, a fix made while merging): its other commits'
+                  ' replayed one by one do not give the branch\'s files, so carrying them would lose those changes. %s is unchanged. %s'
+                  % (branch, len(merges), branch, flat))
+            return 1
         base, tip = pre, cur
     commits = git('rev-list', '--reverse', '--no-merges', base + '..' + tip).split()   # between <base> and <onto> now: the day's commits alone
     over = git('rev-parse', onto + '^{tree}').strip()
@@ -1662,14 +1672,15 @@ def rebase(branch, onto='upstream/dev'):
     for w in climb_warnings(files, lambda folder: has('HEAD', folder)):
         print(w + '  (check it before you push)')
     # the pull request's own lookups from a file's place, in a file the day moved: the rules read the forms the tree had, and a form of the
-    # pull request's own (Path(os.path.dirname(__file__)).parents[1] / 'gfx') is carried as written. Each such line is named once
+    # pull request's own (Path(os.path.dirname(__file__)).parents[1] / 'gfx') is carried as written. Each line that climbs or joins a path
+    # from the file's place, is the pull request's own and came through the step as it was written, is named once
     for n, new, o, old in files:
-        if o and o != n:
-            there = set(git('show', '%s:%s' % (onto, n)).splitlines()) if has(onto, n) else set()
+        if o and o != n and old is not None:
+            there, was = set(git('show', '%s:%s' % (onto, n)).splitlines()) if has(onto, n) else set(), set(old.splitlines())
             for i, line in enumerate(new.splitlines(), 1):
-                if line not in there and any(rx.search(line) for rx, count in CLIMB_ANCHORS):
-                    print('note: %s:%d is the pull request\'s own lookup from the file\'s place, which moved (%s -> %s): %s  (check it before'
-                          ' you push)' % (n, i, o, n, line.strip()[:120]))
+                if line in was and line not in there and any(OWN_TAIL.match(line[m.end():]) for rx, count in CLIMB_ANCHORS for m in rx.finditer(line)):
+                    print('note: %s:%d is the pull request\'s own lookup from the file\'s place, which moved (%s -> %s), and no rule rewrote'
+                          ' it: %s  (check it before you push)' % (n, i, o, n, line.strip()[:120]))
     print('Then, with the pull request\'s owner\'s OK: git push --force-with-lease <remote> %s-moved:%s' % (branch, branch))
     return 0
 
