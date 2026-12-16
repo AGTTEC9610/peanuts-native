@@ -52,7 +52,7 @@ The memory rows are the survey's, not a heap check: the game booted and played w
 ## Files and shaders
 
 - RomFS: 319 files, 3.50 GiB. Almost all of it is `Ghost/Content/Paks/`: `Ghost-Switch.pak` (63 MB) and the IoStore pair `Ghost-Switch.utoc` / `Ghost-Switch.ucas` (2.5 GB); the profile's `romfs_marker` is the `.ucas`.
-- The shaders are not loose: they sit in the two `ShaderArchive-*.ushaderbytecode` blobs the IoStore container holds, each shader stored or LZ4/Oodle-compressed. The split reads them through `uepak.py` once they are decoded: this build's Oodle is decoded with the ooz worker (`peanuts/.build/ooz/unoodle`, `DM_OODLE_OOZ`), and the decoded archives are reused through `DM_UE_DECODE`.
+- The shaders are not loose: they sit in the two `ShaderArchive-*.ushaderbytecode` blobs the IoStore container holds, each shader stored or LZ4/Oodle-compressed. The split reads them through `uepak.py` once they are decoded: this build's Oodle is decoded with the ooz worker (`.build/ooz/unoodle`, `DM_OODLE_OOZ`), and the decoded archives are reused through `DM_UE_DECODE`.
 - 19,563 shaders (8,402 vertex, 9,033 pixel, 2,128 compute) in 16,804 variation pairs, sources game 17,679 and global 1,884. `shader_files.tsv` has no rows: the split finds no shader in a RomFS file, every one is inside the archives.
 
 ## Open

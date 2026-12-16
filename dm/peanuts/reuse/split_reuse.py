@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # PEANUTS (issue #120): the shader split keeps, across builds, the scan result of every game file whose content did not change,
 # and scans only the others. dm/gfx/tools/shader_split.py's pooled() asks it before a scan (fill) and gives it the results after (store); see
-# peanuts/docs/INCREMENTAL-BUILD.md, "The split".
+# peanuts-docs/development/INCREMENTAL-BUILD.md, "The split".
 #
 # Why: the split scans every file of the profile's list (targeted) or of the RomFS (full) on every build, also an Import again or an added DLC that changes no file
 # (ACNH on an AYN Thor: 56 s of an Import again's 2 minutes; Donkey Kong Bananza 4 min 51 s; a full scan of a large game an hour and more). Its ScanCache keeps
@@ -148,7 +148,7 @@ class Context:
 
     def _siblings(self, path, nlg=False):
         """The digest of the files and folders beside path that a reader may open besides it, path itself among them; None when one has no hash. The readers
-        shader_split.py runs for a plain file job (peanuts/docs/INCREMENTAL-BUILD.md, "The split", names them) open that file alone, but two: scan_file_in and
+        shader_split.py runs for a plain file job (peanuts-docs/development/INCREMENTAL-BUILD.md, "The split", names them) open that file alone, but two: scan_file_in and
         direct_file read a '.data', '.patch', '.debug' or '.nxpc' file as empty when stem + '.dict' is there (the stem: the name without its last extension),
         and nlg_shaders, which takes a file by the Next Level Games index's magic (nlg, read by key), opens the path less five characters, as if it ended in '.dict',
         followed by '.patch' and each name the index lists. Such a name may lead into a folder ('/'), and for a name that does not end in '.dict' that path is not

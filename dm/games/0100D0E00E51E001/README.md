@@ -8,7 +8,7 @@ Hotline Miami as it ships in Hotline Miami Collection (`0100D0E00E51E000`), upda
 
 - **Android (AYN Odin 2, 2026-12-10), Turnip 27.0.0-R2:** plays at 60 fps: a new game, several levels, masks and a new gun unlocked. About 27.7 minutes, p50 16.65 ms, 0.06 % dropped, 1,565 MiB peak, game speed 1.000, no crash.
 - **Android (AYN Odin 2, 2026-12-04):** plays at 60 fps on Turnip T30 and on Qualcomm's driver 512.676, through the first few stages (a new mask unlocked). Turnip: about 12.6 minutes, p50 16.70 ms, 0.07 % dropped, 1,557 MiB peak; Qualcomm: about 5 minutes of play, p50 16.71 ms, 0.02 % dropped, 898 MiB peak. No crash. Game speed 0.997 (Turnip) and 0.998 (Qualcomm) from the host's check. Details in [Tested on Android](#tested-on-android).
-- **Smoke route** ([`smoke.tsv`](smoke.tsv)): an empty save, Start Game and the tutorial's seven lines of dialogue to the tutorial room, under the player's control. Run on the Odin 2 (Turnip T30) with `peanuts/scripts/device_smoke.py`: PASS.
+- **Smoke route** ([`smoke.tsv`](smoke.tsv)): an empty save, Start Game and the tutorial's seven lines of dialogue to the tutorial room, under the player's control. Run on the Odin 2 (Turnip T30) with `scripts/device_smoke.py`: PASS.
 
 ## What it needs
 
