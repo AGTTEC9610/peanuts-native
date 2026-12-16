@@ -242,10 +242,10 @@ BESIDE = {
     'app/src/main/java/dev/peanuts/ui/HOOKS.md': 'notes on the code beside them',
     'engine/peanuts/import/HOOKS.md': 'notes on the code beside them',
     'engine/peanuts/rt/PORT.md': "the companion runtime port's notes, beside its code",
-    'engine/gfx/nvn_metal_mapping.md': "the Metal backend's notes, beside its code",
 }
 # Old paths installed apps open: each stays as one line linking the moved page
-STUBS = {'android/README.md': 'app/README.md'}   # legacy link
+# Pages installed 0.2.x apps open by their old path (errors.tsv and log_rules.tsv rows, About's notices): one line that links the new place
+STUBS = {'android/README.md': 'app/README.md', 'android/NOTICE.md': 'app/NOTICE.md', 'dm/third_party/README.md': 'third_party/README.md'}
 
 
 def tracked(root=REPO, *paths):
