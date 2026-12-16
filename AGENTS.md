@@ -22,7 +22,7 @@ The project lives at `github.com/igawa6/peanuts-native`. Pull requests go to `de
 | `engine/peanuts` | the companion runtime, the importer, Peanuts Local, runtime profiles, shader reuse, the pack worker |
 | `games/<title ID>/` | each game's profile and its note; [games/README.md](games/README.md) has the keys and the games table |
 | `packer` | tools that agents and scripts call, with their tests (`packer/tests`) |
-| `engine/mods`, `dm/ios`, `third_party` | mod libraries; `ios_metal.py`, which the shader chain imports; vendored code |
+| `engine/mods`, `third_party` | mod libraries; vendored code |
 | `kits/` | the notes of every build kit and mod kit, and the signing key's public half |
 | `release/` | the lists a release is made from: games, release titles, contributors, seed checksums, gate numbers |
 | `scripts/` | every script a person runs: the PC packer (`peanuts-packer.*`), `pr_ready.py`, `check-publish.sh`, `kits.py` |
