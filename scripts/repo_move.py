@@ -31,6 +31,7 @@ Run it with Python 3.9+ from the repository's root. It reads and writes bytes, s
 import os
 import posixpath
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1563,6 +1564,11 @@ def rebase(branch, onto='upstream/dev'):
                 print('\n'.join(l for l in r.stdout.decode('utf-8', 'replace').splitlines() if l.startswith('CONFLICT')))
                 print('%s does not rebase cleanly onto %s, the last commit before the day (%s): run `git rebase %s %s`, resolve, then run this'
                       ' again. %s is unchanged.' % (branch, pre[:12], c[:12], pre[:12], branch, branch))
+                if subprocess.run(['git', 'merge-tree', '--write-tree', pre, tip], stdout=subprocess.DEVNULL).returncode == 0:
+                    # a branch with merges of dev in it: a rebase asks again for what those merges settled
+                    print('As a whole it merges into %s without a conflict; only its commits do not replay one by one. The short way, as one'
+                          ' commit (a landing squashes a pull request anyway): git checkout -b %s-flat %s; git merge --squash %s; git commit;'
+                          ' then run this on %s-flat.' % (pre[:12], branch, pre[:12], branch, branch))
                 return 1
             tree = r.stdout.decode().split()[0]
             if tree == git('rev-parse', cur + '^{tree}').strip():
@@ -1612,6 +1618,9 @@ def rebase(branch, onto='upstream/dev'):
                     sha = subprocess.run(['git', 'hash-object', '-w', '--stdin'], input=out, check=True, stdout=subprocess.PIPE).stdout.decode().strip()
                 files[new] = (mode, sha)
             sides.append(tree_with(over, files, index))
+        if sides[0] == sides[1]:   # carried, the commit changes nothing: the day made the same change (a listed fix). cherry-pick --empty=drop
+            print('%s is in the new dev already (the day made the same change): dropped, as a rebase drops it' % c[:9])   # stops at such a commit
+            continue
         for p in touched:   # a listed fix finds its old text before the commit and not after it: the commit's line wins, without the fix
             for name, i in sorted(fixes[0].get(p, set()) - fixes[1].get(p, set())) if p in fixes[1] else ():
                 old = step_of(name).extra[i][1]
@@ -1624,6 +1633,7 @@ def rebase(branch, onto='upstream/dev'):
                                 env=env).stdout.decode().strip()
         picks.append(subprocess.run(['git', 'commit-tree', sides[1], '-p', before], input=meta[3].encode('utf-8', 'surrogateescape'),
                                     check=True, stdout=subprocess.PIPE, env=env).stdout.decode().strip())
+    shutil.rmtree(os.path.dirname(index), ignore_errors=True)   # the scratch index, 0.8 MB a run
     git('checkout', '-q', '-b', branch + '-moved', onto)
     r = subprocess.run(['git', 'cherry-pick', '--empty=drop', *picks]) if picks else subprocess.CompletedProcess([], 0)   # as a rebase: a change dev has goes
     if r.returncode:
@@ -1633,7 +1643,11 @@ def rebase(branch, onto='upstream/dev'):
             return r.returncode
         print('A commit needs a hand: resolve, `git add`, `git cherry-pick --continue`. %s is unchanged.' % branch)
         return r.returncode
-    print('%s-moved: %d commits on %s. Compare with: git range-diff %s..%s %s..%s-moved' % (branch, len(picks), onto, base, branch, onto, branch))
+    made = int(git('rev-list', '--count', onto + '..HEAD'))   # what is left of them: a change the new dev has already is dropped
+    print('%s-moved: %d commits on %s. Compare with: git range-diff %s..%s %s..%s-moved' % (branch, made, onto, base, branch, onto, branch))
+    if not made:
+        print('Nothing of %s is left to carry: the new dev has all of it.' % branch)
+        return 0
     # the pull request's files as they are now, each with its place and text right before the step that moved it, for that step's check of
     # the lookups that start at the file (verify's): the branch's own for a file the move step moved, carried up to the layout step for one
     # that step moved
