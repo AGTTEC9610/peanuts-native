@@ -1526,8 +1526,8 @@ def rebase(branch, onto='upstream/dev'):
             sys.exit('no commit named %s%s. Nothing was changed.' % (ref, '' if ref == branch else ': fetch the new dev, or name it as the second'
                                                                     ' argument (for example origin/dev)'))
     if subprocess.run(['git', 'show-ref', '-q', '--verify', 'refs/heads/%s-moved' % branch]).returncode == 0:
-        sys.exit('%s-moved exists already, from an earlier run: delete it (git branch -D %s-moved) or rename it, then run this again.'
-                 ' Nothing was changed.' % (branch, branch))
+        sys.exit('%s-moved exists already, from an earlier run: delete it (git switch --detach %s; git branch -D %s-moved) or rename it, then'
+                 ' run this again. Nothing was changed.' % (branch, onto, branch))
     if git('status', '--porcelain', '--untracked-files=no').strip():
         sys.exit('the checkout has changes: commit them or set them aside, then run this again (the result is checked out as %s-moved).'
                  ' Nothing was changed.' % branch)
@@ -1669,12 +1669,17 @@ def rebase(branch, onto='upstream/dev'):
         picks.append(subprocess.run(['git', 'commit-tree', sides[1], '-p', before], input=meta[3].encode('utf-8', 'surrogateescape'),
                                     check=True, stdout=subprocess.PIPE, env=env).stdout.decode().strip())
     shutil.rmtree(os.path.dirname(index), ignore_errors=True)   # the scratch index, 0.8 MB a run
-    git('checkout', '-q', '-b', branch + '-moved', onto)
+    # --no-track: <onto> is mostly a remote's branch (upstream/dev), and the result must not take it as the branch a plain git push goes to
+    if subprocess.run(['git', 'checkout', '-q', '--no-track', '-b', branch + '-moved', onto]).returncode:
+        print('git could not check out %s (its message is above; a file of yours that git does not track is in the way of one %s has): move it'
+              ' away, then run this again. Nothing was changed.' % (onto, onto))
+        return 1
     r = subprocess.run(['git', 'cherry-pick', '--empty=drop', *picks]) if picks else subprocess.CompletedProcess([], 0)   # as a rebase: a change dev has goes
     if r.returncode:
         if subprocess.run(['git', 'rev-parse', '-q', '--verify', 'CHERRY_PICK_HEAD'], stdout=subprocess.DEVNULL).returncode:
-            print('git cherry-pick stopped before any commit (its message is above). %s is unchanged; delete %s-moved (git branch -D) before'
-                  ' running this again.' % (branch, branch))
+            going = os.path.exists(git('rev-parse', '--git-path', 'sequencer').strip())   # some commits were picked before it stopped
+            print('git cherry-pick stopped without a conflict to resolve (its message is above). %s is unchanged. To start again: %sgit switch'
+                  ' --detach %s; git branch -D %s-moved; then run this again.' % (branch, 'git cherry-pick --abort; ' if going else '', onto, branch))
             return r.returncode
         print('A commit needs a hand: resolve, `git add`, `git cherry-pick --continue`. %s is unchanged.' % branch)
         return r.returncode
