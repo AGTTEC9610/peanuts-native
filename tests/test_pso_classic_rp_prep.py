@@ -1,4 +1,4 @@
-"""Exercise classic-RP prep skip and miss logging in dm/gfx/vk_android/vka_pso.c."""
+"""Exercise classic-RP prep skip and miss logging in engine/gfx/vk_android/vka_pso.c."""
 from pathlib import Path
 import shutil
 import subprocess
@@ -238,7 +238,7 @@ int main(void) {
 class ClassicRpPrepTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('cc'), 'C compiler required')
     def test_classic_rp_skip_and_miss_note(self):
-        source = (ROOT / 'dm/gfx/vk_android/vka_pso.c').read_text()
+        source = (ROOT / 'engine/gfx/vk_android/vka_pso.c').read_text()
         p_prec = source.index('static uint64_t prec_hash(')
         p_pl = source.index('static int pl_add(', p_prec)
         p_slurp = source.index('static void *pl_slurp(', p_pl)
@@ -263,7 +263,7 @@ class ClassicRpPrepTests(unittest.TestCase):
             src, exe = path / 'test.c', path / 'test'
             src.write_text(c_src)
             subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror',
-                            '-Wno-parentheses', '-Wno-unused-function', '-I' + str(ROOT / 'dm/gfx/vk_android'),
+                            '-Wno-parentheses', '-Wno-unused-function', '-I' + str(ROOT / 'engine/gfx/vk_android'),
                             '-pthread', '-fsanitize=address,undefined', str(src), '-o', str(exe)], check=True)
             subprocess.run([str(exe)], cwd=td, check=True)
 

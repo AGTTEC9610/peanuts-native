@@ -195,7 +195,7 @@ int main(void) {
 
 
 def gradle_accepts(data: bytes) -> bool:
-    """Mirror android/app/build.gradle vk_programs.bin validation."""
+    """Mirror app/build.gradle vk_programs.bin validation."""
     n = len(data)
     has_v3_magic = n >= 8 and data[:8] == b'PNTPGRP3'
     is_v3 = has_v3_magic and n >= 16 and struct.unpack('<Q', data[8:16])[0] == 144 and (n - 16) % 144 == 0
@@ -206,7 +206,7 @@ def gradle_accepts(data: bytes) -> bool:
 class PsoLearnFormatTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('cc'), 'C compiler required')
     def test_pntpgrp3_c_logic(self):
-        source = (ROOT / 'dm/gfx/vk_android/vka_pso.c').read_text()
+        source = (ROOT / 'engine/gfx/vk_android/vka_pso.c').read_text()
         p_prec = source.index('static uint64_t prec_hash(')
         p_lrec = source.index('static uint64_t lrec_hash(', p_prec)
         p_parse = source.index('static size_t plearn_parse(', p_lrec)
@@ -232,7 +232,7 @@ class PsoLearnFormatTests(unittest.TestCase):
             subprocess.run([str(exe)], cwd=td, check=True)
 
     def test_build_gradle_vk_programs_validation(self):
-        gradle = (ROOT / 'android/app/build.gradle').read_text()
+        gradle = (ROOT / 'app/build.gradle').read_text()
         self.assertIn("PNTPGRP3", gradle)
         self.assertIn("144L", gradle)
         self.assertTrue(gradle_accepts(b'\0' * 64))

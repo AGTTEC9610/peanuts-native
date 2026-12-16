@@ -1,0 +1,3 @@
+# Tools digests (packer/dmsh_chain.py tools_digest) whose translated shaders were shown byte-identical to an earlier DMSH_CHAIN version.
+# Columns: tools_digest<TAB>dmsh_chain_version<TAB>evidence
+b6b9f3509076	077302b21a05	B-layout folder move (dm/ -> engine/, games/, packer/, third_party/; dmsh_xlate.csproj frozen with Directory.Build.props/targets): full Mario Kart 8 Deluxe (0100152000022000, v1507328, 29,651 of 29,785 shaders, 34,803 modules, DMSH_VK_REQUIRE_ALL=0, DMSH_VK_ZSTD_LEVEL=3, native libdmsh_spvn) build on Linux reproduced cbe3ef255d8a byte-identically

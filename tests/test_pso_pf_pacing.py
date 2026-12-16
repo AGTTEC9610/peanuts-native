@@ -190,7 +190,7 @@ int main(void) {
 class PsoPfPacingTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('cc'), 'C compiler required')
     def test_pf_drain_yield_and_pacing(self):
-        source = (ROOT / 'dm/gfx/vk_android/vka_pso.c').read_text()
+        source = (ROOT / 'engine/gfx/vk_android/vka_pso.c').read_text()
         p_prec = source.index('static uint64_t prec_hash(')
         p_pl = source.index('static int pl_add(', p_prec)
         p_slurp = source.index('static void *pl_slurp(', p_pl)

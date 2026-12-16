@@ -1,4 +1,4 @@
-"""android/app/src/main/java/dev/peanuts/build/OtherApp.java: Prepare does not resume an unfinished build another app left beside the game files, whose
+"""app/src/main/java/dev/peanuts/build/OtherApp.java: Prepare does not resume an unfinished build another app left beside the game files, whose
 pack is in that app's Android/data folder (2026-12-15: a PermissionError at "Converting the game's code"); it starts its own. OtherAppJvmTest on the JVM,
 skipped without a JDK."""
 import shutil
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-APP = REPO / 'android/app/src'
+APP = REPO / 'app/src'
 SRC = APP / 'main/java/dev/peanuts/build/OtherApp.java'
 TEST = APP / 'jvmtest/java/dev/peanuts/build/OtherAppJvmTest.java'
 PREPARE = APP / 'main/java/dev/peanuts/build/Prepare.java'
