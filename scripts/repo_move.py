@@ -1512,6 +1512,22 @@ def rebase(branch, onto='upstream/dev'):
     """Each commit of the branch becomes a pair of commits over <onto>'s tree: the files it touches as they were before it and after it, both
     carried through the steps (rules and listed fixes alike). Cherry-picking the second of each pair is then a three-way merge as in a plain
     rebase: a line the day changed near the commit's own lines is no conflict, only a real one is"""
+    # what would stop it half way, said before anything is made: an old git, a name that is no commit, a result branch from an earlier run,
+    # a checkout with changes (the result is checked out)
+    version = tuple(int(n) for n in re.findall(r'\d+', git('version'))[:2])
+    if version < (2, 45):
+        sys.exit('rebase needs git 2.45 or newer (cherry-pick --empty=drop, merge-tree --merge-base); this is git %d.%d. Nothing was changed.'
+                 % version)
+    for ref in (branch, onto):
+        if subprocess.run(['git', 'rev-parse', '-q', '--verify', ref + '^{commit}'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+            sys.exit('no commit named %s%s. Nothing was changed.' % (ref, '' if ref == branch else ': fetch the new dev, or name it as the second'
+                                                                    ' argument (for example origin/dev)'))
+    if subprocess.run(['git', 'show-ref', '-q', '--verify', 'refs/heads/%s-moved' % branch]).returncode == 0:
+        sys.exit('%s-moved exists already, from an earlier run: delete it (git branch -D %s-moved) or rename it, then run this again.'
+                 ' Nothing was changed.' % (branch, branch))
+    if git('status', '--porcelain', '--untracked-files=no').strip():
+        sys.exit('the checkout has changes: commit them or set them aside, then run this again (the result is checked out as %s-moved).'
+                 ' Nothing was changed.' % branch)
     base = git('merge-base', branch, onto).strip()
     # the steps <onto> has, each with the commit that made it (the last one to touch its marker), and of those the ones the branch's base
     # does not contain. Not by the marker in the base: a base older than a marker (peanuts_themes.xml came 2026-12-01) still needs the step
@@ -1530,6 +1546,7 @@ def rebase(branch, onto='upstream/dev'):
         for c in git('rev-list', '--reverse', '--no-merges', base + '..' + tip).split():
             r = subprocess.run(['git', 'merge-tree', '--write-tree', '--merge-base=' + c + '^', cur, c], stdout=subprocess.PIPE)
             if r.returncode:
+                print('\n'.join(l for l in r.stdout.decode('utf-8', 'replace').splitlines() if l.startswith('CONFLICT')))
                 print('%s does not rebase cleanly onto %s, the last commit before the day (%s): run `git rebase %s %s`, resolve, then run this'
                       ' again. %s is unchanged.' % (branch, pre[:12], c[:12], pre[:12], branch, branch))
                 return 1
@@ -1596,6 +1613,10 @@ def rebase(branch, onto='upstream/dev'):
     git('checkout', '-q', '-b', branch + '-moved', onto)
     r = subprocess.run(['git', 'cherry-pick', '--empty=drop', *picks]) if picks else subprocess.CompletedProcess([], 0)   # as a rebase: a change dev has goes
     if r.returncode:
+        if subprocess.run(['git', 'rev-parse', '-q', '--verify', 'CHERRY_PICK_HEAD'], stdout=subprocess.DEVNULL).returncode:
+            print('git cherry-pick stopped before any commit (its message is above). %s is unchanged; delete %s-moved (git branch -D) before'
+                  ' running this again.' % (branch, branch))
+            return r.returncode
         print('A commit needs a hand: resolve, `git add`, `git cherry-pick --continue`. %s is unchanged.' % branch)
         return r.returncode
     print('%s-moved: %d commits on %s. Compare with: git range-diff %s..%s %s..%s-moved' % (branch, len(picks), onto, base, branch, onto, branch))
@@ -1866,6 +1887,10 @@ def self_test():
 
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else ''
+    # every path the rules and git are given is named from the root: from a folder below it, rebase finds no step and says a plain rebase does
+    if cmd in ('apply', 'check', 'verify', 'rebase') and subprocess.run(['git', 'rev-parse', '--show-prefix'], stdout=subprocess.PIPE,
+                                                                       stderr=subprocess.DEVNULL).stdout.strip():
+        sys.exit('run it from the repository\'s root: python3 scripts/repo_move.py %s ...' % cmd)
     # the layout the rules work on: a tree with #2163's peanuts-docs/ (the checkout; verify's old commit; rebase's target)
     if (os.path.exists(DOCS_TREE) if cmd in ('apply', 'check') else has(sys.argv[3], DOCS_TREE) if cmd == 'verify' and len(sys.argv) > 3
             else has(sys.argv[3] if len(sys.argv) > 3 else 'upstream/dev', DOCS_TREE) if cmd == 'rebase' else False):
