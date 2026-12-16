@@ -110,10 +110,10 @@ EXTRA = [
     # Minor: remaining peanuts/docs/ and peanuts/ comments
     ('.github/CODEOWNERS', 'peanuts/docs/BUILD-KITS.md', 'peanuts-docs/development/BUILD-KITS.md'),
     ('dm/peanuts/reuse/split_reuse.py', 'peanuts/docs/INCREMENTAL-BUILD.md', 'peanuts-docs/development/INCREMENTAL-BUILD.md'),
-    ('CONTRIBUTING.md', '- `peanuts/` — companion packages, docs, tests, build/dev scripts.',
-     '- `kits/`, `scripts/`, `tests/`, `release/` — build kits, dev/CI scripts, tests, and release data.'),
-    ('PEANUTS.md', '   - `peanuts/` — companion packages, docs, tests, `scripts/`.',
-     '   - `kits/`, `scripts/`, `tests/`, `release/` — build kits, `scripts/`, tests, and release data.'),
+    ('CONTRIBUTING.md', '- `peanuts/` \u2014 companion packages, docs, tests, build/dev scripts.',
+     '- `kits/`, `scripts/`, `tests/`, `release/` \u2014 build kits, dev/CI scripts, tests, and release data.'),
+    ('PEANUTS.md', '   - `peanuts/` \u2014 companion packages, docs, tests, `scripts/`.',
+     '   - `kits/`, `scripts/`, `tests/`, `release/` \u2014 build kits, `scripts/`, tests, and release data.'),
 ]
 
 END = r'(?![\w-]|\.\w)'   # the name ends here (a full stop after it ends a sentence)
@@ -416,11 +416,11 @@ OVERLAY_EXTRA = [
     # what names the overlay as the look's source
     ('android/app/build.gradle', "   // PEANUTS: peanut icon/background overlay (a build type's res overrides main's by name)",
      "   // PEANUTS: the Peanuts app's clean launcher badge over variant-test's \"T\" (a build type's res overrides main's by name)"),
-    ('docs/AGENTS.md', "- `android/app/src/peanuts/` — the Peanuts flavor source set (icons, strings, manifest fragment); does not exist\n  upstream.\n",
-     "- `android/app/src/peanuts/` — the Peanuts app's clean launcher badge (a build type's resources, over the test app's \"T\"), and the\n"
+    ('docs/AGENTS.md', "- `android/app/src/peanuts/` \u2014 the Peanuts flavor source set (icons, strings, manifest fragment); does not exist\n  upstream.\n",
+     "- `android/app/src/peanuts/` \u2014 the Peanuts app's clean launcher badge (a build type's resources, over the test app's \"T\"), and the\n"
      "  rebrand's notes `BRANDING.md` and `HOOKS.md`. Every other resource is in `android/app/src/main/res/`.\n"),
-    ('docs/CONTRIBUTING.md', "- `android/app/src/peanuts/` — the Peanuts flavor source set (icons, strings, manifest fragment).\n",
-     "- `android/app/src/peanuts/` — the Peanuts app's clean launcher badge, and the rebrand's notes; every other resource is in\n"
+    ('docs/CONTRIBUTING.md', "- `android/app/src/peanuts/` \u2014 the Peanuts flavor source set (icons, strings, manifest fragment).\n",
+     "- `android/app/src/peanuts/` \u2014 the Peanuts app's clean launcher badge, and the rebrand's notes; every other resource is in\n"
      "  `android/app/src/main/res/`.\n"),
     ('android/app/src/main/java/dev/peanuts/ui/HOOKS.md', 'resources in `src/peanuts/res` found by name', 'resources in `src/main/res` found by name'),
     ('android/app/src/main/java/dev/peanuts/ui/LayoutChoice.java', "// Peanuts' res (src/peanuts/res): by name", "// Peanuts' res: by name"),
