@@ -1534,6 +1534,20 @@ def rebase(branch, onto='upstream/dev'):
     done = [(s, git('log', '-1', '--format=%H', onto, '--', s.marker).strip()) for s in STEPS if not has(onto, s.marker)]
     steps = [s for s, c in done if c and subprocess.run(['git', 'merge-base', '--is-ancestor', c, base]).returncode != 0]
     if not steps:
+        # a branch that merged the new dev before it was carried (GitHub's "Update branch", git merge): git moved what dev has by its
+        # renames, and left every file only the branch has where it was, with the old names in it. A plain rebase leaves them there too
+        there, had = ls_tree(onto), [s for s, c in done if c]
+        stray = sorted(p for p in ls_tree(branch) if p not in there and last_place(p, had) != p)
+        if stray:
+            was = next((c for c in git('rev-list', '--first-parent', '-n', '200', branch).split()
+                        if subprocess.run(['git', 'merge-base', '--is-ancestor', done[0][1], c]).returncode), None)
+            merged = was and subprocess.run(['git', 'merge-base', '--is-ancestor', was, onto]).returncode != 0
+            print('%s has the new dev in it already, and %d of its own files are still at places the day moved:\n  %s%s' % (
+                branch, len(stray), '\n  '.join('%s  (now: %s)' % (p, last_place(p, had)) for p in stray[:20]),
+                '\n  and %d more' % (len(stray) - 20) if len(stray) > 20 else ''))
+            print(('Carry it as it was before it merged the new dev: git branch %s-before %s; python3 scripts/repo_move.py rebase %s-before %s'
+                   % (branch, was[:12], branch, onto)) if merged else 'Move them by hand (git mv), and read their text for old paths and names.')
+            return 1
         print('%s and %s are on the same side of every step: a plain git rebase does' % (branch, onto))
         return 0
     print('steps to carry %s over: %s' % (branch, ', '.join(s.name for s in steps)))
