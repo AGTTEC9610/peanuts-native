@@ -77,3 +77,6 @@ push as above.
   in the pull request where it should go.
 - Dev tools moved from `packer/` to `tools/` after the layout move, and the tool does not know that move. A branch that edits one of
   them gets a conflict that names the file: make your change in the file under `tools/` and remove the one under `packer/`.
+- The shader container readers `packer/ssr_<name>.py` moved to `packer/formats/` after the layout move too. A branch that edits one
+  gets a conflict that names it: make your change in the file under `packer/formats/` and remove the one under `packer/`. A new reader
+  added at the old place still works, and the split prints a line saying to move it.

@@ -95,6 +95,9 @@ import nup
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../games')); import game as _game
 from profile_guess import glsl_sources
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import uepak
+# The readers (ssr_<name>.py) are in formats/. One still beside this file, their place before, is loaded too and is in the split's digest (digest_sources), with a line saying so
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'formats'))
+for _f in sorted(glob.glob(os.path.join(glob.escape(os.path.dirname(os.path.abspath(__file__))), 'ssr_*.py'))): print(f'shader_split: {os.path.basename(_f)} is beside shader_split.py, the old place of the readers: move it to packer/formats/', file=sys.stderr)
 import shader_readers   # the archive and container readers scan_file_in tries by magic (ssr_<name>.py beside this file)
 GAME = _game.load()   # the current game profile (DM_GAME, required): source group rules and the table header note
 # shader_groups is optional: without it every source is in the group "other" (group()). A profile of a game that draws through the Vulkan or OpenGL layer has none
@@ -5040,7 +5043,7 @@ def digest_sources():
     source groups, key skip; modules) and the profile's Python. Not its other tables: the split writes those (shader_map.tsv ...) or never reads them (README,
     c1_full.tsv, cb_extent.tsv, the shader build's tables); shader_facts_manual.tsv is merged into the outputs after the scan"""
     here = os.path.abspath(os.path.dirname(os.path.abspath(__file__)))
-    folders = [here] + [os.path.normpath(os.path.join(here, x)) for x in ('.', '../games', '../engine/peanuts')]   # engine/peanuts: nsp_romfs.py (romfs.py)
+    folders = [here] + [os.path.normpath(os.path.join(here, x)) for x in ('.', 'formats', '../games', '../engine/peanuts')]   # formats: the readers (ssr_<name>.py); engine/peanuts: nsp_romfs.py (romfs.py)
     out = list(import_closure(os.path.abspath(__file__), folders))
     prof = str(GAME.dir)
     out += [os.path.join(prof, f) for f in sorted(os.listdir(prof)) if f == 'game.tsv' or f.endswith('.py')]

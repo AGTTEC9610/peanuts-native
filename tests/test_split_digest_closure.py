@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-FOLDERS = [REPO / 'packer', REPO / 'packer', REPO / 'games', REPO / 'engine/peanuts']   # where digest_sources() resolves imports
+FOLDERS = [REPO / 'packer', REPO / 'packer/formats', REPO / 'games', REPO / 'engine/peanuts']   # where digest_sources() resolves imports
 EXEMPT = {'engine/peanuts/reuse/split_reuse.py': 'the reuse cache itself: its FORMAT string and its own source (own_sources) are hashed into every key it makes'}
 DYNAMIC = ('importlib', 'import_module', 'runpy', 'spec_from_file_location', 'exec(', 'eval(')
 ALLOWED_DYNAMIC = {('packer/split_pool.py', 'runpy'),   # runs shader_split itself, which is in the closure

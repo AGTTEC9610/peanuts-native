@@ -21,7 +21,7 @@ The project lives at `github.com/igawa6/peanuts-native`. Pull requests go to `de
 | `engine/gfx` | NVN on Vulkan, and the shader chain |
 | `engine/peanuts` | the companion runtime, the importer, Peanuts Local, runtime profiles, shader reuse, the pack worker |
 | `games/<title ID>/` | each game's profile and its note; [games/README.md](games/README.md) has the keys and the games table |
-| `packer` | the tools a build, a script or the phone runs, with the tool tests (`packer/tests`) |
+| `packer` | the tools a build, a script or the phone runs, with the tool tests (`packer/tests`); `packer/formats` holds the shader split's container readers (`ssr_<name>.py`) |
 | `tools/` | dev and diagnostic tools run by hand (`sdis.py`, `gpuprof.py`, `lint_python.py`); no Android build and no phone uses them |
 | `engine/mods`, `third_party` | mod libraries; vendored code |
 | `kits/` | the notes of every build kit and mod kit, and the signing key's public half |

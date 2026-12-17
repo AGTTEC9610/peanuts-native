@@ -159,14 +159,14 @@ class PrReady(unittest.TestCase):
     def test_shader_reader_module_beside_its_profile(self):
         """A reader of its own (ssr_<name>.py) and its line in the registry: the same warning, not an engine change"""
         self.profile_at_base()
-        self.write('packer/ssr_sample.py', 'MAGICS = ((0, b"SMPL"),)\n')
+        self.write('packer/formats/ssr_sample.py', 'MAGICS = ((0, b"SMPL"),)\n')
         self.write('packer/shader_readers.py', 'import ssr_sample\n')
         self.write('games/0100ACD0163D0000/game.tsv', 'option\tx\t1\n')
         self.write('games/0100ACD0163D0000/README.md', 'note\n')
         self.commit('a reader module and its profile')
         code, must, out = self.run_it()
         self.assertEqual(code, 0, out)
-        self.assertIn('split: packer/shader_readers.py, packer/ssr_sample.py with the profile', out)
+        self.assertIn('split: packer/formats/ssr_sample.py, packer/shader_readers.py with the profile', out)
 
     def test_binaries_owned_files_and_text(self):
         self.write('games/0100ACD0163D0000/vk_prewarm.bin', 'seed')

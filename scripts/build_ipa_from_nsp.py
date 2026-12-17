@@ -784,7 +784,7 @@ def reused(keyfile, key):   # the note the stage's last successful run wrote bes
 
 
 def tool_files(repo):   # what the shader stages run: packer' scripts and the lock of the translator's fingerprints, the profile reader, the iOS compile convention, the RomFS reader, the code module loader
-    return sorted((repo / 'packer').glob('*.py')) + [repo / p for p in ('packer/dmsh_chain.lock', 'games/game.py', 'packer/ios_metal.py', 'packer/romfs.py', 'packer/nso.py')]
+    return sorted((repo / 'packer').glob('*.py')) + sorted((repo / 'packer/formats').glob('*.py')) + [repo / p for p in ('packer/dmsh_chain.lock', 'games/game.py', 'packer/ios_metal.py', 'packer/romfs.py', 'packer/nso.py')]
 
 
 def python_tool_files(repo, entry, roots):   # transitive repository imports, including imports inside reader functions; unrelated tools are not inputs
@@ -1569,7 +1569,7 @@ def split_shaders(py, repo, roms, mains, pkg, env, logs, g, provisional=False, o
     names = ('shader_map.tsv', 'shader_facts.tsv', 'shader_pairs.tsv')
     PROG.stage('shader split', step='checking the inputs')   # then the count of files and archive ranges scanned (shader_split.py's progress lines); the package and tables come at the end
     kf, outputkf = pkg.with_name(pkg.name + '.key'), pkg.with_name(pkg.name + '.outputs.key')
-    inputs = [('files', python_tool_files(repo, 'packer/shader_split.py', ('packer', 'packer', 'games'))), bool(provisional), 'split-v2']
+    inputs = [('files', python_tool_files(repo, 'packer/shader_split.py', ('packer', 'packer/formats', 'games'))), bool(provisional), 'split-v2']
     for r, m in zip(roms, mains):
         inputs += [('files', [m] + [m.parent / n for n in g.words('modules', 'main') if n != 'main']), ('stat' if provisional else 'tree', r)]
         for setting, folder, pattern in (('DM_GLSLC_CAPTURE', 'glslc_capture', '*.glslc'), ('DM_UE_SHADERS', 'ue_shaders', '*.ushaderbytecode')):

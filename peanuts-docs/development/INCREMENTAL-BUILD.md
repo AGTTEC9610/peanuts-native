@@ -262,12 +262,12 @@ keeps, across builds, the result of every plain file job (`<PN_REUSE_DIR>/split/
 - the names and SHA-256s of the files and folders beside it whose name starts with its stem (the name without its last extension), and for a Next Level
   Games index those of every file its reader can open (below);
 - the job's direct-scan entry (its recorded containers, `DM_SPLIT_DIRECT`);
-- a common part: the tools' and the profile's sources (`digest_sources`: shader_split.py and the modules of packer, packer, games and engine/peanuts it imports, so a tool it never imports does not start the scan over), `split_reuse.py` itself and the `_nxyaz0` module (or none), Unity's common strings
+- a common part: the tools' and the profile's sources (`digest_sources`: shader_split.py and the modules of packer, packer/formats, games and engine/peanuts it imports, so a tool it never imports does not start the scan over), `split_reuse.py` itself and the `_nxyaz0` module (or none), Unity's common strings
   from main, the zstd dictionaries, `DM_SPLIT_SELECTED`, the split's environment and Python's version. Another common part (other tools, another main whose
   strings differ) starts the kept results over.
 
 The stem rule ("a file's reader opens nothing beside it but files whose name starts with its stem") was checked against every reader `shader_split.py`
-runs for a plain file job, `scan_file_in` and what it calls (the readers `shader_readers.py` lists, one `ssr_<name>.py` each), and `direct_file` for the
+runs for a plain file job, `scan_file_in` and what it calls (the readers `shader_readers.py` lists, one `packer/formats/ssr_<name>.py` each), and `direct_file` for the
 direct scan:
 
 - They read the file alone: VFS3 (`vfs3_members`), Koei Tecmo's IDRK / PDRK (`idrk_shaders`; a large container goes through a temporary file), DRPF

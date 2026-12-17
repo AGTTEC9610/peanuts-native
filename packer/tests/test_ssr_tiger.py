@@ -8,7 +8,7 @@ import types
 import unittest
 import zlib
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[1] / 'formats')]
 import ssr_tiger as t
 
 SS = types.SimpleNamespace(open=open, os=os)   # the split's romfs-aware open and os, for plain files

@@ -74,9 +74,10 @@ OWNED = re.compile(r'^(peanuts-docs/project/README\.github\.md|release/games\.(j
 EVERY_GAME = re.compile(r'^((?:engine/(?:host|gfx|peanuts)|third_party)/|app/host/|packer/(?!(?:tests|fuzz|rewriter_equiv)/|(?:advanced_|check_|docs_|env_switches|errors\.tsv|log_|scene_res)\b)|scripts/(peanuts-packer\.\w+|packer_env\.py|bench\.py|bug_report\.py|build_ipa_from_nsp\.py|cheat_anchor\.py|cheat_log_check\.py|dump_layout\.py|log_digest\.py|nsp_extract\.py|nup_meta\.py|optimize_android_shader\.py|pack_android\.py|pack_dump\.py|pack_gui\.py|push_romfs\.sh|regress\.py|wiki_games_table\.py|wiki_sync\.sh)$|app/.*\.(java|kt|gradle|kts)$)')
 FORMS_SCRIPT = 'scripts/issue_forms.py'   # writes .github/ISSUE_TEMPLATE/*.yml: a form changed together with it is its output, not a hand edit
 FORMS_MARK = f'# Written by {FORMS_SCRIPT}'
-# a new reader keyed on its own file magic lands beside its profile (#368, #580): a warning. Its own ssr_<name>.py and a line in shader_readers.py, or (before
+# a new reader keyed on its own file magic lands beside its profile (#368, #580): a warning. Its own packer/formats/ssr_<name>.py (or packer/ssr_<name>.py, the
+# readers' place before they moved) and a line in shader_readers.py, or (before
 # the registry) an edit of shader_split.py
-SPLIT_READERS = re.compile(r'^packer/(shader_split|shader_readers|ssr_[a-z0-9_]+)\.py$')
+SPLIT_READERS = re.compile(r'^packer/(shader_split|shader_readers|(?:formats/)?ssr_[a-z0-9_]+)\.py$')
 CAP_BYTES, CAP_ROWS = 10_000_000, 200_000
 WEB_FLOW = 'GitHub <noreply@github.com>'   # the committer of every commit made in GitHub's web editor
 TESTS = re.compile(r'(^|/)tests?/|(^|/)test_[^/]*\.py$|Test\.(java|kt)$|_test\.(c|cc|cpp)$')

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""packer/shader_readers.py, the shader split's reader registry: every ssr_<name>.py beside it is in its ORDER, each reader claims magics (or an archive job's
+"""packer/shader_readers.py, the shader split's reader registry: every ssr_<name>.py of packer/formats (and one still beside it, the place before) is in its ORDER, each reader claims magics (or an archive job's
 tag) of its own, no magic or tag is claimed twice, each reader takes a sample of its own claim before any other reader does, its magics are the ones the rest of
 shader_split.py goes by, and every name a reader asks shader_split for is there. No game data: the samples are a magic at its offset and zeros."""
 import ast, atexit, os, shutil, sys, tempfile, unittest
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1] / 'packer'
-sys.path.insert(0, str(TOOLS))
+sys.path[:0] = [str(TOOLS), str(TOOLS / 'formats')]   # formats: the readers, which shader_split.py puts on the path itself when it is the one imported
 import shader_readers as sr
 
 # shader_split takes DM_GAME at its import: a profile of the test's own (two empty rows), the environment put back after
@@ -77,9 +77,9 @@ class Registry(unittest.TestCase):
         self.assertEqual(list(records(fake, header + code + ctl, "/shader")), [])
 
     def test_every_reader_file_is_registered(self):
-        files = sorted(p.stem for p in TOOLS.glob('ssr_*.py'))
+        files = sorted(p.stem for d in (TOOLS / 'formats', TOOLS) for p in d.glob('ssr_*.py'))   # TOOLS: a reader still at the place before the move
         self.assertEqual(sorted(m.__name__ for m in sr.ORDER + sr.MAIN), files,
-                         'an ssr_<name>.py beside shader_readers.py that is not in its ORDER or MAIN (or the other way)')
+                         'an ssr_<name>.py of packer/formats that is not in shader_readers.py\'s ORDER or MAIN (or the other way, or one name in both folders)')
         self.assertEqual(len(set(sr.ORDER + sr.MAIN)), len(sr.ORDER) + len(sr.MAIN))
 
     def test_main_contract(self):
