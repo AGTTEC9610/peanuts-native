@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# packer/usage.py and packer/impact_map.tsv (scripts/regress.py usage / impact): the map's globs name files of the repository, its patterns name usage kinds, the
+# tools/usage.py and tools/impact_map.tsv (scripts/regress.py usage / impact): the map's globs name files of the repository, its patterns name usage kinds, the
 # function scanner, the rule precedence and the manifests' format
 import fnmatch, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / 'packer'))
+sys.path.insert(0, str(REPO / 'tools'))
 import usage
 
 KINDS = {'api', 'key', 'present', 'shader', 'nvn', 'hle', 'svc', '*'}

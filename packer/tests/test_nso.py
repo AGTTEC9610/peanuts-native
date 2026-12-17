@@ -227,7 +227,7 @@ class Tools(unittest.TestCase):
     def test_red_line(self):
         with tempfile.TemporaryDirectory() as tmp:
             bad = Path(tmp) / 'main'; bad.write_bytes(seg(make_nso(), 2, sz=len(DATA) + 0x100))
-            for argv in (['packer/patch_nso.py', bad, tmp, 'main'], ['packer/nso.py', bad, Path(tmp) / 'main.bin'], ['packer/insn_census.py', bad],
+            for argv in (['packer/patch_nso.py', bad, tmp, 'main'], ['packer/nso.py', bad, Path(tmp) / 'main.bin'], ['tools/insn_census.py', bad],
                          ['packer/nso2elf.py', bad, Path(tmp) / 'main.elf'], ['packer/loader_census.py', bad], ['packer/nso_code.py', bad]):
                 r = subprocess.run([sys.executable, *argv], cwd=REPO, capture_output=True, text=True, env=dict(os.environ, DM_GAME=''))
                 self.assertNotEqual(r.returncode, 0, argv[0])

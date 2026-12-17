@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / 'packer')); sys.path.insert(0, str(REPO / 'games'))
+sys.path.insert(0, str(REPO / 'packer')); sys.path.insert(0, str(REPO / 'tools')); sys.path.insert(0, str(REPO / 'games'))
 import game   # noqa: E402
 import recommend   # noqa: E402
 

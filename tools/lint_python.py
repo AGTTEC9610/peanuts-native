@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Python lint and type check with a ratchet (.github/workflows/lint-python.yml): ruff (pyproject.toml's [tool.ruff]: lint rules for bugs, no formatting) and pyright in basic
-# mode ([tool.pyright]) over scripts/ and the tools under dm/. The findings the code had when the check came in are listed in packer/lint_python_baseline.tsv, keyed by tool,
+# mode ([tool.pyright]) over scripts/, packer/ and tools/. The findings the code had when the check came in are listed in tools/lint_python_baseline.tsv, keyed by tool,
 # file, rule and message with a count (no line numbers: they survive edits elsewhere in the file). The check fails on a finding beyond its key's count (a new one) and on a
 # count above what the code has now (a fixed finding still listed: run --update). So the baseline only shrinks:
 #   --update      lowers counts to what the code has now and drops fixed entries; it never adds one (a new finding is fixed, or silenced on its line with a noqa or
@@ -8,14 +8,14 @@
 #   --rebaseline  writes every current finding: only with a raised tool version in .github/requirements/lint.txt, whose findings change with it
 #   --against REV fails when the baseline has an entry or a count that REV's has not, unless that checker's pinned version increased (CI uses the PR's base)
 # Run it with the pinned tools, so the findings match CI's (other versions or other packages in the environment change them):
-#   python3 -m venv <dir> && <dir>/bin/pip install -r .github/requirements/lint.txt && <dir>/bin/python3 packer/lint_python.py [--update]
+#   python3 -m venv <dir> && <dir>/bin/pip install -r .github/requirements/lint.txt && <dir>/bin/python3 tools/lint_python.py [--update]
 # Under GitHub Actions, new findings are annotated on their lines and a summary goes to $GITHUB_STEP_SUMMARY.
 import argparse, collections, json, os, re, subprocess, sys, pathlib
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
-BASELINE = REPO / 'packer/lint_python_baseline.tsv'
+BASELINE = REPO / 'tools/lint_python_baseline.tsv'
 REQS = '.github/requirements/lint.txt'
-HEADER = '# tool\tfile\trule\tcount\tmessage   (packer/lint_python.py; shrink with --update, never edit by hand to add)\n'
+HEADER = '# tool\tfile\trule\tcount\tmessage   (tools/lint_python.py; shrink with --update, never edit by hand to add)\n'
 
 def rel(p): return pathlib.Path(p).resolve().relative_to(REPO).as_posix()
 def norm(msg): return re.sub(r'\s+', ' ', msg).strip()   # pyright's messages span lines and use no-break spaces
@@ -108,11 +108,11 @@ def check(args):
         rows.append(f'| {t} | {sum(n for k, n in cur.items() if k[0] == t)} | {sum(n for k, n in base.items() if k[0] == t)} '
                     f'| {sum(n for k, n in new.items() if k[0] == t)} | {sum(n for k, n in fixed.items() if k[0] == t)} |')
     verdict = ('New findings: fix them (or silence one on its line with `# noqa: <rule>` / `# pyright: ignore[<rule>]` and a reason).' if n_new else
-               'Fixed findings are still in the baseline: run `python3 packer/lint_python.py --update` and commit it.' if n_fixed else
+               'Fixed findings are still in the baseline: run `python3 tools/lint_python.py --update` and commit it.' if n_fixed else
                'No new findings.')
     summary('### Python lint and types (ruff, pyright basic)\n\n' + '\n'.join(rows) + f'\n\n{verdict}\n')
     print(f'lint_python: {sum(cur.values())} findings, {sum(base.values())} in the baseline, {n_new} new, {n_fixed} fixed but still listed')
-    if n_fixed: print('lint_python: run python3 packer/lint_python.py --update to shrink the baseline')
+    if n_fixed: print('lint_python: run python3 tools/lint_python.py --update to shrink the baseline')
     rc = 1 if n_new or n_fixed else 0
     if args.against: rc |= against(args.against, load(BASELINE.read_text()) if BASELINE.exists() else collections.Counter())
     return rc

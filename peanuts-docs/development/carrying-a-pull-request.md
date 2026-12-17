@@ -75,3 +75,5 @@ push as above.
 
 - A file the move has no place for (a new folder under `peanuts/`, for example) stays where your branch put it, and the tool says so. Say
   in the pull request where it should go.
+- Dev tools moved from `packer/` to `tools/` after the layout move, and the tool does not know that move. A branch that edits one of
+  them gets a conflict that names the file: make your change in the file under `tools/` and remove the one under `packer/`.

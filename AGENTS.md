@@ -21,7 +21,8 @@ The project lives at `github.com/igawa6/peanuts-native`. Pull requests go to `de
 | `engine/gfx` | NVN on Vulkan, and the shader chain |
 | `engine/peanuts` | the companion runtime, the importer, Peanuts Local, runtime profiles, shader reuse, the pack worker |
 | `games/<title ID>/` | each game's profile and its note; [games/README.md](games/README.md) has the keys and the games table |
-| `packer` | tools that agents and scripts call, with their tests (`packer/tests`) |
+| `packer` | the tools a build, a script or the phone runs, with the tool tests (`packer/tests`) |
+| `tools/` | dev and diagnostic tools run by hand (`sdis.py`, `gpuprof.py`, `lint_python.py`); no Android build and no phone uses them |
 | `engine/mods`, `third_party` | mod libraries; vendored code |
 | `kits/` | the notes of every build kit and mod kit, and the signing key's public half |
 | `release/` | the lists a release is made from: games, release titles, contributors, seed checksums, gate numbers |
@@ -66,7 +67,7 @@ The project lives at `github.com/igawa6/peanuts-native`. Pull requests go to `de
   ([Default gates](peanuts-docs/development/development.md#default-gates)).
 - **Per-build knowledge is keyed by the NSO build ID**: rewriter cuts and gates in the profile's `patches.py`, the
   SDK's in `packer/sdk_patches.tsv`, host code that uses fixed addresses checks `module_t.build_id`. A fixed address
-  never runs on a build it was not found in: carry it over with `packer/nso_fnmap.py` and check it by disassembly.
+  never runs on a build it was not found in: carry it over with `tools/nso_fnmap.py` and check it by disassembly.
 - **The shader chain is one chain.** `DMSH_VK_CHAIN` (`engine/gfx/nvn/dmsh_chain_vk.h`) covers `DMSH_CHAIN`, so a change
   to any `packer/dmsh_*` or `vk_android_*` file makes every phone translate every game again. Never touch one
   without the procedure in [CONTRIBUTING.md](CONTRIBUTING.md#the-shader-chain-is-one-thing-not-two): regenerate,
@@ -83,8 +84,8 @@ The project lives at `github.com/igawa6/peanuts-native`. Pull requests go to `de
   on), then `python3 packer/docs_symptoms.py`. A new game takes its profile, its note and its row in the games
   table. Link findings; do not repeat them. A new doc goes into its section of `peanuts-docs/`
   ([STYLE.md](peanuts-docs/STYLE.md)).
-- **Scripts a person runs** live in `scripts/` and exit non-zero on an error; tools that only agents or scripts call
-  live in `packer`.
+- **Scripts a person runs** live in `scripts/` and exit non-zero on an error; tools that a build or a script calls
+  live in `packer`, dev and diagnostic tools in `tools/`.
 - **English everywhere**: docs, comments, log lines, script output, the app's text. A log line for something
   unimplemented or wrong starts with `[RED] `. Text that must match a game's own non-ASCII data is written as escapes.
 - **No private data** in a committed file: no local paths, device serials, LAN or adb addresses, personal e-mail

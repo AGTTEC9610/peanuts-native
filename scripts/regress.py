@@ -6,7 +6,7 @@
 # Usage: python3 scripts/regress.py check    [--baseline REV] [--candidate REV|worktree] [--quick] [--games ID,...] [--no-smoke] [--out DIR]
 #        python3 scripts/regress.py baseline [--rev REV] [--quick] [--games ID,...] [--runs N]
 #        python3 scripts/regress.py chain    [--baseline REV] [--candidate REV|worktree] [--games ID,...]          (the static checks only, no game runs)
-#        python3 scripts/regress.py usage    [--rev REV] [--games ID,...] [--write]                            (a game's usage manifest, games/<id>/usage.tsv: packer/usage.py)
+#        python3 scripts/regress.py usage    [--rev REV] [--games ID,...] [--write]                            (a game's usage manifest, games/<id>/usage.tsv: tools/usage.py)
 #        python3 scripts/regress.py impact   <base>..<head> | <commit> [--vk-work DIR]                         (the games whose manifests hold what the change touches; with
 #                                                                                                      scripts/vk_impact.py's DIR, the translator entries of the games it measured)
 #        python3 scripts/regress.py list                                                                       (the games found, their routes, stored baselines and last green chain)
@@ -29,7 +29,7 @@
 #
 # What it checks, per game:
 # 1. Chain (static): the game's shaders translated by each revision's chain (dmsh_build.py through own_compilers.py; a Vulkan game: vk_shaders.py), compared shader by shader: built or failed
-#    (newly failing by the rule of packer/shader_regressions.py, which the NSP script applies to one game's previous build; a new shader that fails is listed apart),
+#    (newly failing by the rule of tools/shader_regressions.py, which the NSP script applies to one game's previous build; a new shader that fails is listed apart),
 #    the SHA-256 of the MSL (<key>_b.metal), of the reflection (<key>_b.json without its chain fields) and of the variant libraries (_bf, _bv, _bp, _bg*). A build is kept per chain version,
 #    shader package, profile inputs and compilers (<NSP folder>/<id>-work/regress/chain/<key>/), so a revision whose chain did not change costs nothing, and dmsh_build.py uses the build's own shader cache (DMSH_CAS), so MSL
 #    that did not change is not compiled again. Then the vertex / pixel interface of every pipeline base pso_offline.py would put into the pipeline archive (shader_pairs.tsv and
@@ -86,8 +86,8 @@ def load_module(name, path):   # a module from a file (another script, or a tool
 
 
 bench = load_module('bench', REPO / 'scripts/bench.py')
-shader_regressions = load_module('shader_regressions', REPO / 'packer/shader_regressions.py')
-usage = load_module('usage', REPO / 'packer/usage.py')   # usage manifests and change impact (regress.py usage / impact)
+shader_regressions = load_module('shader_regressions', REPO / 'tools/shader_regressions.py')
+usage = load_module('usage', REPO / 'tools/usage.py')   # usage manifests and change impact (regress.py usage / impact)
 # Where they are depends on the machine (a drive with room for the trees and the games' NSP folders): set with --root / --games-dir or REGRESS_ROOT / REGRESS_GAMES, checked in main
 ROOT = Path(os.environ.get('REGRESS_ROOT', ''))
 GAMES = Path(os.environ.get('REGRESS_GAMES', ''))
@@ -1421,7 +1421,7 @@ def cmd_replay(a):
 
 
 def cmd_usage(a):
-    """The usage manifest of each game (packer/usage.py): shader features of the revision's chain build, and what one run of the route's quick part calls"""
+    """The usage manifest of each game (tools/usage.py): shader features of the revision's chain build, and what one run of the route's quick part calls"""
     tree = Tree(a.rev); games = select(a, smoke=True)
     for g in games:
         art = artifacts(tree, g, a, rewrite=a.rewrite)
@@ -1455,7 +1455,7 @@ def cmd_usage(a):
 
 
 def cmd_impact(a):
-    """The games a git range can affect (packer/usage.py impact), from the usage manifests of this checkout's profiles"""
+    """The games a git range can affect (tools/usage.py impact), from the usage manifests of this checkout's profiles"""
     rng = a.range if '..' in a.range else f'{a.range}^..{a.range}'
     for rev in rng.split('..'):   # read from git only: no checkout and no harness root, as a contributor without the games has neither
         if sh(['git', 'rev-parse', '--verify', '--quiet', (rev or 'HEAD') + '^{commit}'], cwd=REPO).returncode: raise HarnessError(f'impact: {rev} is not a revision of this repository')
@@ -1468,7 +1468,7 @@ def cmd_impact(a):
     names = {d.name: (d / 'README.md').read_text(errors='replace').split('\n', 1)[0].lstrip('# ').split(' (`')[0] if (d / 'README.md').is_file() else d.name for d in (REPO / 'games').iterdir() if d.is_dir()}
     st = collections.Counter(v['status'] for v in r['games'].values())
     L = [f"## regress.py impact `{rng}`", '', f"{st['affected']} games use what the change touches, {st['broad']} only through a broad rule (every game of its API), {st['not affected']} not affected, {st['unknown']} unknown (no usage manifest); "
-         f"{len(r['changed'])} files changed, {len(r['names'])} NVN / HLE entry points reached through the host's callers, {len(r['patterns'])} rules of packer/impact_map.tsv", '',
+         f"{len(r['changed'])} files changed, {len(r['names'])} NVN / HLE entry points reached through the host's callers, {len(r['patterns'])} rules of tools/impact_map.tsv", '',
          '| game | status | what it uses of the change (kind: name ×count; for broad, the broad rows) |', '|---|---|---|']
     order = {'affected': 0, 'broad': 1, 'not affected': 2, 'unknown': 3}
     for gid, v in sorted(r['games'].items(), key=lambda x: (order[x[1]['status']], x[0])):
@@ -1478,7 +1478,7 @@ def cmd_impact(a):
         L.append(f"| {names.get(gid, gid)} `{gid}` | {v['status']} | {top} |")
     if st['unknown'] and not a.all: L += ['', f"Unknown (no usage.tsv): {st['unknown']} profiles (--all lists them)."]
     L += ['', '### Why', ''] + [f'- `{p}` ← {w}' for p, w in r['patterns']] + [f'- `{k}:{n}` ← {w}' for k, n, w in r['names'][:30]] + (['- … more entry points'] if len(r['names']) > 30 else [])
-    if r['unmapped']: L += ['', 'Changed files no rule maps (add them to packer/impact_map.tsv): ' + ', '.join(f'`{f}`' for f in r['unmapped'])]
+    if r['unmapped']: L += ['', 'Changed files no rule maps (add them to tools/impact_map.tsv): ' + ', '.join(f'`{f}`' for f in r['unmapped'])]
     # PEANUTS: the translator entries of the games scripts/vk_impact.py measured (--vk-work), or how to measure them, for a change that can change a library
     vk_impact = load_module('vk_impact', REPO / 'scripts/vk_impact.py')
     try: vk = vk_impact.impact_lines(a.vk_work, rng.split('..')[0], rng.split('..')[1] or 'HEAD', list(r['changed']), REPO)

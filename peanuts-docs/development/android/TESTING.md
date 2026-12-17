@@ -205,14 +205,14 @@ The capture takes about 16 s inside the frame (each step waits for the GPU and w
 
 ### Replaying it
 
-`packer/android_replay.py` builds the replayer (CMake with the NDK, into the work folder's `replay-agent/build`; `--build <dir>` for another), pushes it and runs it:
+`tools/android_replay.py` builds the replayer (CMake with the NDK, into the work folder's `replay-agent/build`; `--build <dir>` for another), pushes it and runs it:
 
 ```sh
-python3 packer/android_replay.py build            # libnxhost.so + nxreplay (about 1 min the first time, seconds after a change)
-python3 packer/android_replay.py push             # → /data/local/tmp/nxreplay
-python3 packer/android_replay.py run tunnel.nvncap --warm 3
-python3 packer/android_replay.py --env DM_VK_NANSCAN=1 run tunnel.nvncap --warm 2   # a switch for the replay (the live run's DM_* switches apply too)
-python3 packer/android_replay.py pull out/        # the PNGs beside the captures
+python3 tools/android_replay.py build            # libnxhost.so + nxreplay (about 1 min the first time, seconds after a change)
+python3 tools/android_replay.py push             # → /data/local/tmp/nxreplay
+python3 tools/android_replay.py run tunnel.nvncap --warm 3
+python3 tools/android_replay.py --env DM_VK_NANSCAN=1 run tunnel.nvncap --warm 2   # a switch for the replay (the live run's DM_* switches apply too)
+python3 tools/android_replay.py pull out/        # the PNGs beside the captures
 ```
 
 A capture name without a `/` is looked up in the captures folder. By hand: `adb shell 'cd /data/local/tmp/nxreplay && LD_LIBRARY_PATH=. ./nxreplay /sdcard/Switch2/040074A01BF12000-work/captures/tunnel.nvncap --warm 3'`. Options:

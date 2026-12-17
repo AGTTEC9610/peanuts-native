@@ -1,4 +1,4 @@
-"""packer/pr_risk.py: the lines of a contributor's diff a reviewer must read and say in the report (peanuts-docs/agents/07-pr-review.md)"""
+"""tools/pr_risk.py: the lines of a contributor's diff a reviewer must read and say in the report (peanuts-docs/agents/07-pr-review.md)"""
 import os  # PEANUTS: GIT_ENV
 import pathlib
 import subprocess
@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / 'packer'))
+sys.path.insert(0, str(REPO / 'tools'))
 import pr_risk  # noqa: E402
 
 # PEANUTS: Every git and sh call here gets this environment: no GIT_* variable, so an inherited GIT_DIR or GIT_WORK_TREE (a hook, a tool) cannot point
@@ -58,10 +58,10 @@ class PrRisk(unittest.TestCase):
             g('init', '-q')
             (pathlib.Path(t) / 'a.c').write_text('int a;\n'); g('add', '.'); g('commit', '-qm', 'base'); g('branch', 'base')
             (pathlib.Path(t) / 'a.c').write_text('int a;\nint b = popen("x", "r") != 0;\n'); g('commit', '-qam', 'pr')
-            r = subprocess.run([sys.executable, str(REPO / 'packer/pr_risk.py'), 'base', 'HEAD'], cwd=t, env=GIT_ENV, capture_output=True, text=True)
+            r = subprocess.run([sys.executable, str(REPO / 'tools/pr_risk.py'), 'base', 'HEAD'], cwd=t, env=GIT_ENV, capture_output=True, text=True)
             self.assertEqual(r.returncode, 1, r.stderr)
             self.assertIn('a.c:2', r.stdout)
-            r = subprocess.run([sys.executable, str(REPO / 'packer/pr_risk.py'), 'base', 'base'], cwd=t, env=GIT_ENV, capture_output=True, text=True)
+            r = subprocess.run([sys.executable, str(REPO / 'tools/pr_risk.py'), 'base', 'base'], cwd=t, env=GIT_ENV, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
 
 

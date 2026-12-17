@@ -1,4 +1,4 @@
-"""The coverage summary (packer/coverage_report.py): llvm-cov's lcov and coverage.py's JSON, the changed lines of a diff, diff coverage and the Markdown.
+"""The coverage summary (tools/coverage_report.py): llvm-cov's lcov and coverage.py's JSON, the changed lines of a diff, diff coverage and the Markdown.
 Synthetic samples and a temporary Git tree; no llvm, coverage.py, game files or keys needed.
 """
 import contextlib
@@ -9,7 +9,7 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 import coverage_report as cr
 
 ROOT = '/work/nxnative'

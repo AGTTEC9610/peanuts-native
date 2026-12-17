@@ -11,7 +11,7 @@ REPO = pathlib.Path(__file__).resolve().parents[1]
 TABLE = REPO / 'peanuts-docs' / 'images' / 'gallery.tsv'
 OUT = REPO / 'peanuts-docs' / 'reference' / 'nxnative.md'
 UP = '../../'   # OUT's way back to the repository's root, for the links of its cells
-BEGIN = '<!-- gallery: written by packer/docs_gallery.py from peanuts-docs/images/gallery.tsv; change the table, then run it -->'
+BEGIN = '<!-- gallery: written by tools/docs_gallery.py from peanuts-docs/images/gallery.tsv; change the table, then run it -->'
 END = '<!-- end of gallery -->'
 PER_ROW = 3
 
@@ -71,6 +71,6 @@ def readme():
 if __name__ == '__main__':
     text = readme()
     if '--check' in sys.argv[1:]:
-        if OUT.read_text(encoding='utf-8') != text: sys.exit(f'{OUT.name}: the gallery is out of date: run packer/docs_gallery.py')
+        if OUT.read_text(encoding='utf-8') != text: sys.exit(f'{OUT.name}: the gallery is out of date: run tools/docs_gallery.py')
     else:
         OUT.write_text(text, encoding='utf-8', newline='\n')   # LF on Windows too: the file is kept byte for byte (.gitattributes: -text)

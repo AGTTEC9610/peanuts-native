@@ -2,7 +2,7 @@
 // frame and hands DLSS the jittered colour, depth, motion vectors and the jitter; a spatial scaler (the linear copy, FSR 1) keeps the jitter, so the whole scene shakes by a
 // fraction of a pixel every frame. FSR 3.1 takes the same inputs as DLSS and accumulates the frames along the motion vectors, which removes the jitter and the aliasing.
 // The passes, internal images and constants follow AMD's ffx_fsr3upscaler.cpp (FidelityFX SDK 1.1.4, FSR 3.1.4); the shaders (fsr3/*.h, third_party/fidelityfx-fsr3, MIT) are
-// the SDK's GLSL passes compiled for reversed depth, HDR colour, render-size motion vectors, no half precision, the SPD passes with and without wave operations. Rebuilt and checked by packer/fsr3_shaders.py.
+// the SDK's GLSL passes compiled for reversed depth, HDR colour, render-size motion vectors, no half precision, the SPD passes with and without wave operations. Rebuilt and checked by tools/fsr3_shaders.py.
 // Here each pass is a compute pipeline with push descriptors (set 0: its bindings in the SDK's order, then the point and linear samplers at 1000 and 1001), recorded into the
 // replay's command buffer where the game's DLSS evaluation is. Every image stays in GENERAL. DM_VK_DLSS=4 picks it (the Upscaler row's FSR 3.1) (the caller then uses FSR 1 or the linear copy)
 #if defined(__ANDROID__)

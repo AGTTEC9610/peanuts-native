@@ -9,7 +9,7 @@ import unittest
 
 from packer.tests.test_nso import make_nro, make_nso
 
-TOOL = Path(__file__).resolve().parents[1] / 'il2cpp_sym.py'
+TOOL = Path(__file__).resolve().parents[2] / 'tools' / 'il2cpp_sym.py'
 # .eh_frame functions: the aliases, a native function no method starts, Target, Tail, then a gap and another native function
 FUNCTIONS = [(0x20, 0x40), (0x40, 0x80), (0x80, 0x90), (0x90, 0xa0), (0x100, 0x140)]
 

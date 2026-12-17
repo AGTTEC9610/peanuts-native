@@ -1,5 +1,5 @@
 """The launcher's recommended settings per phone (game.tsv recommend rows): Recommend.java with Profile's column 24 on the JVM (app/src/jvmtest's RecommendJvmTest),
-packer/recommend.py's check of every profile (build.gradle's recommendOf in Python: the same value lists, the same refusals), and that the settings, the start and the
+tools/recommend.py's check of every profile (build.gradle's recommendOf in Python: the same value lists, the same refusals), and that the settings, the start and the
 log are wired to it. The JVM part is skipped without a JDK."""
 import re
 import shutil
@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / 'packer')); sys.path.insert(0, str(REPO / 'games'))
+sys.path.insert(0, str(REPO / 'packer')); sys.path.insert(0, str(REPO / 'tools')); sys.path.insert(0, str(REPO / 'games'))
 import game   # noqa: E402
 import recommend   # noqa: E402
 
@@ -41,7 +41,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('p.recommend = c.length > 24 ? c[24] : "";', (SRC / 'Profile.java').read_text(encoding='utf-8'))
 
     def test_value_lists_agree(self):
-        """build.gradle, packer/recommend.py and Recommend.java take the same values, in the order of the launcher's own lists (the index is what is stored)"""
+        """build.gradle, tools/recommend.py and Recommend.java take the same values, in the order of the launcher's own lists (the index is what is stored)"""
         g = GRADLE.read_text(encoding='utf-8')
         rec = (SRC / 'Recommend.java').read_text(encoding='utf-8')
         for py, jname in ((recommend.UPSCALERS, 'UPSCALERS'), (recommend.DLSS_MODES, 'DLSS_MODES'), (recommend.DRS, 'DRS_VALUES'), (recommend.CAPS, 'CAPS'), (recommend.PACE, 'PACE')):

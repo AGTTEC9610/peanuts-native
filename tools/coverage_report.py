@@ -70,13 +70,13 @@ def ranges(lines):
         else: runs.append([ln, ln])
     return ', '.join(f'{a}' if a == b else f'{a}-{b}' for a, b in runs)
 
-def pct(covered, total): return f'{100 * covered / total:.1f}%' if total else '–'
+def pct(covered, total): return f'{100 * covered / total:.1f}%' if total else '\u2013'
 
 def markdown(areas, top=15, base=None, diff=None, unmeasured=()):
     # areas: [(name, tests, {file: {line: covered}} or None when not measured)]; diff: diff_coverage's rows, or None without --base
     out = ['## Coverage', '',
            'Report only: this job never fails on coverage. Line coverage of what the unit tests run, without the tests themselves and third-party code. C: the files the '
-           'tests compile (others are not listed); Python: every file under `packer`, `packer`, `games` and `scripts`, imported by a test or not.', '',
+           'tests compile (others are not listed); Python: every file under `packer`, `tools`, `games` and `scripts`, imported by a test or not.', '',
            '| Area | Tests | Files | Lines | Covered | % |', '|---|---|---:|---:|---:|---:|']
     allf = []
     for name, tests, files in areas:

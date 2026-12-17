@@ -162,16 +162,16 @@ Python standard library; LZ4 is loaded when decoding NSO files.
 run on Linux are the `t_android_*` targets of `engine/host/tests/Makefile` (`make -C engine/host/tests GAME=<id> run`).
 
 `.github/workflows/lint-python.yml` lints `scripts/` and the Python tools under
-`dm/` with ruff (rules for bugs, never reformatting) and type-checks them with
+`packer/` and `tools/` with ruff (rules for bugs, never reformatting) and type-checks them with
 pyright in basic mode (`pyproject.toml`). It is a ratchet: today's findings are
-in `packer/lint_python_baseline.tsv`, so it fails only on a new finding, or on
+in `tools/lint_python_baseline.tsv`, so it fails only on a new finding, or on
 a fixed one still listed there. Astral's ty, a faster type checker, can replace
 pyright once it is stable. With the pinned tools in a new venv:
 
 ```sh
 python3 -m venv /path/to/lint-venv && /path/to/lint-venv/bin/pip install -r .github/requirements/lint.txt
-/path/to/lint-venv/bin/python3 packer/lint_python.py            # the check CI runs
-/path/to/lint-venv/bin/python3 packer/lint_python.py --update   # after fixing findings: shrink the baseline
+/path/to/lint-venv/bin/python3 tools/lint_python.py            # the check CI runs
+/path/to/lint-venv/bin/python3 tools/lint_python.py --update   # after fixing findings: shrink the baseline
 ```
 
 The baseline never gains entries: fix a new finding, or silence it on its line
@@ -272,7 +272,7 @@ What the script does:
    The Vulkan and GL captures also run on a Mac whose GPU has no Metal 4, such as a virtual Mac (GitHub's `macos-26` runner). Those two layers draw on classic Metal queues of their own, so there the NVN layer starts only its classic part and drops every present, which a headless capture does not need (`nvn_mtl.m` `mtl_device_classic`; `DM_TEST_NO_METAL4=1` does the same on any Mac). The GLSLC capture boots an NVN game, which needs Metal 4.
 5. It splits out the shaders from the game and every extracted DLC RomFS and checks them against the profile's tables (a Vulkan profile: it translates the RomFS's SPIR-V and the capture with `vk_shaders.py` instead; an OpenGL one: the GLSL sources and the capture with `gl_shaders.py`). Optional DLC that changes only the NVN shader union gets new tables in an external profile after the non-DLC shaders and facts have matched; registered module builds and fixes stay in use.
 6. It builds the iOS shader libraries with the in-repo SPIRV-Cross (`packer/spirv_cross_bin`) and the Metal compiler in `dmsh_chain.lock` (Xcode 27.2). Another Metal compiler stops an NVN game's build before its shader steps; the compiler is the selected Xcode's, so a Mac with a newer Xcode installs 27.2 beside it and selects it ([Metal compiler of a newer Xcode](../reference/shaders.md#metal-compiler-of-a-newer-xcode)). Issue #242 reported corruption with an untested compiler; its role remains unconfirmed. `--allow-other-metal` (`ALLOW_OTHER_METAL = True` in Spyder; `DM_ALLOW_OTHER_METAL=1` for `own_compilers.py`) permits it and reports the actual version. If a registered profile's `dmsh_chain.h` does not hold the version the source tree gives (a chain change left it behind), the script writes it again before any host is built, so it shows as changed in the checkout (`dmsh_build.py` would stop otherwise). Then the script makes the profile's `c1_full.tsv` and `cb_extent.tsv` from this build's Mac outputs when they are missing or name another chain. These two tables are not committed and git ignores them; `build_ipa.sh` stops without a current `c1_full.tsv`. Each line in the output names the file.
-   It then compares the build with the game's previous one, the newest other `b-*/` in `<id>_build/shader/cache/` (the one the last chain change left: a build that succeeds removes the older chain folders and their keys, so each game keeps one) (`packer/shader_regressions.py`, which reads the two `_b_build.json` reports). The translation chain is one for every game, so a translator change is tested only on the games its author owns; shaders that translated before and fail now are listed in `logs/shader_regressions.log` and stop the build ([GitHub issue #272](https://github.com/seedds/nxnative/issues/272)). Report them; `--allow-shader-regressions` (`ALLOW_SHADER_REGRESSIONS = True` in Spyder) packs the app without them.
+   It then compares the build with the game's previous one, the newest other `b-*/` in `<id>_build/shader/cache/` (the one the last chain change left: a build that succeeds removes the older chain folders and their keys, so each game keeps one) (`tools/shader_regressions.py`, which reads the two `_b_build.json` reports). The translation chain is one for every game, so a translator change is tested only on the games its author owns; shaders that translated before and fail now are listed in `logs/shader_regressions.log` and stop the build ([GitHub issue #272](https://github.com/seedds/nxnative/issues/272)). Report them; `--allow-shader-regressions` (`ALLOW_SHADER_REGRESSIONS = True` in Spyder) packs the app without them.
 7. It calls `build_ipa.sh`. Xcode builds the app in the game's own build folder (`<id>_build/ipa/build/ios/pkg/dd`: `build_ipa.sh` sets `SYMROOT` and `OBJROOT`, which a custom build location in Xcode's settings does not override), so a repeat build compiles only what changed and two games built at once never write the same app. Then `dm/ios/tools/pack_ipa.py` packs it with the shader libraries, the add-on content and the RomFS straight from where they are. It reads and deflates files on all cores and writes at about the T7's write speed (300 MB/s): Breath of the Wild's 16 GB IPA takes 57 s, Info-ZIP's copy and zip took 2 min 50 s. A repeat pack reuses the previous IPA through `<ipa>.idx`, which records each packed file's size, times and inode: the unchanged leading entries stay in place in an APFS clone of the old IPA, and after the first changed entry, an unchanged file is copied compressed from it (both only when the source folder is on APFS; elsewhere every file is deflated again). `build_ipa.sh` passes the RomFS, the add-on content, the pipeline archive and the shader libraries before the app, so after a host fix only the app is written: Breath of the Wild repacks in 12-23 s instead of 105-163 s.
 
 A repeat build skips work whose inputs have not changed. The packed files are kept (`extract/`). The DLC, the rewrite, the shader split and the iOS (or Vulkan) shaders each write a key beside their output: a sha256 of their inputs (the game files, the tools, the profile, Xcode's version and the in-repo spirv-cross; a DLC image is kept while its source tree is unchanged). When the key matches, the stage line says `reused (inputs unchanged)` and the step does not run. A change to a stage's inputs runs that step again; deleting its `.key` file forces it. The rewrite's key covers the patch files that name one of the modules' builds, the selected game's own, and always `packer/sdk_patches.py`, whose SDK-wide `MATCH_CUTS` apply to builds it does not name (a new reviewed implementation was left out of a reused rewrite of Pokémon Legends: Arceus before). The iOS shaders' inputs are the shader package's content and only the tools `dmsh_build.py` loads (the modules it imports, at any depth): a split that runs again because a reader for another engine changed (a pull that touches `shader_split.py` or `unityfs.py`) writes the same package, and the iOS shaders stay reused.
@@ -384,7 +384,7 @@ Limits: the replay matches the recording read for read only while the game's rea
 
 ### GPU measurement
 
-The benchmark gives each frame's GPU time; these switches split it by pass, on the Mac or on an iPhone (`Documents/env.txt`), and are off by default: `DM_NVN_GPUPROF=every:<n>` (each encoder's GPU time and attachment traffic in one frame of every n), `DM_NVN_PASSDUMP=every:<n>`, `DM_AB=<frames>` (switches set to `ab` alternate in phases of one run) and `DM_GPU_CAPTURE` (Metal GPU traces for Xcode, written to `DM_GPU_CAPTURE_DIR`, by default `gpu_captures/` in the working directory, which keeps the newest `DM_GPU_CAPTURE_KEEP`; an IPA built with `DM_METAL_CAPTURE=1`, or `MTL_CAPTURE_ENABLED=1` on the Mac). `packer/gpuprof.py` reads their log lines. How to use them: [05, GPU time on the device](../agents/05-debugging.md#gpu-time-on-the-device).
+The benchmark gives each frame's GPU time; these switches split it by pass, on the Mac or on an iPhone (`Documents/env.txt`), and are off by default: `DM_NVN_GPUPROF=every:<n>` (each encoder's GPU time and attachment traffic in one frame of every n), `DM_NVN_PASSDUMP=every:<n>`, `DM_AB=<frames>` (switches set to `ab` alternate in phases of one run) and `DM_GPU_CAPTURE` (Metal GPU traces for Xcode, written to `DM_GPU_CAPTURE_DIR`, by default `gpu_captures/` in the working directory, which keeps the newest `DM_GPU_CAPTURE_KEEP`; an IPA built with `DM_METAL_CAPTURE=1`, or `MTL_CAPTURE_ENABLED=1` on the Mac). `tools/gpuprof.py` reads their log lines. How to use them: [05, GPU time on the device](../agents/05-debugging.md#gpu-time-on-the-device).
 
 ### Frame capture and replay
 
@@ -570,19 +570,21 @@ Each game's notes are in its profile folder, `games/<id>/README.md`: what the pr
 
 ## Tools (`packer`)
 
+A row that starts with `tools/` is a dev or diagnostic tool in that folder: no build and no phone runs it. Every other row is in `packer`.
+
 | Tool | What it does |
 |---|---|
 | `nso.py` | The one loader of code modules (NSO and NRO), which every tool that reads a module's code uses: it checks a module as Horizon does (the loader's layout rules and segment hashes for an NSO, nn::ro's for an NRO), and against the file's size before allocating, so a damaged or truncated module stops the tool with a `[RED]` line. On its own, `nso.py <module> <out.bin>` writes the whole memory image (bss as a zero tail) |
-| `nso_fnmap.py` | Carries offsets from one build to another (function matching with addresses masked; globals via their references) |
+| `tools/nso_fnmap.py` | Carries offsets from one build to another (function matching with addresses masked; globals via their references) |
 | `nso2elf.py` | Converts NSO to ELF for Ghidra / REA |
 | `env_switches.py` | Writes [peanuts-docs/reference/env_switches.tsv](../reference/env_switches.tsv): every `DM_*` environment switch the code reads, with its class and a one-line meaning. The classes: player (a launcher setting, `games/settings.tsv`), path (names a file or folder), switch (changes what the host or a tool does), diagnostic (logs, dumps, probes, measurements), test (read only by tests). It keeps the class and meaning of each row and adds a row for a new switch, whose meaning its author writes; `test_env_switches.py` fails until they do, and when a row names a switch nothing reads. It also lists the names the docs quote that nothing reads, writes the [default gates](#default-gates) into `engine/gfx/vk_android/vka_dgates.h` and prints the newest epoch (`--epoch`) |
-| `gpuprof.py` | Sums the host's `[gpuprof]` lines (`DM_NVN_GPUPROF`) by pass shape or size class, lists one frame's encoders in GPU order, and gives the medians of the `[ab]` phases (`DM_AB`) |
-| `insn_census.py` | Counts the instruction sites the rewriter must handle |
+| `tools/gpuprof.py` | Sums the host's `[gpuprof]` lines (`DM_NVN_GPUPROF`) by pass shape or size class, lists one frame's encoders in GPU order, and gives the medians of the `[ab]` phases (`DM_AB`) |
+| `tools/insn_census.py` | Counts the instruction sites the rewriter must handle |
 | `nso_code.py` | Function ranges from `.eh_frame` and the data blocks in a text segment, which the rewriter and the census leave out |
 | `nso_syms.py` | Compares the SDK import surface of two games, or of one game (`-` for the reference) with the host hooks |
-| `il2cpp_sym.py` | Original NSO/NRO + matching Il2CppDumper `script.json` → the managed method whose function (`.eh_frame`) holds each module-relative offset; `--dis START[:END]` / `--count N` annotates direct branch targets ([IL2CPP names](#il2cpp-method-lookup)) |
+| `tools/il2cpp_sym.py` | Original NSO/NRO + matching Il2CppDumper `script.json` → the managed method whose function (`.eh_frame`) holds each module-relative offset; `--dis START[:END]` / `--count N` annotates direct branch targets ([IL2CPP names](#il2cpp-method-lookup)) |
 | `nro_collect.py` | The NRO modules a game registers in its NRRs, found as loose files, among an indexed archive's current files (`data.arc`) or by a scan, written out for the rewriter with `nro.tsv`; online SDKs are listed as refused |
-| `nvn_slots_got.py` | Builds the NVN fetch table and call sites (GOT-indirect loaders) |
+| `tools/nvn_slots_got.py` | Builds the NVN fetch table and call sites (GOT-indirect loaders) |
 | `loader_census.py` | Which of the functions a name loader fetches (glad's GL loader over `eglGetProcAddress`, NVN's C proc loader) the code really calls: the GOT slots or globals the loader stores, loaded by other code (followed through registers, relocated GOT entries and `csel`, for LÖVE's glad) |
 
 ### Default gates
@@ -613,8 +615,8 @@ least one old default. It is information, with a target of 0, and fails nothing.
 Run [Il2CppDumper](https://github.com/Perfare/Il2CppDumper) on the original module and its matching `global-metadata.dat` to produce `script.json`, then use:
 
 ```bash
-python3 packer/il2cpp_sym.py "$W/extract/exefs/main" "$W/il2cpp/script.json" 0x40c47c 0x40c478
-python3 packer/il2cpp_sym.py "$W/extract/exefs/main" "$W/il2cpp/script.json" --dis 0x40c440 --count 24
+python3 tools/il2cpp_sym.py "$W/extract/exefs/main" "$W/il2cpp/script.json" 0x40c47c 0x40c478
+python3 tools/il2cpp_sym.py "$W/extract/exefs/main" "$W/il2cpp/script.json" --dis 0x40c440 --count 24
 # An exclusive end offset can replace the count: --dis 0x40c440:0x40c4a0
 ```
 

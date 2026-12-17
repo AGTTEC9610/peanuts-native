@@ -360,7 +360,7 @@ def skipLayersOf = { String game -> tsvRows(game, 'skip_layers').with { rs -> rs
 // The recommended settings per phone (game.tsv recommend rows: "<match> <setting>=<value> …", in order, a later matching row winning; Recommend.java, games/README.md
 // "Recommended settings"): "<match>|<setting>=<value> …", ';' between them (Profile.recommend). A typo fails the build: an unknown setting, a value the setting does not take,
 // a setting this game does not offer, a match on a fact that is not allowed (never a name: driver differences key on what the driver reports) or a driver row that sets
-// more than the driver. The value lists are Recommend.java's (packer/recommend.py checks the same; test_android_recommend.py keeps the three the same)
+// more than the driver. The value lists are Recommend.java's (tools/recommend.py checks the same; test_android_recommend.py keeps the three the same)
 def recFacts = ['gpu.vendor', 'gpu.device', 'driver.id', 'driver.version', 'vk.api']
 def recFactPrefixes = ['feature.', 'ext.', 'limit.']
 def recCond = ~/([A-Za-z0-9_.]+)(?:&(0[xX][0-9a-fA-F]+|[0-9]+))?(!=|>=|<=|=|>|<)([0-9A-Za-z_.]+)/

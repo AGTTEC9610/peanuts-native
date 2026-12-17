@@ -2,7 +2,7 @@
 """What a game's Android shader library needs of the GPU, for its readiness.tsv rows (games/README.md "Readiness rows"): the Vulkan features and limits its modules use,
 counted from the library's index.json (the SPIR-V capabilities each module declares, its shared memory, mesh programs).
 
-    python3 packer/library_caps.py <library folder v-<VK chain>>      (the folder holding index.json)
+    python3 tools/library_caps.py <library folder v-<VK chain>>      (the folder holding index.json)
 """
 import collections
 import json

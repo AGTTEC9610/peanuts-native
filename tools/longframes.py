@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Classify the [longframe] lines of a game log by what took the frame's time.
 
-    python3 packer/longframes.py <game log> [--min-ms 50] [--top 20]
+    python3 tools/longframes.py <game log> [--min-ms 50] [--top 20]
 
 Each line (hle_nvn.c, with the attribution of 2026-11-03: the GPU's busy time and span, the frame's waits, CPU, page faults, file reads and, on Android, the replay's
 waits) goes to the first cause that took at least 40 % of the frame: pipelines made on the frame path, texture uploads, the GPU waiting for the recording (span minus

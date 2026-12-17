@@ -1,4 +1,4 @@
-# tool	file	rule	count	message   (packer/lint_python.py; shrink with --update, never edit by hand to add)
+# tool	file	rule	count	message   (tools/lint_python.py; shrink with --update, never edit by hand to add)
 pyright	games/profile_guess.py	reportArgumentType	1	Argument of type "set[Unknown]" cannot be assigned to parameter "nro_imports" of type "frozenset[Unknown]" in function "shader_sources" "set[Unknown]" is not assignable to "frozenset[Unknown]"
 pyright	packer/c1_guard.py	reportOptionalMemberAccess	1	"startswith" is not a known attribute of "None"
 pyright	packer/c1_guard.py	reportOptionalOperand	1	Operator "+" not supported for "None"
@@ -73,14 +73,14 @@ pyright	packer/check_thread_cuts.py	reportMissingImports	1	Import "unicorn.arm64
 pyright	packer/check_thread_cuts.py	reportOptionalMemberAccess	1	"exec_module" is not a known attribute of "None"
 pyright	packer/check_thread_cuts.py	reportOptionalMemberAccess	1	"loader" is not a known attribute of "None"
 pyright	packer/docs_symptoms.py	reportOptionalMemberAccess	1	"group" is not a known attribute of "None"
-pyright	packer/gpuprof.py	reportArgumentType	1	Argument of type "Unknown | None" cannot be assigned to parameter "value" of type "int" in function "__setitem__" Type "Unknown | None" is not assignable to type "int" "None" is not assignable to "int"
-pyright	packer/gpuprof.py	reportOptionalMemberAccess	1	"split" is not a known attribute of "None"
+pyright	tools/gpuprof.py	reportArgumentType	1	Argument of type "Unknown | None" cannot be assigned to parameter "value" of type "int" in function "__setitem__" Type "Unknown | None" is not assignable to type "int" "None" is not assignable to "int"
+pyright	tools/gpuprof.py	reportOptionalMemberAccess	1	"split" is not a known attribute of "None"
 pyright	packer/make_ext_font.py	reportOptionalSubscript	1	Object of type "None" is not subscriptable
 pyright	packer/nro_collect.py	reportMissingImports	1	Import "backports" could not be resolved
 pyright	packer/nro_collect.py	reportOptionalIterable	1	Object of type "None" cannot be used as iterable value
-pyright	packer/nso_fnmap.py	reportMissingImports	1	Import "numpy" could not be resolved
-pyright	packer/nvn_slots_got.py	reportOperatorIssue	1	Operator "+=" not supported for types "int | None" and "int" Operator "+" not supported for types "None" and "int"
-pyright	packer/nvn_slots_got.py	reportOptionalOperand	2	Operator "+" not supported for "None"
+pyright	tools/nso_fnmap.py	reportMissingImports	1	Import "numpy" could not be resolved
+pyright	tools/nvn_slots_got.py	reportOperatorIssue	1	Operator "+=" not supported for types "int | None" and "int" Operator "+" not supported for types "None" and "int"
+pyright	tools/nvn_slots_got.py	reportOptionalOperand	2	Operator "+" not supported for "None"
 pyright	packer/patch_nso.py	reportArgumentType	1	Argument of type "ModuleSpec | None" cannot be assigned to parameter "spec" of type "ModuleSpec" in function "module_from_spec" Type "ModuleSpec | None" is not assignable to type "ModuleSpec" "None" is not assignable to "ModuleSpec"
 pyright	packer/patch_nso.py	reportArgumentType	1	Argument of type "set[Unknown] | list[Unknown]" cannot be assigned to parameter "a" of type "SupportsLenAndGetItem[SupportsRichComparisonT@bisect_right]" in function "bisect_right" Type "set[Unknown] | list[Unknown]" is not assignable to type "SupportsLenAndGetItem[Unknown]" "set[Unknown]" is incompatible with protocol "SupportsLenAndGetItem[Unknown]" "__getitem__" is not present
 pyright	packer/patch_nso.py	reportArgumentType	1	Argument of type "tuple[Any, ...] | None" cannot be assigned to parameter "iterable" of type "Iterable[SupportsRichComparisonT@max]" in function "max" Type "tuple[Any, ...] | None" is not assignable to type "Iterable[Any]" "None" is incompatible with protocol "Iterable[Any]" "__iter__" is not present
@@ -95,7 +95,7 @@ pyright	packer/patch_nso.py	reportOptionalMemberAccess	1	"replace" is not a know
 pyright	packer/patch_nso.py	reportOptionalOperand	2	Operator "+" not supported for "None"
 pyright	packer/patch_nso.py	reportOptionalSubscript	3	Object of type "None" is not subscriptable
 pyright	packer/patch_nso.py	reportWildcardImportFromLibrary	1	Wildcard import from a library not allowed
-pyright	packer/sdis.py	reportWildcardImportFromLibrary	1	Wildcard import from a library not allowed
+pyright	tools/sdis.py	reportWildcardImportFromLibrary	1	Wildcard import from a library not allowed
 pyright	packer/tests/test_astral_fps.py	reportArgumentType	1	Argument of type "ModuleSpec | None" cannot be assigned to parameter "spec" of type "ModuleSpec" in function "module_from_spec" Type "ModuleSpec | None" is not assignable to type "ModuleSpec" "None" is not assignable to "ModuleSpec"
 pyright	packer/tests/test_astral_fps.py	reportMissingImports	2	Import "unicorn" could not be resolved
 pyright	packer/tests/test_astral_fps.py	reportOptionalMemberAccess	1	"UC_ARCH_ARM64" is not a known attribute of "None"
@@ -217,7 +217,7 @@ ruff	packer/unityfs.py	B023	2	Function definition does not bind loop variable `b
 ruff	packer/patch_nso.py	B023	1	Function definition does not bind loop variable `at`
 ruff	packer/patch_nso.py	B023	2	Function definition does not bind loop variable `n`
 ruff	packer/patch_nso.py	PIE808	1	Unnecessary `start` argument in `range`
-ruff	packer/sdis.py	F841	1	Local variable `lo` is assigned to but never used
+ruff	tools/sdis.py	F841	1	Local variable `lo` is assigned to but never used
 ruff	packer/tests/test_gpuprof.py	F401	1	`os` imported but unused
 ruff	packer/tests/test_gpuprof.py	F401	1	`sys` imported but unused
 ruff	packer/tests/test_image_atomic_bounds.py	B023	1	Function definition does not bind loop variable `dependencies`

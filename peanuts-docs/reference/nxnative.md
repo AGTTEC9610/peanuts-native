@@ -104,7 +104,7 @@ Needs iOS / iPadOS 26 or later on an iPhone 15 Pro or newer (A17 Pro chip or lat
 
 Under a game, "60 fps with 1.2.0" means it runs at 60 fps (30 on the Switch) with that update.
 
-<!-- gallery: written by packer/docs_gallery.py from peanuts-docs/images/gallery.tsv; change the table, then run it -->
+<!-- gallery: written by tools/docs_gallery.py from peanuts-docs/images/gallery.tsv; change the table, then run it -->
 <table>
 <tr>
 <td align="center" valign="top" width="33%"><img src="../../peanuts-docs/images/mario-kart-8-deluxe.jpg" width="256" alt="Mario Kart 8 Deluxe"><br><small><b><a href="../../games/0100152000022000/README.md">Mario Kart 8 Deluxe</a></b><br>no Mii heads</small></td>

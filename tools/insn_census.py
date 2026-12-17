@@ -7,7 +7,7 @@ Usage: insn_census.py <module.nso> [--sites <tsv out>]"""
 import collections, os, sys
 import re
 import capstone
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'packer'))
 import nso, nso_code
 
 X18 = re.compile(r'\b[xw]18\b')   # not '#0x18' immediates

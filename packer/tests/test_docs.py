@@ -1,7 +1,7 @@
 """The repository's own Markdown stays navigable: every relative link and #anchor resolves (GitHub's heading anchors), every game profile has its note
 (games/<id>/README.md) and a row in the games table of games/README.md, the symptom index (peanuts-docs/agents/symptoms.md) is the one packer/docs_symptoms.py writes from
 peanuts-docs/reference, the patch index (peanuts-docs/agents/game-patches.md) is the one packer/docs_patches.py writes from the patch files, host tables and profiles, and the entry points stay short: AGENTS.md at most 1,500 words, each numbered guide in peanuts-docs/agents at most 6,000 (a new finding goes into a game note or a
-reference, not into these), and the games gallery of peanuts-docs/reference/nxnative.md (upstream nxnative's README) is the one packer/docs_gallery.py writes from peanuts-docs/images/gallery.tsv. Third-party trees are left out. No game files needed."""
+reference, not into these), and the games gallery of peanuts-docs/reference/nxnative.md (upstream nxnative's README) is the one tools/docs_gallery.py writes from peanuts-docs/images/gallery.tsv. Third-party trees are left out. No game files needed."""
 import ast
 import os
 from pathlib import Path
@@ -14,7 +14,7 @@ from unittest.mock import patch
 from urllib.parse import unquote
 
 REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / 'packer'))
+sys.path.insert(0, str(REPO / 'packer')); sys.path.insert(0, str(REPO / 'tools'))
 import docs_symptoms   # noqa: E402
 import docs_gallery   # noqa: E402
 import docs_patches   # noqa: E402
@@ -150,7 +150,7 @@ class PatchIndex(unittest.TestCase):
 
 class Gallery(unittest.TestCase):
     def test_gallery_is_current(self):
-        self.assertEqual(docs_gallery.OUT.read_text(encoding='utf-8'), docs_gallery.readme(), 'peanuts-docs/reference/nxnative.md: the gallery is out of date: run packer/docs_gallery.py')
+        self.assertEqual(docs_gallery.OUT.read_text(encoding='utf-8'), docs_gallery.readme(), 'peanuts-docs/reference/nxnative.md: the gallery is out of date: run tools/docs_gallery.py')
 
     def test_plain_text_captions_and_no_remark(self):
         image, tid = docs_gallery.rows()[0][::3]
@@ -327,7 +327,7 @@ class Length(unittest.TestCase):
 
 # The tools that write the generated docs and tables, and the checks of them that pr_checks.sh runs. Python's default text encoding is the locale's (cp1252 on a
 # Western Windows, UTF-8 on Linux CI) until Python 3.15, so each read and write names UTF-8, and each write LF (the files are kept byte for byte: .gitattributes)
-TEXT_TOOLS = ('packer/docs_patches.py', 'packer/docs_symptoms.py', 'packer/docs_gallery.py', 'packer/env_switches.py', 'packer/advanced_switches.py')
+TEXT_TOOLS = ('packer/docs_patches.py', 'packer/docs_symptoms.py', 'tools/docs_gallery.py', 'packer/env_switches.py', 'packer/advanced_switches.py')
 TEXT_TESTS = ('packer/tests/test_docs.py', 'packer/tests/test_env_switches.py', 'packer/tests/test_advanced_settings.py')
 CHECKS = (['packer/docs_patches.py', '--check'], ['packer/docs_symptoms.py', '--check'])   # the indexes this file checks; the slower checks are held by the first test
 

@@ -6,6 +6,7 @@ are module-relative hex offsets, never file offsets or absolute guest/Ghidra VAs
 """
 import argparse, bisect, json, re, struct, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'packer'))
 import nso
 from nso_code import fde_ranges
 

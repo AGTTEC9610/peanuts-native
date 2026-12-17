@@ -54,7 +54,7 @@ These are written by a script from their sources. Change the source, then run th
 | `agents/game-patches.md` | the patch files, host tables and profiles | `python3 packer/docs_patches.py` |
 | `project/CONTRIBUTORS.md`, the contributors in `README.md` and `project/README.github.md` | `release/contributors.tsv` | `python3 scripts/credits.py` |
 | the Supported games tables in `README.md` and `project/README.github.md` | `release/games.tsv` | `python3 scripts/games_catalog.py` |
-| the gallery in `reference/nxnative.md` | `images/gallery.tsv` | `python3 packer/docs_gallery.py` |
+| the gallery in `reference/nxnative.md` | `images/gallery.tsv` | `python3 tools/docs_gallery.py` |
 | the fix table in `players/troubleshooting/start-and-crashes.md` | `packer/advanced_fix.tsv` | `python3 packer/advanced_fix.py --write` |
 
 ## A pull request that changes docs

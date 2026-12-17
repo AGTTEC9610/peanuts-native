@@ -1,4 +1,4 @@
-"""Shader regressions between two builds of a game's shader libraries (packer/shader_regressions.py) and the NSP script's stop on them (build_ipa_from_nsp.py
+"""Shader regressions between two builds of a game's shader libraries (tools/shader_regressions.py) and the NSP script's stop on them (build_ipa_from_nsp.py
 shader_regressions; GitHub issue #272): a shader that translated in the newest other b-*/ of the same game and fails now is listed, new keys and shaders that failed before are not,
 another game's stamped library is never the previous build, and the NSP script stops unless ALLOW_SHADER_REGRESSIONS. Build reports only: no game files, translator or Metal needed."""
 import importlib.util
@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
-TOOL = REPO / 'packer/shader_regressions.py'
+TOOL = REPO / 'tools/shader_regressions.py'
 spec = importlib.util.spec_from_file_location('shader_regressions', TOOL)
 sr = importlib.util.module_from_spec(spec); spec.loader.exec_module(sr)
 spec = importlib.util.spec_from_file_location('build_ipa_from_nsp', REPO / 'scripts/build_ipa_from_nsp.py')

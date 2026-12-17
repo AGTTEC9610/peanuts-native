@@ -8,7 +8,7 @@ import tempfile
 import unittest
 DM_ROOT = os.environ.get('DM_ROOT') or os.path.expanduser('~/dm-work')   # Workspace root (game files, build outputs and run artifacts are all under it)
 
-TOOL = Path(os.environ.get('TBDR_BUDGET_TOOL', Path(__file__).resolve().parents[1] / 'tbdr_budget.py'))
+TOOL = Path(os.environ.get('TBDR_BUDGET_TOOL', Path(__file__).resolve().parents[2] / 'tools' / 'tbdr_budget.py'))
 
 class BudgetExport(unittest.TestCase):
     def export(self, text):

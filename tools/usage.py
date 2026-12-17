@@ -11,7 +11,7 @@
 #   api <TAB> nvn|vulkan|gl <TAB> 1           the graphics API
 # Impact: the changed functions of a git range (hunks mapped to the C / Objective-C / Python function around them), widened to their callers in the host (a call graph made by
 # a scanner, not a compiler), the NVN entry points (NVN(...) in hle_nvn.c) and HLE symbols ({"symbol", fn} tables) among those callers, and the coarse rules of
-# packer/impact_map.tsv (a file, or a function in it, → usage rows) → the games whose manifests hold any of them; games without a manifest are unknown.
+# tools/impact_map.tsv (a file, or a function in it, → usage rows) → the games whose manifests hold any of them; games without a manifest are unknown.
 import collections, fnmatch, json, re, subprocess
 from pathlib import Path
 
@@ -227,7 +227,7 @@ def changed_functions(rng, root=REPO):
     return out
 
 
-def load_map(path=REPO / 'packer/impact_map.tsv'):
+def load_map(path=REPO / 'tools/impact_map.tsv'):
     """[(file glob, function regex or None, usage pattern, why)] of the coarse map"""
     rules = []
     for ln in Path(path).read_text().splitlines():
@@ -255,7 +255,7 @@ def rules_for(f, fns, rules):
 def impact(rng, manifests, root=REPO, rules=None):
     """→ {'changed': {file: [functions]}, 'names': [(kind, name, why)], 'patterns': [(pattern, why)], 'unmapped': [file],
           'games': {id: {'status': affected | not affected | unknown, 'matches': [(kind, name, count, why)]}}}"""
-    rules = rules if rules is not None else load_map(Path(root) / 'packer/impact_map.tsv')
+    rules = rules if rules is not None else load_map(Path(root) / 'tools/impact_map.tsv')
     ch = changed_functions(rng, root)
     callers, roots, _ = host_graph(root, rev=rng.split('..')[-1] or 'HEAD')   # the call graph of the range's head, read from git
     names, hits, unmapped = {}, [], []

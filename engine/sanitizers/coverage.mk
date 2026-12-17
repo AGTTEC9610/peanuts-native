@@ -1,4 +1,4 @@
-# Line coverage of the unit tests, shared by engine/host/tests and engine/gfx/tex/tests (make coverage in each; CI's coverage job runs both, packer/coverage_report.py summarizes them).
+# Line coverage of the unit tests, shared by engine/host/tests and engine/gfx/tex/tests (make coverage in each; CI's coverage job runs both, tools/coverage_report.py summarizes them).
 # As for the sanitizers (sanitizers.mk), a second make compiles the same test rules with SAN = COV_FLAGS into a build folder of its own, so the plain build stays as it is.
 # Every test process writes a raw profile of its own (LLVM_PROFILE_FILE, %p) in continuous mode (%c: the counters are mapped onto the file as they run), so the children
 # that a test forks and ends with _exit, which writes no profile, count into their parent's file; llvm-profdata merges the profiles and llvm-cov exports the line counts as lcov, for the sources the
@@ -14,4 +14,4 @@ cov_export = find $(1)/prof -name '*.profraw' -size +0 | xargs xcrun llvm-profda
 	set -- $$(for f in $(1)/t_*; do [ -f "$$f" ] && [ -x "$$f" ] && echo "-object=$$f"; done) && \
 	xcrun llvm-cov export -format=lcov -skip-functions -instr-profile=$(1)/cov.profdata -ignore-filename-regex='$(COV_IGNORE)' "$$@" > $(1)/coverage.lcov && \
 	xcrun llvm-cov report -instr-profile=$(1)/cov.profdata -ignore-filename-regex='$(COV_IGNORE)' "$$@" | tail -1 && \
-	echo "coverage: $(abspath $(1))/coverage.lcov (the summary: python3 packer/coverage_report.py --host or --textures <that file>)"
+	echo "coverage: $(abspath $(1))/coverage.lcov (the summary: python3 tools/coverage_report.py --host or --textures <that file>)"

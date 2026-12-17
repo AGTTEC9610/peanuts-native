@@ -17,8 +17,8 @@ import tool_lock  # noqa: E402
 class Pin(unittest.TestCase):
     def test_tools_run_the_in_repo_build(self):
         self.assertEqual(Path(dmsh_chain.SPIRV_CROSS), BIN / 'spirv-cross')
-        for tool in ('dmsh_build.py', 'dmsh_dryrun.py', 'vk_shaders.py', 'gl_shaders.py'):
-            self.assertNotRegex((REPO / 'packer' / tool).read_text(), r"\[\s*'spirv-cross'", tool)
+        for tool in ('packer/dmsh_build.py', 'tools/dmsh_dryrun.py', 'packer/vk_shaders.py', 'packer/gl_shaders.py'):
+            self.assertNotRegex((REPO / tool).read_text(), r"\[\s*'spirv-cross'", tool)
 
     def test_lock_records_it(self):
         with open(dmsh_chain.LOCK) as f: lock = dict(l.rstrip('\n').split('\t', 1) for l in f if '\t' in l and not l.startswith('#'))

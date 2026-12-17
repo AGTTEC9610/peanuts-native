@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 import lint_python as lint
 
 REQS = 'ruff==0.17.2\npyright==1.1.414\nlz4==4.4.5\n'
@@ -24,7 +24,7 @@ class BaselineGuard(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
-        self.baseline = self.root / 'packer/lint_python_baseline.tsv'
+        self.baseline = self.root / 'tools/lint_python_baseline.tsv'
         self.baseline.parent.mkdir(parents=True)
         self.reqs = self.root / lint.REQS
         self.reqs.parent.mkdir(parents=True)
