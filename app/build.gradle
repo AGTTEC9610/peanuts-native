@@ -738,9 +738,9 @@ if (nxPackEngine == 'native') {
             if (nxKits != 'remote') include 'games/*/patches.tsv'   // and their tables as data, which the rewrite key hashes (PackCheck). PEANUTS: remote: the game's kit carries its patches.tsv (Kits.place puts it, PackCheck reads it there), never tools.zip: a copy here could differ from the kit's
             exclude 'games/*/mod_ports/**'   // PEANUTS: a mod port comes as its mod kit (nxModKitsAssets below), never with the packer's tools
             exclude 'games/*/thread_cuts.py'   // a development check's replay scenario (packer/check_thread_cuts.py): the packer never reads it
-            include 'packer/*.lock', 'packer/*.metal', 'packer/vk_android_same.tsv', 'packer/dmsh_chain_same.tsv', 'packer/dmsh_xlate/Program.cs', 'packer/dmsh_xlate/*.csproj'
+            include 'packer/*.lock', 'packer/vk_android_same.tsv', 'packer/dmsh_chain_same.tsv', 'packer/dmsh_xlate/Program.cs', 'packer/dmsh_xlate/*.csproj'
             // the other files DMSH_CHAIN hashes (dmsh_chain.py FILES): vk_android_build.py recomputes the version on the phone
-            include 'packer/ios_metal.py', 'third_party/ryujinx/src/**/*.cs', 'third_party/ryujinx/src/**/*.csproj'
+            include 'third_party/ryujinx/src/**/*.cs', 'third_party/ryujinx/src/**/*.csproj'
             // and the translator library's own sources: xlate_tree.py checks libdmsh_xlate.so was built from this tree
             include 'packer/dmsh_xlate_android/*.cs', 'packer/dmsh_xlate_android/*.csproj'
             include 'packer/vk_android_spv_native/spvn.c'   // PEANUTS: in the tools digest (vk_android_build.py VK_FILES), and what vk_android_spvn.py checks libdmsh_spvn.so against

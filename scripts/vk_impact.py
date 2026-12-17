@@ -21,9 +21,9 @@ import argparse, collections, hashlib, json, os, re, subprocess, sys, tarfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-# what can change a game's library: the translator and the chain's tools (DMSH_CHAIN, DMSH_VK_CHAIN: ios_metal.py is in its files, so it moves every library's
-# version), the ABI headers, and the split that makes its package. It holds every file pr_ready.py's chain guardrail counts (test_vk_impact checks it)
-CHAIN = re.compile(r'^(packer/(dmsh_|vk_android_|shader_split)|engine/gfx/nvn/dmsh_|third_party/ryujinx/|packer/(romfs|nup)\.py$|packer/ios_metal\.py$)')
+# what can change a game's library: the translator and the chain's tools (DMSH_CHAIN, DMSH_VK_CHAIN),
+# the ABI headers, and the split that makes its package. It holds every file pr_ready.py's chain guardrail counts (test_vk_impact checks it)
+CHAIN = re.compile(r'^(packer/(dmsh_|vk_android_|shader_split)|engine/gfx/nvn/dmsh_|third_party/ryujinx/|packer/(romfs|nup)\.py$)')
 TREE_PARTS = ('scripts', 'packer', 'games', 'engine/gfx/nvn', 'engine/peanuts', 'third_party/ryujinx')
 REPORT_HEAD = '# vk_impact.py: the Android shader library entries of the games built here, merge base against head (counts only)'
 

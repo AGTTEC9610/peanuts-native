@@ -174,6 +174,12 @@ A files mod laid over the game's RomFS (`DM_ROMFS_OVERLAY`) can bring models and
 
 ## The Apple chain on Vulkan
 
+The Apple half is no longer in this tree: it was removed after the Mac and iOS hosts. `packer/dmsh_build.py` now holds only the functions the rows below call kept
+(`job_for` and its helpers, which `vk_android_build.py` takes by name), and `dmsh_fetch.py`, `dmsh_vin.py`, `dmsh_pull.py`, `dmsh_logic.py`, `dmsh_alpha.py`,
+`dmsh_mesh.py`, `dmsh_mtlcache.py`, `ios_metal.py`, `own_compilers.py` and `pso_offline.py` are gone. The table stays as the record of what each Metal step became on
+Vulkan; a step it names as skipped or changed is in the history of the repository, not in its files. `dmsh_geometry.py` and `dmsh_atomic.py` stay for the
+translator tests that read their result as Metal source, and are no longer among `DMSH_CHAIN`'s files.
+
 | Step (Apple) | Vulkan | Why |
 |---|---|---|
 | `shader_split.py`: containers, keys, pairs, answer table | kept | the keys are the host's |

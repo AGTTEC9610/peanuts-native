@@ -1822,6 +1822,9 @@ def build_shaders(py, repo, sh, xlate, env, logs, g, pkg_key=None, mac=False):
 def check_metal(py, repo, env):
     """An NVN game's shaders are built only with the Metal compiler they were tested with (dmsh_chain.lock), unless ALLOW_OTHER_METAL: checked before the shader steps, so a Mac with
     another Xcode stops in seconds instead of after the shader split. Issue #242 reported corruption with an untested compiler; its role remains unconfirmed"""
+    if not (repo / 'packer/own_compilers.py').is_file():   # the Apple shader tools left the tree: say so here, before the shader steps
+        raise BuildError('the Metal shader libraries are no longer built (the Apple shader tools were removed); the survey and the provisional profile are written, '
+                         'the Android pack is scripts/pack_android.py')
     if ALLOW_OTHER_METAL: return   # the shader step says which compiler it used (own_compilers.py's note line)
     r = subprocess.run([py, str(repo / 'packer/own_compilers.py'), '--check-metal'], capture_output=True, text=True, env=env, errors='replace')
     if r.returncode == 0: return

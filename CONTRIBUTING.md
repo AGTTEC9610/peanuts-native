@@ -45,7 +45,7 @@ over `DM_CTL`. Don't add a new settings UI inside an upstream class.
 
 ## The shader chain is one thing, not two
 
-`packer/dmsh_*.py` (the Apple/translator chain) and `packer/vk_android_*.py` (the Android/Vulkan chain)
+`packer/dmsh_*.py` (the translator half of the chain) and `packer/vk_android_*.py` (the Vulkan half)
 are not independent: `DMSH_VK_CHAIN` covers `DMSH_CHAIN`, so a change to *either* moves `DMSH_VK_CHAIN` and forces
 re-translation on every device. **Never change `vk_android_build.py`, `vk_android_spv.py`, `vk_android_delta.py`,
 `vk_android_win.py`, `dmsh_abi_vk.h`, or any `dmsh_*` file without following the full procedure** in

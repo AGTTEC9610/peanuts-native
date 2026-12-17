@@ -296,19 +296,16 @@ DM_SWKBD_INLINE_DELAY	developer	Game			text			both
 DM_SYMCHECK	developer	Diagnostics			text			both						
 DM_TEAM_ID	developer	Game			text			both						
 DM_TEMP	internal	Diagnostics			text			both						Mac or iOS only
-DM_TEST_BORDER	internal	Diagnostics			text			both						test harness
 DM_TEST_BUILD	internal	Diagnostics			text			both						test harness
 DM_TEST_CRASH	developer	Diagnostics			text			both						
 DM_TEST_FS_FAIL	developer	Diagnostics			text			both						
 DM_TEST_FS_FAILAT	developer	Diagnostics			text			both						
 DM_TEST_GEOMETRY	internal	Diagnostics			text			both						test harness
-DM_TEST_GEOMETRY_PRIMITIVE_ID	internal	Diagnostics			text			both						test harness
 DM_TEST_KEYRACE	developer	Diagnostics			text			both						
 DM_TEST_KILL_AT	developer	Diagnostics			text			both						
 DM_TEST_PRESENT_LAG	developer	Diagnostics			text			both						
 DM_TEST_SWKBD_HOLD_MS	developer	Diagnostics			text			both						
 DM_TEST_SWKBD_LAG_MS	developer	Diagnostics			text			both						
-DM_TEST_TRANSFORM_FEEDBACK	internal	Diagnostics			text			both						test harness
 DM_THERMAL_CAP	internal	Game			text			both						Mac, iOS; Android: a profile's thermal_cap [PEANUTS]
 DM_THR	developer	Diagnostics			text			both						
 DM_TIME	developer	Game			text			both						
