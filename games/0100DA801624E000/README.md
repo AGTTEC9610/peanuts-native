@@ -27,7 +27,7 @@ Update 1.0.3 (v196608) over the base game, SDK 14.3.0, NVN. Andrew Shouldice's g
 
 ## Tested on Android
 
-The test app with this profile only (`-PnxGames=0100DA801624E000`), the pack made on a Mac from the `.nup` of the base and the update; the build IDs are the `build` row's (`main` `0909b4ac…`, `subsdk0` `c781dd63…`, `sdk` `2aef2cff…`). Of what a readiness row could ask for, it needs shader draw parameters (17,845 vertex modules), geometry shaders (3 modules) and storage image write without format (1 module) (`packer/library_caps.py` on the v196608 Android library, 35,753 modules); no module uses more than Vulkan's minimum shared memory. Both drivers pass the readiness check.
+The test app with this profile only (`-PnxGames=0100DA801624E000`), the pack made on a Mac from the `.nup` of the base and the update; the build IDs are the `build` row's (`main` `0909b4ac…`, `subsdk0` `c781dd63…`, `sdk` `2aef2cff…`). Of what a readiness row could ask for, it needs shader draw parameters (17,845 vertex modules), geometry shaders (3 modules) and storage image write without format (1 module) (`tools/library_caps.py` on the v196608 Android library, 35,753 modules); no module uses more than Vulkan's minimum shared memory. Both drivers pass the readiness check.
 
 | Device | Driver | Result |
 |---|---|---|

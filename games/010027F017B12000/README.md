@@ -27,7 +27,7 @@ Run on Android only from this profile ([Tested on Android](#tested-on-android)).
 
 ## Tested on Android
 
-The test app with this profile only (`-PnxGames=010027F017B12000`), the pack made on a Mac from the `.nup` of the base and the update; the build IDs are the `build` row's (`main` `036a768c…`, `subsdk0` `c781dd63…`, `sdk` `2aef2cff…`). Of what a readiness row could ask for, it needs shader draw parameters (39,194 vertex modules), geometry shaders (24 modules) and storage image write without format (28 modules) (`packer/library_caps.py` on the v196608 Android library, 74,397 modules); no module uses more than Vulkan's minimum shared memory.
+The test app with this profile only (`-PnxGames=010027F017B12000`), the pack made on a Mac from the `.nup` of the base and the update; the build IDs are the `build` row's (`main` `036a768c…`, `subsdk0` `c781dd63…`, `sdk` `2aef2cff…`). Of what a readiness row could ask for, it needs shader draw parameters (39,194 vertex modules), geometry shaders (24 modules) and storage image write without format (28 modules) (`tools/library_caps.py` on the v196608 Android library, 74,397 modules); no module uses more than Vulkan's minimum shared memory.
 
 | Device | Driver | Readiness | Result |
 |---|---|---|---|

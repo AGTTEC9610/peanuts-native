@@ -24,7 +24,7 @@ Not run on the Mac or an iPhone: everything below is from Android ([Tested on An
 
 ## Tested on Android
 
-The test app with this profile only (`-PnxGames=010060A00B53C000`), the pack made on a Mac from the `.nup` of the base and the update; the build IDs are the `build` row's (`main` `e6f75241…`, `subsdk0` `41097c43…`, `sdk` `26ffb122…`). Of what a readiness row could ask for, it needs shader draw parameters (380 vertex modules) (`packer/library_caps.py` on the v327680 Android library, 764 modules: 380 vertex, 372 pixel, 12 compute); 1 compute module uses subgroup ballot, shuffle and vote; no module uses more than Vulkan's minimum shared memory.
+The test app with this profile only (`-PnxGames=010060A00B53C000`), the pack made on a Mac from the `.nup` of the base and the update; the build IDs are the `build` row's (`main` `e6f75241…`, `subsdk0` `41097c43…`, `sdk` `26ffb122…`). Of what a readiness row could ask for, it needs shader draw parameters (380 vertex modules) (`tools/library_caps.py` on the v327680 Android library, 764 modules: 380 vertex, 372 pixel, 12 compute); 1 compute module uses subgroup ballot, shuffle and vote; no module uses more than Vulkan's minimum shared memory.
 
 | Device | Driver | Readiness | Result |
 |---|---|---|---|

@@ -25,7 +25,7 @@ Not run on the Mac or an iPhone: everything below is from Android ([Tested on An
 
 ## Tested on Android
 
-The test app with this profile only (`-PnxGames=0100B98019068000`), the pack made on a Mac from the `.nup` of the base and the update; the build IDs are the `build` row's (`main` `04585a35…`, `sdk` `12f16103…`). The rewrite cuts nothing in `main`; `sdk` gets the two node-area cuts its build already has in [`sdk_patches.py`](../../packer/sdk_patches.py) (`12f16103…`, Brain Memory Training Academy's and Unicorn Overlord's), with no change to that file. Of what a readiness row could ask for, it needs shader draw parameters (2 vertex modules) (`packer/library_caps.py` on the v262144 Android library, 21 modules: 2 vertex, 19 pixel); no module uses more than Vulkan's minimum shared memory.
+The test app with this profile only (`-PnxGames=0100B98019068000`), the pack made on a Mac from the `.nup` of the base and the update; the build IDs are the `build` row's (`main` `04585a35…`, `sdk` `12f16103…`). The rewrite cuts nothing in `main`; `sdk` gets the two node-area cuts its build already has in [`sdk_patches.py`](../../packer/sdk_patches.py) (`12f16103…`, Brain Memory Training Academy's and Unicorn Overlord's), with no change to that file. Of what a readiness row could ask for, it needs shader draw parameters (2 vertex modules) (`tools/library_caps.py` on the v262144 Android library, 21 modules: 2 vertex, 19 pixel); no module uses more than Vulkan's minimum shared memory.
 
 | Device | Driver | Readiness | Result |
 |---|---|---|---|

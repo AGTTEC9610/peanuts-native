@@ -32,7 +32,7 @@ No `mem_used` row: the game reached play without one.
 
 ## Tested on Android
 
-The test app with this profile and Hotline Miami 2's (`-PnxGames=0100D0E00E51E001,0100D0E00E51E002`), from a `.nup` of the collection's base and update: program 1 alone (`nximport_cli nup --program 1`) for the 2026-12-04 and R2 runs, the whole collection as the app imports it for the 2026-12-11 run; the pack made on a Mac for the T30 and Qualcomm runs (2026-12-04) and on the phone for the R2 and 2026-12-11 runs; the build IDs are the `build` row's (`main` `f154516d…`, `sdk` `dfa12b70…`). Of what a readiness row could ask for, it needs shader draw parameters (16 vertex modules) (`packer/library_caps.py` on the v458752 Android library, 34 modules); no module uses more than Vulkan's minimum shared memory.
+The test app with this profile and Hotline Miami 2's (`-PnxGames=0100D0E00E51E001,0100D0E00E51E002`), from a `.nup` of the collection's base and update: program 1 alone (`nximport_cli nup --program 1`) for the 2026-12-04 and R2 runs, the whole collection as the app imports it for the 2026-12-11 run; the pack made on a Mac for the T30 and Qualcomm runs (2026-12-04) and on the phone for the R2 and 2026-12-11 runs; the build IDs are the `build` row's (`main` `f154516d…`, `sdk` `dfa12b70…`). Of what a readiness row could ask for, it needs shader draw parameters (16 vertex modules) (`tools/library_caps.py` on the v458752 Android library, 34 modules); no module uses more than Vulkan's minimum shared memory.
 
 | Device | Driver | Readiness | Result |
 |---|---|---|---|
