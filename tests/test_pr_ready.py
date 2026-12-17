@@ -22,7 +22,7 @@ class PrReady(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.repo, ignore_errors=True)
         self.git('init', '-q', '-b', 'main')
         self.git('config', 'core.autocrlf', 'false')   # keep the CRLF a test commits
-        self.write('README.md', '# x\n\nintro\n\n<!-- TABLE_BEGIN -->\n| a |\n<!-- TABLE_END -->\n\n## Credits and license\n\nsomeone\n')
+        self.write('README.md', '# x\n\nintro\n\n## Credits and license\n\nsomeone\n')
         self.write('peanuts-docs/reference/env_switches.tsv', 'name\tclass\tmeaning\nDM_OLD\tswitch\told\n')
         self.write('engine/gfx/vk_android/vka_draw.c', 'int a;\n')
         self.commit('base')
@@ -174,7 +174,7 @@ class PrReady(unittest.TestCase):
         self.write('release/games.json', '{}\n')
         self.write('.github/ISSUE_TEMPLATE/1_game_problem.yml', 'x: 1\n')
         self.write('third_party/ryujinx/New.cs', 'class N {}\n')
-        self.write('README.md', '# x\n\nintro\n\n<!-- TABLE_BEGIN -->\n| a |\n| b |\n<!-- TABLE_END -->\n\n## Credits and license\n\nsomeone\n')
+        self.write('README.md', '# x\n\nintro\n\n## Credits and license\n\nsomeone\nand someone else\n')
         self.write('engine/host/hle_x.c', f'int b; // one {EM} two\n')
         self.write('engine/host/tests/t_x.c', f'/* rejects {EM} */\n')
         self.commit('everything wrong')

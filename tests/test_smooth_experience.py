@@ -147,7 +147,7 @@ class Hooks(unittest.TestCase):
         self.assertIn('            dev.peanuts.ui.Toasts.makeText(this, ShaderLibs.LEGACY_WARNING, Toast.LENGTH_LONG).show();\n', read(UP / 'MainActivity.java'))
 
     def test_listed_as_hook_sites(self):
-        peanuts = read(REPO / 'PEANUTS.md')
+        peanuts = read(REPO / 'peanuts-docs/development/hooks.md')
         self.assertIn('Smooth Experience', peanuts)
         self.assertIn('Developer view', peanuts)
 

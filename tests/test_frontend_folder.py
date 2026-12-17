@@ -47,7 +47,7 @@ class Hook(unittest.TestCase):
             self.assertLess(at, src.index(later), later)
 
     def test_listed_in_peanuts_md(self):
-        self.assertIn('FrontendFolder.titleIdOf', read(REPO / 'PEANUTS.md'))
+        self.assertIn('FrontendFolder.titleIdOf', read(REPO / 'peanuts-docs/development/hooks.md'))
 
 
 class UpstreamNames(unittest.TestCase):

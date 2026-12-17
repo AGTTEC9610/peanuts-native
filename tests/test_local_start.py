@@ -131,9 +131,9 @@ class Wiring(unittest.TestCase):
         self.assertLess(p.index('new Thread(() -> {'), p.index('LocalStart.modLines('), 'an online start without Local reads its mods off the UI thread too')
 
     def test_hook_list(self):
-        self.assertIn('LocalStart.hold', (REPO / 'PEANUTS.md').read_text(encoding='utf-8'))
-        self.assertIn('LocalStart.lines', (REPO / 'PEANUTS.md').read_text(encoding='utf-8'))
-        self.assertIn('LocalStart.complete', (REPO / 'PEANUTS.md').read_text(encoding='utf-8'))
+        self.assertIn('LocalStart.hold', (REPO / 'peanuts-docs/development/hooks.md').read_text(encoding='utf-8'))
+        self.assertIn('LocalStart.lines', (REPO / 'peanuts-docs/development/hooks.md').read_text(encoding='utf-8'))
+        self.assertIn('LocalStart.complete', (REPO / 'peanuts-docs/development/hooks.md').read_text(encoding='utf-8'))
 
     def test_wifi_lock_mode(self):
         s = (LOCAL / 'LocalStart.java').read_text(encoding='utf-8')

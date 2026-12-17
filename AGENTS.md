@@ -30,7 +30,7 @@ The project lives at `github.com/igawa6/peanuts-native`. Pull requests go to `de
 | `tests/` | the repository's tests; `packer/tests` and `engine/host/tests` stay beside their code |
 | `peanuts-docs/` | every doc: `players/`, `multiplayer/`, `development/`, `reference/`, `agents/`, `project/` |
 
-`PEANUTS.md` is the status log: what was built and checked, by date. `VERSION` is the app's version.
+`peanuts-docs/project/status-log.md` is the status log: what was built and checked, by date. `VERSION` is the app's version.
 
 ## Where to start
 
@@ -70,7 +70,7 @@ The project lives at `github.com/igawa6/peanuts-native`. Pull requests go to `de
   never runs on a build it was not found in: carry it over with `tools/nso_fnmap.py` and check it by disassembly.
 - **The shader chain is one chain.** `DMSH_VK_CHAIN` (`engine/gfx/nvn/dmsh_chain_vk.h`) covers `DMSH_CHAIN`, so a change
   to any `packer/dmsh_*` or `vk_android_*` file makes every phone translate every game again. Never touch one
-  without the procedure in [CONTRIBUTING.md](CONTRIBUTING.md#the-shader-chain-is-one-thing-not-two): regenerate,
+  without the procedure in [shader-chain.md](peanuts-docs/development/shader-chain.md): regenerate,
   compare the bytes, run `--header`. Check `python3 packer/vk_android_build.py --digest` before and after any
   change that could reach the chain.
 - **Some old names stay on purpose.** The application IDs `dev.nxnative.android[.<app>]` (updates, saves and

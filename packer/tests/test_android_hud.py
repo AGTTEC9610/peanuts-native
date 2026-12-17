@@ -168,7 +168,8 @@ class Wiring(unittest.TestCase):
             self.assertIn('"%s"' % k, norm[:norm.index('}')])
 
     def test_peanuts_md(self):
-        t = (REPO / 'PEANUTS.md').read_text()
+        # the hook list and the status log were one file, PEANUTS.md: Bridge.frameTimes is named in the log only
+        t = (REPO / 'peanuts-docs/development/hooks.md').read_text() + (REPO / 'peanuts-docs/project/status-log.md').read_text()
         for w in ('Hud.extra', 'Hud.table', 'HudSettings.rows', 'Hud.driver', 'SidePanel.java', 'Bridge.frameTimes', 'peanuts_ovl_block', 'peanuts_graph.c', 'peanuts_ovl_corner'):
             self.assertIn(w, t)
 

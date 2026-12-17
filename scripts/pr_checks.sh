@@ -33,7 +33,7 @@ check() {   # check <name> <command...>: run at both; a failure only at HEAD is 
     else new=1; echo "NEW   $name:"; tail -n 15 "$out/c.head" | sed 's/^/  /'
     fi
 }
-check "game catalog and Supported games tables (games_catalog.py --check)" python3 scripts/games_catalog.py --check
+check "game catalog and Supported games page (games_catalog.py --check)" python3 scripts/games_catalog.py --check
 check "issue forms (issue_forms.py --check)" python3 scripts/issue_forms.py --check
 check "game patches index (docs_patches.py --check)" python3 packer/docs_patches.py --check
 check "symptom index (docs_symptoms.py --check)" python3 packer/docs_symptoms.py --check

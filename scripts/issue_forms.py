@@ -22,7 +22,7 @@ OTHER_VERSION = 'One of these games, but another update or the base game (say wh
 ANOTHER_GAME = 'Another game the app supports (say which below; not for requests)'
 # PEANUTS: game requests are not taken as issues (owner, 2026-11-26): every form says so first, and the Game request form is gone
 NO_REQUESTS = ('**Requests for new games are not accepted.** Issues are for problems with the games and versions the app already supports '
-               f'(the [Supported games]({REPO}#supported-games) list). An issue asking for a game, another version or DLC is closed.\n')
+               f'(the [Supported games]({REPO}/blob/main/peanuts-docs/players/supported-games.md) list). An issue asking for a game, another version or DLC is closed.\n')
 
 _spec = importlib.util.spec_from_file_location('games_catalog', Path(__file__).with_name('games_catalog.py'))
 catalog = importlib.util.module_from_spec(_spec)

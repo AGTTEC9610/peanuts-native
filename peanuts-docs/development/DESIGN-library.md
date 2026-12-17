@@ -2,7 +2,7 @@
 
 Owner's direction: everything on the handheld. First run sets up keys, firmware and folders (as Eden does); the home screen is a library of every game found in the game folder (NSP, XCI, .nup or dump folder); a game that is not built yet opens a sheet showing its base, update and DLC (matched by title id from the folders, or added by hand) and its companion (when the catalog has one) with one **Build** button; companion install/update/remove lives inside the game's settings, not in a separate screen.
 
-Code placement (PEANUTS.md): new code under `dev/peanuts/…` and `engine/peanuts/…`, called from the listed hook sites. Upstream's own screens (MainActivity Home, Add game, Ondevice panel, GameSettings) stay intact; the Peanuts launcher entry becomes the library.
+Code placement ([hooks.md](hooks.md)): new code under `dev/peanuts/…` and `engine/peanuts/…`, called from the listed hook sites. Upstream's own screens (MainActivity Home, Add game, Ondevice panel, GameSettings) stay intact; the Peanuts launcher entry becomes the library.
 
 ## Folders and files (on the device)
 
