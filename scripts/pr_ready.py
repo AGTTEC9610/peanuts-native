@@ -79,6 +79,9 @@ FORMS_MARK = f'# Written by {FORMS_SCRIPT}'
 # the registry) an edit of shader_split.py
 SPLIT_READERS = re.compile(r'^packer/(shader_split|shader_readers|(?:formats/)?ssr_[a-z0-9_]+)\.py$')
 CAP_BYTES, CAP_ROWS = 10_000_000, 200_000
+STORED_TABLE = re.compile(r'^games/([0-9A-F]{16})/(shader_map|shader_pairs|pso_manifest)\.tsv$')   # games/game.py LARGE_TABLES: a tree may keep them in kits/tables
+TABLE_ROWS = re.compile(r'^kits/tables/([0-9A-F]{16})\.tsv$')   # the manifest that names them (scripts/tables.py)
+LARGE_TABLES = ('shader_map.tsv', 'shader_pairs.tsv', 'pso_manifest.tsv')
 WEB_FLOW = 'GitHub <noreply@github.com>'   # the committer of every commit made in GitHub's web editor
 TESTS = re.compile(r'(^|/)tests?/|(^|/)test_[^/]*\.py$|Test\.(java|kt)$|_test\.(c|cc|cpp)$')
 PROFILE = re.compile(r'^games/([0-9A-Fa-f]{16})/')
@@ -408,12 +411,39 @@ def guessed_keys(tsv):
     return out
 
 
+def stored_rows(rev, gid):
+    """{table name: git blob id} of kits/tables/<gid>.tsv at rev (scripts/tables.py), {} without it"""
+    r = subprocess.run(['git', 'show', f'{rev}:kits/tables/{gid}.tsv'], capture_output=True, text=True)
+    return {c[0]: c[1] for c in (l.split('\t') for l in r.stdout.splitlines()) if len(c) == 3} if r.returncode == 0 else {}
+
+
+def blob_at(rev, p):
+    """git's id of <rev>:<p>, '' when it is not there"""
+    info = git('cat-file', '--batch-check', stdin=f'{rev}:{p}\n').split()
+    return info[0] if len(info) >= 3 and info[1] == 'blob' else ''
+
+
+def table_read(rev, gid, name):
+    """git's blob id of the large table <rev> reads for a game: its folder's file, else its kits/tables row (games/game.py table_path); '' for neither"""
+    return blob_at(rev, f'games/{gid}/{name}') or stored_rows(rev, gid).get(name, '')
+
+
+def table_changes(mb, head, gid, paths, files):
+    """{name: (merge-base's blob, head's blob)} of the game's large tables this change touches (its folder's file or its kits/tables row) and whose bytes
+    differ as each tree reads them: a sweep (file to a row of the same blob) and a restore (the inverse) change nothing, a changed or removed row does"""
+    if not any(p == f'kits/tables/{gid}.tsv' or ((m := STORED_TABLE.match(p)) and m[1] == gid) for p in list(paths) + list(files)): return {}
+    return {n: (was, now) for n in LARGE_TABLES if (was := table_read(mb, gid, n)) != (now := table_read(head, gid, n))}
+
+
 def game_findings(mb, head, gid, paths, files, release):
     """The profile rules for one game (CONTRIBUTING.md, "The profile rules"): every rule for a new profile (no game.tsv at the merge-base), the rules of the
     files a change touches for one that exists. paths: the changed paths of the pull request; files: parse() of its diff. (fix, warn)"""
     d = f'games/{gid}'
     own = [p for p in paths if p.startswith(d + '/')]
     gone = [p for p in files if p.startswith(d + '/') and p not in own]   # deleted: they change the kit too
+    # the large tables by what each tree reads (its folder's file or its kits/tables row): a sweep or a restore is no change, a changed row is one
+    tables = table_changes(mb, head, gid, paths, files)
+    kit_paths = [p for p in own + gone if not STORED_TABLE.match(p)] + [f'{d}/{n}' for n in tables]
     new = not blob_exists(mb, f'{d}/game.tsv')
     fix, warn = [], []
     show = lambda p: git('show', f'{head}:{p}') if blob_exists(head, p) else ''
@@ -464,10 +494,14 @@ def game_findings(mb, head, gid, paths, files, release):
                                     ' a device run) and drop the marker, or say in the PR why the guess holds'))
     if (new or f'{d}/smoke.tsv' in own) and blob_exists(head, f'{d}/smoke.tsv'):
         fix += [('profile', f'{d}/smoke.tsv: {x}') for x in route_problems(show(f'{d}/smoke.tsv'))]
+    for n, (was, now) in sorted(tables.items()):
+        if was and not now and not new and stored_rows(mb, gid).get(n):
+            fix.append(('profile', f'kits/tables/{gid}.tsv: the row of {n} is gone and {d}/{n} is not there: the table disappears (a conflict resolved'
+                                   f' the wrong way?); put the row back, or bring the file into the folder with python3 scripts/tables.py restore {gid}'))
     if gid.upper() in release and not new:   # a new game gets its first version when it joins the release
         kits = sibling('kits')
         try:
-            carried = sorted(kits.kit_files(kits.REPO, gid, kit_rules(head), {p[len(d) + 1:]: None for p in own + gone}))
+            carried = sorted(kits.kit_files(kits.REPO, gid, kit_rules(head), {p[len(d) + 1:]: None for p in kit_paths}))
         except kits.Problem as e:   # build.gradle's kit rule is not where kits.py reads it
             return fix + [('profile', f'{d}: what its build kit carries is not known: {e}')], warn
         if carried or f'{kits.GAME_NOTES}/{gid}.tsv' in paths:
@@ -574,7 +608,8 @@ def profile_findings(head, paths, files, profiles, mb, index=None):
         if not blob_exists(head, note_path):
             missing_notes.add(gid)
             fix.append(('profile', f'{note_path}: missing game note (Status, Tested on, Builds, Open)'))
-    for gid in sorted(set(profiles) | {PROFILE.match(p).group(1) for p in files if PROFILE.match(p)}):   # a game whose change only deletes files too
+    stored = {m[1] for p in files if (m := TABLE_ROWS.match(p))}   # a game whose kits/tables rows change (scripts/tables.py): its large tables
+    for gid in sorted(set(profiles) | {PROFILE.match(p).group(1) for p in files if PROFILE.match(p)} | stored):   # a game whose change only deletes files too
         if blob_exists(head, f'games/{gid}/game.tsv'):
             f2, w2 = game_findings(mb, head, gid, paths, files, release)
             fix += f2; warn += w2
@@ -675,6 +710,7 @@ def diff_findings(base, head, index=None):
         fix.append(('split', f'new switch {", ".join(switches)} with the profile of {", ".join(profiles)}: the switch is its own PR (off by default, its docs rows'
                              ' and tests); the profile that sets it stacks on it'))
     own = [LEDGER_FILE] if LEDGER_FILE in files and ledger_change_is_profile(mb, head, profiles) else []
+    own += [p for p in files if (m := TABLE_ROWS.match(p)) and m[1] in profiles]   # a game's kits/tables rows are its own (scripts/tables.py restore)
     engine = engine_paths(paths, files, switches, profiles, own)
     if engine and profiles:
         fix.append(('split', f'engine change ({", ".join(engine[:3])}{", ..." if len(engine) > 3 else ""}) with the profile of {", ".join(profiles)}: the engine'
@@ -705,12 +741,17 @@ def diff_findings(base, head, index=None):
 
 def over_cap(rev, p):
     """'<n> bytes' or '<n> rows' when <rev>:<p> is over the cap, else ''"""
-    info = git('cat-file', '--batch-check', stdin=f'{rev}:{p}\n').split()
+    obj = f'{rev}:{p}'
+    info = git('cat-file', '--batch-check', stdin=f'{obj}\n').split()
+    if (len(info) < 3 or info[1] != 'blob') and (m := STORED_TABLE.match(p)):   # a large table <rev> keeps outside the folder: its manifest row (scripts/tables.py)
+        row = [l.split('\t') for l in subprocess.run(['git', 'show', f'{rev}:kits/tables/{m[1]}.tsv'], capture_output=True, text=True).stdout.splitlines()
+               if l.startswith(m[2] + '\t')]
+        if row and len(row[0]) == 3: obj, info = row[0][1], [row[0][1], 'blob', row[0][2]]
     if len(info) < 3 or info[1] != 'blob': return ''   # not at <rev>
     n = int(info[2])
     if n > CAP_BYTES: return f'{n:,} bytes'
     if n > CAP_ROWS:   # 200,000 rows take at least that many bytes
-        rows = subprocess.run(['git', 'cat-file', 'blob', f'{rev}:{p}'], capture_output=True).stdout.count(b'\n')
+        rows = subprocess.run(['git', 'cat-file', 'blob', obj], capture_output=True).stdout.count(b'\n')
         if rows > CAP_ROWS: return f'{rows:,} rows'
     return ''
 

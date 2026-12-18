@@ -12,6 +12,11 @@ trap 'git worktree remove --force "$out/base" >/dev/null 2>&1; rm -rf "$out"' EX
 trap 'exit 130' INT TERM   # stop here (the EXIT trap cleans up) rather than run the rest against a removed worktree
 git worktree add -q --detach "$out/base" "$base" || exit 2
 head=$(pwd)
+# the large tables both trees' kits/tables name (scripts/tables.py): the base worktree shares this clone's store, so only what its manifests add is fetched
+if [ -f scripts/tables.py ]; then
+    python3 scripts/tables.py get || exit 2
+    python3 scripts/tables.py get --for "$out/base" || exit 2
+fi
 new=0
 echo "pull request checks: HEAD $(git rev-parse --short HEAD) against the merge-base $(git rev-parse --short "$base")"
 

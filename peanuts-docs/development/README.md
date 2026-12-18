@@ -5,6 +5,7 @@ Building, testing and changing the app, its games and its kits. How a change get
 | Page | Covers |
 |---|---|
 | [carrying-a-pull-request.md](carrying-a-pull-request.md) | A branch made before the repository move: carrying it to the new layout with `scripts/repo_move.py` |
+| [tables.md](tables.md) | The three large generated tables of a game kept out of the working tree: `scripts/tables.py get`, what stops and why, the sweep, the rollback |
 | [light-clone.md](light-clone.md) | A clone without the three large generated tables of each game: the commands, what does not work in it, the full tree again |
 | [NEW-GAME.md](NEW-GAME.md) | A Switch 1 game with no profile yet: from the survey to a profile that builds and plays |
 | [adding-a-game.md](adding-a-game.md) | What a supported game means, and its jobs: getting it running, its profile, its companion, shaders that come from no file |

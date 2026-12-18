@@ -24,7 +24,7 @@ The project lives at `github.com/igawa6/peanuts-native`. Pull requests go to `de
 | `packer` | the tools a build, a script or the phone runs, with the tool tests (`packer/tests`); `packer/formats` holds the shader split's container readers (`ssr_<name>.py`) |
 | `tools/` | dev and diagnostic tools run by hand (`sdis.py`, `gpuprof.py`, `lint_python.py`); no Android build and no phone uses them |
 | `engine/mods`, `third_party` | mod libraries; vendored code |
-| `kits/` | the notes of every build kit and mod kit, and the signing key's public half |
+| `kits/` | the notes of every build kit and mod kit, the signing key's public half, and `kits/tables` ([tables.md](peanuts-docs/development/tables.md)) |
 | `release/` | the lists a release is made from: games, release titles, contributors, seed checksums, gate numbers |
 | `scripts/` | every script a person runs: the PC packer (`peanuts-packer.*`), `pr_ready.py`, `check-publish.sh`, `kits.py` |
 | `tests/` | the repository's tests; `packer/tests` and `engine/host/tests` stay beside their code |

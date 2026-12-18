@@ -7,7 +7,7 @@ Bringing a game up, step by step: [NEW-GAME.md](NEW-GAME.md). The order to finis
 ## The profile
 
 - `game.tsv`: `name`, a `build` row per version with its display version filled in, `package` equal to the highest build, `shader_note`. Only keys Android reads: no `pad_layout`, no `zip_store .metallib`.
-- Shader tables exactly as the current `shader_split.py` wrote them, with LF line endings.
+- Shader tables exactly as the current `shader_split.py` wrote them, with LF line endings, in `games/<title ID>/`. A table there is always the one read; a maintainer sweeps them out of the tree after the landing ([tables.md](tables.md)).
 - A `recommend` row needs a comment above it naming the note section or `peanuts-docs/reference` page where the fact was measured.
 - The note from the template: Status, Tested on, Builds, Open. Status says only what you ran, Open lists what you did not, and they must not disagree. Memory values you did not measure keep the `# guess` line the NSP script writes above them in `game.tsv` until you measure them (heap check or a device run); `pr_ready.py` warns while one is left.
 

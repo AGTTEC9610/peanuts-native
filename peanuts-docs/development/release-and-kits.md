@@ -36,9 +36,11 @@ so a change to it needs an app release.
 
 `scripts/kits.py`'s commands, each with what it does and proves: [BUILD-KITS.md, Making and checking kits](BUILD-KITS.md#making-and-checking-kits).
 
-Your side, per release, from the release's tree:
+Your side, per release, from the release's tree (the large tables in the store first, [tables.md](tables.md); `release-kits.sh` runs
+`tables.py check --release`):
 
 ```
+python3 scripts/tables.py get
 python3 scripts/kits.py next
 python3 scripts/kits.py build --version <version>
 python3 scripts/kits.py stamp

@@ -885,6 +885,89 @@ class PrReady(unittest.TestCase):
         self.commit('a table taken out')
         self.assertIn(f'games/{gid}/pso_manifest.tsv changes what its build kit carries', self.run_it()[1])
 
+    def test_a_swept_table_is_no_kit_change(self):
+        """scripts/tables.py sweep: the table leaves the folder and kits/tables/<title ID>.tsv names the same blob, so the kit carries the same bytes"""
+        gid = '0100ACD0163D0000'
+        self.write('app/gradle.properties', f'nxGames={gid}\n')
+        self.write(f'kits/games/{gid}.tsv', '# kit notes\tformat 1\nversion\t1.0.0\t2026-11-12\t0.1.0\nnew\tBuilds version 1.0.0.\tigawa6\n')
+        self.write(f'games/{gid}/pso_manifest.tsv', '# kind: evidence\n')
+        self.gradle()
+        self.profile_at_base()
+        blob = self.git('rev-parse', f'HEAD:games/{gid}/pso_manifest.tsv')
+        self.git('rm', '-q', f'games/{gid}/pso_manifest.tsv')
+        self.write(f'kits/tables/{gid}.tsv', f'# large tables\npso_manifest.tsv\t{blob}\t{len("# kind: evidence\n")}\n')
+        self.commit('swept')
+        self.assertNotIn('changes what its build kit carries', self.run_it()[1])
+        self.write(f'kits/tables/{gid}.tsv', f'# large tables\npso_manifest.tsv\t{"1" * 40}\t5\n')
+        self.commit('another blob')
+        self.assertIn(f'games/{gid}/pso_manifest.tsv changes what its build kit carries', self.run_it()[1])
+
+    def stored_at_base(self, gid):
+        """a release game at the base whose pso_manifest.tsv is kept out of its folder: kits/tables/<title ID>.tsv names its blob"""
+        self.write('app/gradle.properties', f'nxGames={gid}\n')
+        self.write(f'kits/games/{gid}.tsv', '# kit notes\tformat 1\nversion\t1.0.0\t2026-11-12\t0.1.0\nnew\tBuilds version 1.0.0.\tigawa6\n')
+        self.gradle()
+        text = '# kind: evidence\n'
+        blob = subprocess.run(['git', 'hash-object', '--stdin'], cwd=self.repo, input=text, capture_output=True, text=True, check=True).stdout.strip()
+        self.write(f'kits/tables/{gid}.tsv', f'# large tables\npso_manifest.tsv\t{blob}\t{len(text)}\nshader_map.tsv\t{"2" * 40}\t9\n')
+        self.profile_at_base()
+        return text, blob
+
+    def test_a_changed_table_row_is_a_kit_change(self):
+        """a pull request that changes only kits/tables: a row with another blob is another table, so the kit notes need a version"""
+        gid = '0100ACD0163D0000'
+        self.stored_at_base(gid)
+        self.write(f'kits/tables/{gid}.tsv', f'# large tables\npso_manifest.tsv\t{"1" * 40}\t5\nshader_map.tsv\t{"2" * 40}\t9\n')
+        self.commit('another blob')
+        code, must, out = self.run_it()
+        self.assertEqual(code, 1, out)
+        self.assertIn(f'games/{gid}/pso_manifest.tsv changes what its build kit carries', must)
+        self.assertNotIn('disappears', must)
+        self.assertNotIn('shader_map.tsv', must.split('changes what')[0], 'the row that did not change is no change')
+
+    def test_a_removed_table_row_is_a_table_that_disappears(self):
+        """a row taken out with no file in the folder (a conflict resolved the wrong way): a kit change, and a must-fix of its own"""
+        gid = '0100ACD0163D0000'
+        self.stored_at_base(gid)
+        self.write(f'kits/tables/{gid}.tsv', f'# large tables\nshader_map.tsv\t{"2" * 40}\t9\n')
+        self.commit('a row lost')
+        must = self.run_it()[1]
+        self.assertIn(f'games/{gid}/pso_manifest.tsv changes what its build kit carries', must)
+        self.assertIn(f'kits/tables/{gid}.tsv: the row of pso_manifest.tsv is gone and games/{gid}/pso_manifest.tsv is not there: the table disappears', must)
+        self.git('rm', '-q', f'kits/tables/{gid}.tsv')
+        self.commit('every row lost')
+        must = self.run_it()[1]
+        self.assertIn('the row of pso_manifest.tsv is gone', must)
+        self.assertIn('the row of shader_map.tsv is gone', must)
+
+    def test_a_sweep_and_a_restore_are_no_kit_change(self):
+        gid = '0100ACD0163D0000'
+        text, blob = self.stored_at_base(gid)
+        # restore: the file back in the folder with the row's blob, the row gone
+        self.write(f'games/{gid}/pso_manifest.tsv', text)
+        self.write(f'kits/tables/{gid}.tsv', f'# large tables\nshader_map.tsv\t{"2" * 40}\t9\n')
+        self.commit('restored')
+        code, must, out = self.run_it()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn('changes what its build kit carries', out)
+        self.assertNotIn('engine change', out, 'a game\'s kits/tables rows are its own')
+        # and the sweep of it again, from that branch: the same blob named by the row, the file gone
+        self.git('branch', '-f', 'base')
+        self.git('rm', '-q', f'games/{gid}/pso_manifest.tsv')
+        self.write(f'kits/tables/{gid}.tsv', f'# large tables\npso_manifest.tsv\t{blob}\t{len(text)}\nshader_map.tsv\t{"2" * 40}\t9\n')
+        self.commit('swept')
+        code, must, out = self.run_it()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn('changes what its build kit carries', out)
+        # a contributor's own file over the row: a change when its bytes differ, none when they are the row's
+        self.git('branch', '-f', 'base')
+        self.write(f'games/{gid}/pso_manifest.tsv', text)
+        self.commit('the same bytes in the folder')
+        self.assertNotIn('changes what its build kit carries', self.run_it()[2])
+        self.write(f'games/{gid}/pso_manifest.tsv', text + 'S\t00000000000000aa\tvertex\n')
+        self.commit('a new row in the table')
+        self.assertIn(f'games/{gid}/pso_manifest.tsv changes what its build kit carries', self.run_it()[1])
+
     def test_kit_rule_from_the_head(self):
         gid = '0100ACD0163D0000'
         self.write('app/gradle.properties', f'nxGames={gid}\n')

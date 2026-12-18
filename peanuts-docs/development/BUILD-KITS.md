@@ -310,7 +310,9 @@ one kit file at a time, and data only.
 
 ## Making and checking kits
 
-`scripts/kits.py` needs Python 3 and nothing else, and every command exits non-zero on any problem.
+`scripts/kits.py` needs Python 3 and nothing else, and every command exits non-zero on any problem. A game's large tables that
+`kits/tables/<title ID>.tsv` names come from the store, at the same paths in the kit and in a bundled `tools.zip` and with the same bytes: run
+`python3 scripts/tables.py get` first, or the command stops ([tables.md](tables.md)).
 
 | Command | What it does, and what it proves |
 |---|---|

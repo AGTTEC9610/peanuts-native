@@ -36,12 +36,32 @@ jobs:
           cache-dependency-path: .github/requirements/lint.txt
       - name: Install the packages the tools import
         run: python -m pip install -r .github/requirements/lint.txt
+      # PEANUTS: the large tables of the games that kits/tables names (scripts/tables.py, peanuts-docs/development/tables.md), fetched by blob id;
+      # PN_TABLES_REQUIRED makes a test that reads them fail rather than skip when one is missing
+      - name: The large tables
+        run: if [ -f scripts/tables.py ]; then python scripts/tables.py get; fi
       - name: Tests (tests)
+        env:
+          PN_TABLES_REQUIRED: '1'
         run: |
           fail=0
           for t in tests/test_*.py; do
             echo "::group::$t"
             python "$t" || fail=1
+            echo "::endgroup::"
+          done
+          exit $fail
+      # PEANUTS: the tool tests that read the large tables, absolutely: pr-checks only compares them with the merge-base, where a broken one can hide.
+      # Named one by one: test_tbdr_budget.py reads them only with DM_GAME set, and fails without it
+      - name: Tool tests that read the large tables (packer/tests)
+        env:
+          PN_TABLES_REQUIRED: '1'
+        run: |
+          fail=0
+          for t in test_android_games.py test_android_shader_delta.py test_bench.py test_ooz_split.py test_pack_android_builds.py \
+                   test_split_gzip.py test_split_resume.py test_split_targeted.py test_split_unreadable.py test_split_viper.py; do
+            echo "::group::packer/tests/$t"
+            python -m unittest discover -s packer/tests -p "$t" || fail=1
             echo "::endgroup::"
           done
           exit $fail
@@ -84,4 +104,6 @@ jobs:
       - name: Install the packages the tools import
         run: python -m pip install -r .github/requirements/lint.txt
       - name: Checks, the pull request's head against its merge-base
+        env:
+          PN_TABLES_REQUIRED: '1'   # pr_checks.sh fetches the large tables of both trees (scripts/tables.py)
         run: sh scripts/pr_checks.sh "origin/${{ github.base_ref }}"
