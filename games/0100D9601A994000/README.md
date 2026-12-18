@@ -41,7 +41,7 @@ The survey's Unreal guess: a 64 GB alias region (`mem_reserve 0x1028000000`, `me
 
 ## Open
 
-- Battles and later areas are not yet run on a device.
+- Battles and later areas: no run has reached them yet (the Thor run in Status stops on South Beach).
 - Not tested: Qualcomm's system driver, a 10-minute session.
 - Game owned runs uncapped with display pacing (`present_interval display`) rather than at the game's own rate: here 84-119 fps instead of 30.
 - The game's engine codec is LZ5 2.0.1 (`LZ5_decompress_safe` in `main`). Cooked packages compressed with it are read by the game itself; the shader split does not need it.
