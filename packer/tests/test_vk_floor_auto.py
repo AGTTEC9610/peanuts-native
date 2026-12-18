@@ -31,7 +31,7 @@ int nxhost_fps_limit_get(void) __attribute__((weak));
 int dm_fps_cap_get(void) { return g_lim; }
 int nxhost_fps_limit_get(void) { return g_lim; }
 static double g_gpu_ms = 10.0;
-double mtl_gpu_ms(uint64_t f) { (void)f; return g_gpu_ms; }
+double gpb_gpu_ms(uint64_t f) { (void)f; return g_gpu_ms; }
 
 static double VKA_ENVF(const char *k, double d) {
     const char *e = getenv(k);

@@ -882,7 +882,7 @@ int vka_gate_drain(uint64_t timeout_ns) {
 }
 
 // ---------- GPU hangs ----------
-// A fence that makes no progress for DM_VK_HANG_S seconds (default 6) is a hang: the GPU, or the driver's queue, will not get there. Then nothing more is submitted (mtl_sub_begin
+// A fence that makes no progress for DM_VK_HANG_S seconds (default 6) is a hang: the GPU, or the driver's queue, will not get there. Then nothing more is submitted (gpb_sub_begin
 // records no command buffer, vka_submit refuses, the present drops its frames), every fence reads as done with its CPU-side effects run, pool memory the GPU may still read is
 // kept instead of freed, and the host exits (dm_host_shutdown) unless DM_VK_HANG_EXIT=0. Before this, the completion thread logged the stall every 2 s and went on waiting, a pool
 // given back was freed anyway after 2 s, and the present waited on the queue: on the Adreno 840 phone the system server restarted (a soft reboot) a few seconds later
@@ -1262,7 +1262,7 @@ void vka_floor_present(uint64_t dt_ns) {
 static int cmp_u64(const void *a, const void *b) { uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b; return x < y ? -1 : x > y; }
 static int g_kg_host;   // KGSL host DCVS: only "highest" (1) or default governor (0)   // PEANUTS: #506
 static int floor_auto(int top, uint64_t f) {
-    double mtl_gpu_ms(uint64_t f);   // PEANUTS: GPU busy time for host-DCVS headroom check
+    double gpb_gpu_ms(uint64_t f);   // PEANUTS: GPU busy time for host-DCVS headroom check
     static int cur = -1; static uint64_t last_f, changed_f;
     if (cur < 0 || cur > top) cur = top;
     if (f == last_f) return cur;
@@ -1272,7 +1272,7 @@ static int floor_auto(int top, uint64_t f) {
         unsigned k = g % FSPAN;
         if (atomic_load(&g_fspan_f[k]) == g && atomic_load(&g_fspan[k])) {
             v[n++] = atomic_load(&g_fspan[k]);
-            double gm = mtl_gpu_ms(g); if (gm > 0 && ng < 30) gv[ng++] = (uint64_t)(gm * 1e6);   // PEANUTS
+            double gm = gpb_gpu_ms(g); if (gm > 0 && ng < 30) gv[ng++] = (uint64_t)(gm * 1e6);   // PEANUTS
         }
     }
     if (n < 20) return cur;

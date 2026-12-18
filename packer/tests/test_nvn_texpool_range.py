@@ -31,9 +31,9 @@ typedef int NVNboolean; typedef struct { char b[64]; } NVNtexturePool, NVNsample
 typedef struct { char *mem; } pool_t;   // PEANUTS: hle_nvn.c dpool_store reads the memory pool's memory
 typedef struct { int x; } tex_t, view_t;
 typedef struct { const pool_t *pool; int64_t off; int32_t n; } dpool_t;
-static void mtl_set_tex_pool_n(int n) { (void)n; }
-static void mtl_reg_tex(int id, const tex_t *t, const view_t *v) { (void)t; (void)v; printf("REG %d\n", id); }
-static void mtl_reg_image(int id, const tex_t *t, const view_t *v) { (void)t; (void)v; printf("IMG %d\n", id); }
+static void gpb_set_tex_pool_n(int n) { (void)n; }
+static void gpb_reg_tex(int id, const tex_t *t, const view_t *v) { (void)t; (void)v; printf("REG %d\n", id); }
+static void gpb_reg_image(int id, const tex_t *t, const view_t *v) { (void)t; (void)v; printf("IMG %d\n", id); }
 #include "nvn_dpool.h"
 '''
 MAIN = r'''

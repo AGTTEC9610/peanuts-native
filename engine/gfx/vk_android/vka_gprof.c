@@ -132,7 +132,7 @@ static void report(void) {
     for (int j = 0; j < nsite && ln < sizeof line; j++) ln += (size_t)snprintf(line + ln, sizeof line - ln, " %s:%d %dx %.2fms;", site[j].f, site[j].l, site[j].n, site[j].ms);
     VLOG("gpu prof: by site:%s", line);
 }
-// mtl_sub_begin, after the command buffer begins: arms the profile at a new frame, reports a finished one
+// gpb_sub_begin, after the command buffer begins: arms the profile at a new frame, reports a finished one
 void vka_gp_sub_begin(VkCommandBuffer cb, uint64_t frame) {
     if (g_sub_frame_set) frame = g_sub_frame;
     if (g_state == 2 && vka_done() >= g_fence) { report(); g_state = 0; }

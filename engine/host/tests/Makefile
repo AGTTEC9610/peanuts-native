@@ -613,7 +613,7 @@ run: $(B)/t_android_imgstore_dc
 $(B)/t_android_depth_resolve: t_android_depth_resolve.c $(VKA)/vka_depthcopy_spv.h $(VKA)/vka_t2tpath.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_depth_resolve.c
 run: $(B)/t_android_depth_resolve
-# A submitted command handle, or a JUMP / CALL target, that names no record is left out, not read (vka_cmdhandle.h; vka_worker.c mtl_sub_commit, vka_exec.c exec)
+# A submitted command handle, or a JUMP / CALL target, that names no record is left out, not read (vka_cmdhandle.h; vka_worker.c gpb_sub_commit, vka_exec.c exec)
 $(B)/t_android_cmdhandle: t_android_cmdhandle.c $(VKA)/vka_cmdhandle.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_cmdhandle.c
 run: $(B)/t_android_cmdhandle
@@ -707,7 +707,7 @@ $(B)/t_android_draw_range: t_android_draw_range.c $(VKA)/vka_draw_range.h | $(B)
 run: $(B)/t_android_bindprog
 $(B)/t_android_bindprog: t_android_bindprog.c $(VKA)/vka_bindprog.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -o $@ $<
-# Large memory pools placed by parts: the range arithmetic (vka_place.h; vka_mem.c mtl_pool_need)
+# Large memory pools placed by parts: the range arithmetic (vka_place.h; vka_mem.c gpb_pool_need)
 $(B)/t_android_place: t_android_place.c $(VKA)/vka_place.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_place.c
 # PEANUTS begin: guest memory given back inside a placed segment: the table of holes and the parts of a segment that stay placed (vka_holes.h; vka_mem.c

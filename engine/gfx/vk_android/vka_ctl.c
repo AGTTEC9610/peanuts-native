@@ -125,7 +125,7 @@ static void apply(void) {
     (void)pre;   // the present reads DM_VK_PRETRANSFORM through VKA_ENV and makes a new swapchain when it changed (vka_present.c)
     if (lsfg) nxhost_framegen_set(lsfg_int("DM_LSFG", 0) != 0, lsfg_int("DM_LSFG_MULT", 2), lsfg_int("DM_LSFG_TARGET", 0), lsfg_int("DM_LSFG_FLOW", 75));
 }
-void vka_ctl_sub(void) {   // mtl_sub_begin: the submit lock is held, no submission is being recorded
+void vka_ctl_sub(void) {   // gpb_sub_begin: the submit lock is held, no submission is being recorded
     if (!atomic_load_explicit(&g_pending, memory_order_relaxed) || vka_frame() == atomic_load(&g_pend_frame)) return;
     atomic_store(&g_pending, 0);
     apply();
@@ -134,7 +134,7 @@ void vka_ctl_sub(void) {   // mtl_sub_begin: the submit lock is held, no submiss
 // ---------- Frame statistics: capture and stats ----------
 extern uint64_t vka_n_rp, vka_n_bar, vka_n_sbar;   // vka_draw.c, vka_tex.c (PEANUTS: vka_n_sbar)
 void vka_exec_counts(uint64_t *ops, uint64_t *subs, uint64_t *rec_ns);   // vka_exec.c
-double mtl_gpu_ms(uint64_t f);
+double gpb_gpu_ms(uint64_t f);
 enum { NREC = 128 };
 typedef struct { uint64_t frame, t, draws, skipped, disp, rp, bar, ops, subs, rec_ns; } frec;   // counters at the start of frame
 static frec g_rec[NREC];
@@ -149,13 +149,13 @@ static void cap_line(uint64_t f) {   // frame f, once its GPU time is in (8 fram
     VLOG("ctl: capture frame %llu: %.2f ms, %llu draws (%llu skipped), %llu dispatches, %llu render passes, %llu full barriers, %llu clears / copies, %llu submissions; recording %.2f ms, GPU %.2f ms",
          (unsigned long long)f, (b->t - a->t) / 1e6, (unsigned long long)(b->draws - a->draws), (unsigned long long)(b->skipped - a->skipped), (unsigned long long)(b->disp - a->disp),
          (unsigned long long)(b->rp - a->rp), (unsigned long long)(b->bar - a->bar), (unsigned long long)(b->ops - a->ops), (unsigned long long)(b->subs - a->subs),
-         (b->rec_ns - a->rec_ns) / 1e6, mtl_gpu_ms(f));
+         (b->rec_ns - a->rec_ns) / 1e6, gpb_gpu_ms(f));
 }
 static void stats_line(uint64_t f) {
     int n = 60; while (n > 1 && g_rec[(f - (uint64_t)n) % NREC].frame != f - (uint64_t)n) n--;
     const frec *a = &g_rec[(f - (uint64_t)n) % NREC], *b = &g_rec[f % NREC];
     double k = n, gpu = 0; int ng = 0;
-    for (uint64_t i = f - (uint64_t)n; i < f; i++) { double g = mtl_gpu_ms(i); if (g >= 0) { gpu += g; ng++; } }
+    for (uint64_t i = f - (uint64_t)n; i < f; i++) { double g = gpb_gpu_ms(i); if (g >= 0) { gpu += g; ng++; } }
     float fps[5] = {0}; nxhost_fps(fps, 5); uint64_t peak, placed = vka_mem_placed_bytes(&peak), img_gw; int img_n; uint64_t img = vka_tex_mem(&img_n, &img_gw);
     char sw[600] = ""; size_t sn = 0;
     pthread_mutex_lock(&g_emu);
@@ -175,7 +175,7 @@ static void stats_line(uint64_t f) {
     { char ss[300]; vka_tex_soft_stats(ss, sizeof ss); VLOG("ctl: %s", ss); }
     vka_tex_kind_log();
 }
-void vka_ctl_frame(uint64_t f) {   // mtl_set_frame: frame f begins
+void vka_ctl_frame(uint64_t f) {   // gpb_set_frame: frame f begins
     snap(&g_rec[f % NREC], f);
     long c = atomic_load_explicit(&g_capture, memory_order_relaxed);
     if (c > 0) { if (!g_cap_from) { g_cap_from = f; g_cap_to = f + (uint64_t)c; VLOG("ctl: capture of frames %llu-%llu begins", (unsigned long long)f, (unsigned long long)(g_cap_to - 1)); } atomic_store(&g_capture, 0); }

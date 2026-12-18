@@ -1,4 +1,4 @@
-// Which texture object owns a serial: the one nvnTextureInitialize ran on (vka_tex.c mtl_tex_init / mtl_tex_release), free of Vulkan so the Mac's unit test
+// Which texture object owns a serial: the one nvnTextureInitialize ran on (vka_tex.c gpb_tex_init / gpb_tex_release), free of Vulkan so the Mac's unit test
 // (engine/host/tests/t_android_texown.c) can check it.
 // NVNtexture is plain data, and engines copy it by value and finalize the copy while the original stays in use (Ocarina of Time every few frames, Breath of the Wild about
 // 100 a frame, found upstream: nxnative 6121fd75, peanuts-docs/reference/nvn-objects.md "Finalizing a copy of a texture object"). The copy carries the original's serial, and the

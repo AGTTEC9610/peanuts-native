@@ -18,7 +18,7 @@
 #include <dirent.h>
 #include <string.h>
 #include <pthread.h>
-uint64_t vka_frame(void); double mtl_gpu_ms(uint64_t f);
+uint64_t vka_frame(void); double gpb_gpu_ms(uint64_t f);
 
 typedef struct APerformanceHintManager APerformanceHintManager;
 typedef struct APerformanceHintSession APerformanceHintSession;
@@ -97,7 +97,7 @@ void vka_perf_thread(int nice) {
     session_update();
     pthread_mutex_unlock(&g_mu);
 }
-// Once per frame, on the thread that presents (mtl_present): the present period the game asked for, and this thread's CPU time since its last present as the work done
+// Once per frame, on the thread that presents (gpb_present): the present period the game asked for, and this thread's CPU time since its last present as the work done
 // DM_VK_ADPF_SPAN=p (live; default 0 = off): the reports with GPU time say how long the frame's work took, not how long the frame was shown. Without it the total
 // duration of each report is the wall time between two presents, which is the present period itself: every report reads "exactly on target" whatever the work took
 // (DKB's 20 ms of recording at 30 fps, or 36 ms at a 2 GHz cap that put it at 20 fps), so the session can neither see slack to give back nor a frame it is about to
@@ -138,7 +138,7 @@ void vka_perf_frame(double period_s) {
     if (with_gpu) {
         static __thread uint64_t reported; uint64_t f = vka_frame();
         for (uint64_t k = 2; k < 14 && k < f; k++) {
-            uint64_t g = f - k; double gm = mtl_gpu_ms(g); if (!(gm > 0)) continue;
+            uint64_t g = f - k; double gm = gpb_gpu_ms(g); if (!(gm > 0)) continue;
             if (!pct) { gpu = (int64_t)(gm * 1e6); break; }
             if (g <= reported) break;   // reported already: nothing newer is in
             uint64_t sp = vka_floor_span_of(g), st = vka_frame_start_ns(g), now = now_ns();
@@ -173,7 +173,7 @@ void vka_perf_frame(double period_s) {
 // status (AThermal_getCurrentThermalStatus: 0 none, 1 light, 2 moderate, 3 severe, 4 critical) and the CPU and GPU clocks (cpufreq policies, KGSL: now / cap). The window's rate and the
 // panel's refresh show whether the panel runs below the game's rate (vka_present.c frame_rate, DM_VK_FRAME_RATE_HOLD)
 #include "vka_pace.h"
-void vka_worker_waits(uint64_t *room_ns, uint64_t *sub_ns); uint64_t vka_worker_sub_cpu(void); void mtl_stats(uint64_t *passes, uint64_t *draws);
+void vka_worker_waits(uint64_t *room_ns, uint64_t *sub_ns); uint64_t vka_worker_sub_cpu(void); void gpb_stats(uint64_t *passes, uint64_t *draws);
 const char *vka_floor_state(int *pct, int *res); void vka_present_rates(int *fps, double *hz);
 static void *th_mgr; static int (*th_st)(void *); static float (*th_hr)(void *, int);   // PEANUTS: the thermal manager, looked up once (th_status)
 static void th_look(void) { void *h = dlopen("libandroid.so", RTLD_NOW); void *(*acq)(void) = h ? (void *(*)(void))dlsym(h, "AThermal_acquireManager") : NULL;
@@ -268,11 +268,11 @@ static void pace_cost(uint64_t f, double nf, uint64_t draws, double rec_ms) {
 static void pace_tick(double period_s) {
     static vkpace P; static uint64_t sampled;
     int ms = VKA_ENV("DM_VK_PACE_LOG", 5000); if (ms <= 0) return;
-    uint64_t now = now_ns(), f = vka_frame(), draws = 0, rec = 0, cpu = vka_worker_sub_cpu(); mtl_stats(NULL, &draws); vka_worker_waits(NULL, &rec);
+    uint64_t now = now_ns(), f = vka_frame(), draws = 0, rec = 0, cpu = vka_worker_sub_cpu(); gpb_stats(NULL, &draws); vka_worker_waits(NULL, &rec);
     if (!P.t0) { vkpace_reset(&P, now, f, draws, rec, cpu); sampled = f > 10 ? f - 10 : 0; return; }   // (sampled <= f - 10 from here on: the catch-up below cannot wrap)
     vkpace_frame(&P, period_s);
     if (f > 10 + 64 && f - 10 - sampled > 64) sampled = f - 10 - 64;   // (the rings keep 64 frames)
-    for (uint64_t g = sampled + 1; f > 10 && g <= f - 10; g++) { double sp = vka_floor_span_of(g) / 1e6; vkpace_gpu(&P, mtl_gpu_ms(g), sp); }   // GPU times come in a few frames late
+    for (uint64_t g = sampled + 1; f > 10 && g <= f - 10; g++) { double sp = vka_floor_span_of(g) / 1e6; vkpace_gpu(&P, gpb_gpu_ms(g), sp); }   // GPU times come in a few frames late
     if (f > 10 && f - 10 > sampled) sampled = f - 10;
     if (now - P.t0 < (uint64_t)ms * 1000000ull) return;
     double s = (now - P.t0) / 1e9, nf = f > P.f0 ? (double)(f - P.f0) : 0;
@@ -301,13 +301,13 @@ void dm_perf_time_constraint(uint64_t period_ns, uint64_t comp_ns) {
     pthread_mutex_unlock(&g_mu);
 }
 // ---------- The [longframe] line's attribution on the Vulkan replay (hle_nvn.c lf_attr's hooks) ----------
-// mtl_frame_extra, at the end of each game frame on the game's presenting thread: what the replay side spent or waited since the last frame. "game waited for the replay
+// gpb_frame_extra, at the end of each game frame on the game's presenting thread: what the replay side spent or waited since the last frame. "game waited for the replay
 // worker" is the game's submit blocked on a full job queue (vka_worker.c push: the replay is a frame behind and still recording); "replay recording" the worker's time in
 // submissions; "replay waited for the encoder" the replay thread blocked on the command encoder's ring (vka_enc.c); "cache save" the saver thread's time writing the
 // pipeline cache (off the frame path since 2026-11-03, listed to rule it out); "waited for prewarm" the frame path waiting for a prewarm thread that was making the same
 // pipeline; "pool placement" the time memory pools took to become placed Vulkan memory on any thread (vka_mem.c; the work only, not the wait for another placement),
 // "give-back" the time finalized pools took to become anonymous memory again (with the wait for the GPU to be done with them), and "the pool table's lock waited for"
-// the lookups that waited for the segment table meanwhile, on the replay thread and on the others (the game's NVN calls). mtl_gpu_extra, when the line is printed (8 frames later): the GPU's span against its busy time (vka_exec.c): a span far above the busy time is GPU time spent
+// the lookups that waited for the segment table meanwhile, on the replay thread and on the others (the game's NVN calls). gpb_gpu_extra, when the line is printed (8 frames later): the GPU's span against its busy time (vka_exec.c): a span far above the busy time is GPU time spent
 // waiting for the recording, i.e. a CPU stall on the replay thread, not GPU work
 void vka_worker_waits(uint64_t *room_ns, uint64_t *sub_ns); uint64_t vka_enc_waits(void); uint64_t vka_worker_sub_cpu(void);
 void vka_mem_waits(uint64_t *place_ns, uint64_t *place_bytes, uint64_t *place_n, uint64_t *give_ns, uint64_t *wait_rec_ns, uint64_t *wait_other_ns);
@@ -316,7 +316,7 @@ void vka_pso_frame_waits(uint64_t *kept_ns, uint64_t *skips, uint64_t *fill_ns);
 // The busiest threads of a long frame. A sampler thread (dm-lfthreads) reads every thread's run time (/proc/self/task/<tid>/schedstat, ns; else stat's utime + stime in
 // clock ticks) every DM_LONGFRAME_THREADS ms (250; 0 = off, restart) into a ring. A frame of at least 100 ms posts a request at its end; the sampler takes a fresh reading
 // and names the 3 threads that ran most since the newest reading older than the frame's start (the window is the frame plus at most one period, and the moment the sampler
-// took it). The line is printed 8 frames later (mtl_gpu_extra), by when the answer is in; the presenting thread never scans /proc itself. Names are /proc's comm: the guest
+// took it). The line is printed 8 frames later (gpb_gpu_extra), by when the answer is in; the presenting thread never scans /proc itself. Names are /proc's comm: the guest
 // threads carry "<handle> <guest name>" (hle_thread.c), the replay's "vk-…". A loading hitch whose own thread is idle then says who ran: the game's loader, a vk- thread, nobody
 enum { TS_MAX = 192, TS_RING = 16, TS_REQ = 16 };
 typedef struct { uint64_t t; int n; struct { int tid; uint64_t ns; } e[TS_MAX]; } tsnap;
@@ -391,7 +391,7 @@ static void *ts_main(void *a) {
     }
     return NULL;
 }
-void mtl_frame_extra(uint64_t f, char *out, size_t n) {
+void gpb_frame_extra(uint64_t f, char *out, size_t n) {
     static uint64_t proom, psub, penc, psave, ppw, ppl, pplb, ppln, pgv, pwr, pwo, pt, psc, pnn, pnns; static int init;
     static uint64_t pkept, pskip, pfill; uint64_t kept = 0, skip = 0, fill = 0; vka_pso_frame_waits(&kept, &skip, &fill);   // PEANUTS
     uint64_t nn = 0, nns = 0; vka_tex_new_stats(&nn, &nns);
@@ -407,7 +407,7 @@ void mtl_frame_extra(uint64_t f, char *out, size_t n) {
         size_t o = strlen(out);   // PEANUTS: the pipelines' share the replay recording holds: kept-result draws' pipelines waited for, pipeline states filled, draws skipped
         if (o < n) snprintf(out + o, n - o, "; kept-result pipelines waited for %.1f ms, pipeline states filled %.1f ms, skipped draws %llu",
                             (kept - pkept) / 1e6, (fill - pfill) / 1e6, (unsigned long long)(skip - pskip));
-        if (ts_on && t - pt >= 100000000ull) {   // a long frame: the sampler names its busiest threads (read back at print time, mtl_gpu_extra)
+        if (ts_on && t - pt >= 100000000ull) {   // a long frame: the sampler names its busiest threads (read back at print time, gpb_gpu_extra)
             pthread_mutex_lock(&g_tsmu);
             int q = (int)(f % TS_REQ); g_tsq[q].f = f; g_tsq[q].since = pt; g_tsq[q].state = 1; g_tsq[q].s[0] = 0;
             pthread_cond_signal(&g_tscv);
@@ -417,8 +417,8 @@ void mtl_frame_extra(uint64_t f, char *out, size_t n) {
     proom = room; psub = sub; penc = enc; psave = save; ppw = pw; ppl = pl; pplb = plb; ppln = pln; pgv = gv; pwr = wr; pwo = wo; pt = t; psc = sc; pnn = nn; pnns = nns; init = 1;
     pkept = kept; pskip = skip; pfill = fill;   // PEANUTS
 }
-void mtl_gpu_extra(uint64_t f, char *out, size_t n) {
-    double s = vka_gpu_span_ms(f), b = mtl_gpu_ms(f);
+void gpb_gpu_extra(uint64_t f, char *out, size_t n) {
+    double s = vka_gpu_span_ms(f), b = gpb_gpu_ms(f);
     if (!n) return;
     size_t o = 0; out[0] = 0;
     if (s >= 0 && b >= 0) o = (size_t)snprintf(out, n, " (busy; span %.1f ms, %.1f waiting for the recording)", s, s > b ? s - b : 0.0);

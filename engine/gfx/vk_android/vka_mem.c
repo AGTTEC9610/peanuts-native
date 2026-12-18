@@ -1,7 +1,7 @@
 // NVN memory pools as placed Vulkan memory (peanuts-docs/development/android/PORTING.md "NVN → Vulkan replay", Guest memory).
-// Guest RAM stays anonymous memory, committed when touched. Only what the GPU can reach becomes Vulkan memory: when the GPU is first given an address in a memory pool (mtl_pool_need; see Pools
+// Guest RAM stays anonymous memory, committed when touched. Only what the GPU can reach becomes Vulkan memory: when the GPU is first given an address in a memory pool (gpb_pool_need; see Pools
 // below), its pages are swapped for one VkDeviceMemory of the guest type (DEVICE_LOCAL | HOST_VISIBLE | HOST_COHERENT | HOST_CACHED on the Adreno 840) mapped with VK_EXT_map_memory_placed at the pool's
-// own address, with the bytes the pages held; finalizing the pool (mtl_pool_del) swaps anonymous memory back in, with the bytes and the protection. Driver memory is committed
+// own address, with the bytes the pages held; finalizing the pool (gpb_pool_del) swaps anonymous memory back in, with the bytes and the protection. Driver memory is committed
 // when it is allocated, so placing the whole 9 GiB heap of Donkey Kong Bananza (the earlier design: 1 GiB chunks of every opened region) made the low-memory killer end the game.
 // Each placed range is a segment: one VkDeviceMemory, one VkBuffer over it, its device address. A pool is normally one segment; parts of a pool another pool's segment already covers
 // are shared (counted), and a pool the driver cannot allocate in one piece is split at maxMemoryAllocationSize. Lookups (vka_addr, vka_addr_run) answer for one segment.
@@ -9,16 +9,16 @@
 // a reader zeros: placing, the range is made read-only, the new memory is mapped where the driver likes and filled from the range, unmapped, then mapped placed over the range in one
 // mmap (readers see the old pages or the new ones, both with the bytes); giving back, the bytes go to fresh anonymous pages elsewhere (zero pages skipped, so they stay uncommitted)
 // and those are moved over the range with mremap. A thread that writes during a swap faults, waits in the fault hook (or, for the host's own writes, in the pre-write hook) and retries
-// Locks. g_pl (a mutex) is held by whoever changes the segment table: placing (mtl_pool_need), dropping references (mtl_pool_del, vka_mem_release); one placement at a time.
+// Locks. g_pl (a mutex) is held by whoever changes the segment table: placing (gpb_pool_need), dropping references (gpb_pool_del, vka_mem_release); one placement at a time.
 // g_rw (a reader-writer lock) guards the table against the lookups (vka_addr, vka_addr_run, vka_mem_chunks: the replay thread and the game's NVN calls); its write side is
 // taken only for the table's own edits (an insert, a reference count, a removal), never across the work of a placement. A placement's Vulkan allocation, copy, placed map
 // and prefault take about 0.7 ms a MiB on the Adreno 840, and they ran under the write lock: every lookup that missed its cache meanwhile waited (DKB's level load places
 // pools of 100-500 MiB; the replay thread stood 300-500 ms in one submission, the game waited that long on its GPU fences with 3-4 ms of GPU work, and its render thread
 // that long in its own NVN calls). A lookup misses no segment by this: a pool's range is not in the table until its placement ends, and no command can use the pool before
-// mtl_pool_need returns.
+// gpb_pool_need returns.
 #if defined(__ANDROID__)
 #include "vka.h"
-#include "../nvn/nvn_mtl.h"
+#include "../nvn/nvn_gpu.h"
 #include "../nvn/nvn_dirty.h"
 #include "vka_place.h"
 #include "vka_gmem.h"
@@ -128,8 +128,8 @@ static int swap_fault(void *addr, int is_write, void *uc) {
 static void swap_prep(void *addr, size_t len) { uintptr_t a = (uintptr_t)addr; if (atomic_load(&g_sw_owner) == (long)gettid()) return; while (len && in_swap(a, a + len)) sched_yield(); }
 static uint64_t g_sw_reads;   // g_snap_reads at the swap's start (under g_swmu)
 static void swap_nomark_begin(void);
-// The swap's hooks go in before nvn_dirty's (hooks run in the order they were registered): mtl_pool_add registers them, and hle_nvn.c tracks a pool only after mtl_pool_add.
-// A pool is no longer placed at mtl_pool_add, so the first swap can come long after the tracker's hooks
+// The swap's hooks go in before nvn_dirty's (hooks run in the order they were registered): gpb_pool_add registers them, and hle_nvn.c tracks a pool only after gpb_pool_add.
+// A pool is no longer placed at gpb_pool_add, so the first swap can come long after the tracker's hooks
 // The last swaps for the crash report (fault_explain): range, end time and the function that ran it (under g_swmu; read without a lock by the crash report only)
 enum { NHIST = 64 };
 static struct { uintptr_t lo, hi; uint64_t end; void *by; } g_swhist[NHIST]; static unsigned g_nswhist; static void *g_sw_by;
@@ -412,7 +412,7 @@ static void prot_readonly(const prun *r, int n) { for (int i = 0; i < n; i++) if
 // Place and unplace read the runs before swap_begin and put them back at the end, so a protection the dirty tracker (nvn_dirty.c) changed in the range in between would be
 // undone (a page it unprotected made read-only again: state NONE, read-only, a writer spins; one it protected made writable: its writes missed). Placing, the tracker is
 // held over the range (nvn_dirty_hold: its protected pages released, none protected until the swap ends), since a pool is placed when the GPU first gets an address in it
-// (mtl_pool_need), and its textures may be tracked by then. Unplace waits for fences before holding the tracker (the replay thread protects pages while advancing fences),
+// (gpb_pool_need), and its textures may be tracked by then. Unplace waits for fences before holding the tracker (the replay thread protects pages while advancing fences),
 // then holds nvn_dirty_hold across prot_runs..swap_end so a concurrent unprotect or pool reuse cannot be overwritten with a stale PROT_READ (#1444).
 // Open (narrow): the guest's permission SVCs on pool memory (vka_mem_release over a live pool no longer unplaces: the segment stays as a hole, and the release waits for a give-back already running over its range)
 static int prot_known(prun *r, int *n, uintptr_t lo, uintptr_t hi) {   // 1 = the runs were read and all are mapped; with none read, [lo, hi) read-write is assumed (0)
@@ -523,7 +523,7 @@ static void fd_alias_gpu_probe(void) {
 // Place [lo, hi) (no segment overlaps it; caller holds g_pl). 1 = placed, 0 = failed with the range as it was; *grow = the size the driver wants when it is larger than the range
 // Where a placement's time goes (logged every 256 placements): buffer and allocation, the protections read, the copy, the maps, the prefault, the protections put back
 static uint64_t g_ph[6], g_ph_n;
-static __thread uint64_t t_place_bytes, t_pend_ns;   // this thread's bytes placed and time in pend_wait (mtl_pool_add's attribution: other threads place while it waits)
+static __thread uint64_t t_place_bytes, t_pend_ns;   // this thread's bytes placed and time in pend_wait (gpb_pool_add's attribution: other threads place while it waits)
 static int place(uintptr_t lo, uintptr_t hi, VkDeviceSize *grow) {
     VkDeviceSize n = hi - lo; seg_t s = {lo, hi, .refs = 1}; VkResult r; uint64_t p0 = mono_ns(), p1, p2, p3, p4, p5;
     vka_fd_memory exported = {.fd = -1};
@@ -649,7 +649,7 @@ static void seg_free(const seg_t *s, int waited, uint64_t fence) {
 // The replay joins segments that lie end to end into one (vka_mem_join_due, "placed memory coalesced"), and a joined segment stays while any of its pools lives: it
 // still covers the range of a pool the game has finalized. The game then frees that memory and its allocator hands the pages back to the system (UnmapPhysicalMemory:
 // Pokemon Brilliant Diamond does when a MapPhysicalMemory is refused with the application pool full), and vka_mem_release gave back every segment the range touched,
-// whole: 256 KiB given back under a 208 MiB joined segment took all of it from the GPU, and nothing placed it again (its pools count as placed, mtl_pool_need skips
+// whole: 256 KiB given back under a 208 MiB joined segment took all of it from the GPU, and nothing placed it again (its pools count as placed, gpb_pool_need skips
 // them): vertex streams read zeros, storage buffers were not bound, draws were skipped for their index buffers, and models were missing for the rest of the session.
 // Now only the range given back leaves: it is noted as a hole (g_hole) and the segment stays as it is, with its Vulkan memory, its buffer and its device address. So
 // nothing the GPU or a command buffer being recorded uses is freed or made again (a split into two segments would need new buffers, and with them the replay thread
@@ -658,7 +658,7 @@ static void seg_free(const seg_t *s, int waited, uint64_t fence) {
 // - lookups (vka_addr, vka_addr_run, vka_mem_chunks) answer for the part of the segment between two holes, and "not placed" for an address in one: its CPU pages are
 //   no longer the GPU's, whatever the game writes there after it maps the range again;
 // - the hole is placed again (compact: the segment's CPU map taken down and mapped placed again in one piece, the hole filled with the bytes the CPU had there, zeros
-//   where it was not mapped, which is what the host promises for pages it gave back) when the GPU is given an address in it (cover, from mtl_pool_need: a new pool at
+//   where it was not mapped, which is what the host promises for pages it gave back) when the GPU is given an address in it (cover, from gpb_pool_need: a new pool at
 //   that address), when the host maps the range again under a pool that is still live (dm_gfx_guest_open), or when the maps thread compacts the segment;
 // - a join over it (join copies the CPU's bytes into the new memory) and the segment's own give-back (unplace copies the readable pages) end it too.
 // A segment whose every byte was given back, or one the range covers whole, stays too, all holes, until the pools that reference it are finalized (vka_mem_release,
@@ -913,11 +913,11 @@ void *vka_mem_mapped(size_t n) {
 
 // The host gives [lo, hi) back (heap shrink, UnmapPhysicalMemory). A segment there stays, with what the range covers of it noted as a hole ("Ranges given back inside
 // placed memory", above), also when the range covers all of it: a segment in the table is referenced by a pool that is live or being finalized, and it goes at that
-// pool's finalize (mtl_pool_del), through the pool's own references. Xenoblade Chronicles X makes small pools (0x2000-0x5000) in a block it maps with
+// pool's finalize (gpb_pool_del), through the pool's own references. Xenoblade Chronicles X makes small pools (0x2000-0x5000) in a block it maps with
 // MapPhysicalMemory, then its main thread unmaps the block while another thread finalizes the pools, in either order. Giving such a segment back here (as before)
 // left the pools' references naming a segment that had gone: the finalize then dropped a reference on whatever segment sat at that address. Kept, the segment's Vulkan
 // memory (a few pages there) stays allocated until the finalize; lookups answer "not placed" for all of it meanwhile.
-// Before it looks, the release waits for give-backs over the range that another thread has started (mtl_pool_del: the segment left the table, unplace runs without
+// Before it looks, the release waits for give-backs over the range that another thread has started (gpb_pool_del: the segment left the table, unplace runs without
 // g_pl): returning at once let the host map inaccessible pages over a range that unplace was still reading and mapping read-write again (#1334: SIGSEGV in unplace,
 // a read of a page given back). The wait drops g_pl and g_rw. Lock order: the host holds its map lock (hle_svc.c g_map_lock) here, then g_pl, then g_pend.mu; a
 // give-back takes g_rw, g_swmu, g_pl (holes_gone) and g_pend.mu, never the host's map lock, and its fence wait needs only the replay thread, which never takes the
@@ -1079,7 +1079,7 @@ static uint64_t gpu_addr_run(uint64_t addr, uint64_t len, VkBuffer *buf, VkDevic
         cov += r;
     }
     if (cov < mapped) {
-        mtl_pool_need((const void *)(uintptr_t)physical, mapped, "a buffer in an NVN virtual pool");
+        gpb_pool_need((const void *)(uintptr_t)physical, mapped, "a buffer in an NVN virtual pool");
         run = vka_addr_run(physical, mapped, buf, off);
     }
     if (run && run < mapped) {
@@ -1114,7 +1114,7 @@ static int vw_pieces(uint64_t lo, uint64_t hi, vpiece *out, int cap, char *why, 
     for (uint64_t pos = lo; pos < hi;) {
         uint64_t ph = 0, k = nvn_sparse_run(pos, hi - pos, &ph);
         if (!k) { pos += 4096; continue; }   // nothing mapped here
-        mtl_pool_need((const void *)(uintptr_t)ph, k, "a buffer in an NVN virtual pool");
+        gpb_pool_need((const void *)(uintptr_t)ph, k, "a buffer in an NVN virtual pool");
         for (uint64_t done = 0; done < k;) {
             seg_t tmp; const seg_t *g = lookup((uintptr_t)(ph + done), &tmp);
             if (!g) break;   // not placed (it stays unbound)
@@ -1251,7 +1251,7 @@ int vka_mem_chunks(uint64_t *lo, uint64_t *hi, uint64_t *bda, int max) {
     return n;
 }
 static int chunks_walk(uint64_t *lo, uint64_t *hi, uint64_t *bda, int max) {
-    // PEANUTS begin: list already-placed NVN virtual-pool runs alongside direct segments and merge linearly (no mtl_pool_need here)
+    // PEANUTS begin: list already-placed NVN virtual-pool runs alongside direct segments and merge linearly (no gpb_pool_need here)
     int vcap = (max > 0 && nvn_sparse_has()) ? (max > 4096 ? 4096 : max) : 0;
     uint64_t *vbuf = vcap > 0 ? malloc((size_t)vcap * 3 * sizeof(uint64_t)) : NULL;
     int nvr = 0;
@@ -1318,7 +1318,7 @@ static int chunks_walk(uint64_t *lo, uint64_t *hi, uint64_t *bda, int max) {
 }
 
 // ---------- Pools ----------
-// A pool becomes placed memory when the GPU is first given an address in it (mtl_pool_need: a buffer made on it, its buffer address, a texture's address, a linear texture,
+// A pool becomes placed memory when the GPU is first given an address in it (gpb_pool_need: a buffer made on it, its buffer address, a texture's address, a linear texture,
 // whose GPU content is copied back into the storage), not when the game makes it. Until then it stays anonymous guest memory, committed page by page as the CPU writes it:
 // the replay reads textures from guest memory on the CPU (uploads into images of their own), and NVN hands the GPU no other address of a pool. Mario Kart World 1.8.0 makes
 // 4,641 MiB of pools before its first frame, of which 765 MiB hold anything that is not zero: a 2.37 GiB texture heap that holds 349 MiB of textures and no buffer,
@@ -1331,11 +1331,11 @@ static int chunks_walk(uint64_t *lo, uint64_t *hi, uint64_t *bda, int max) {
 // so a granule no buffer or texture lies in is one the GPU is never sent to. A range given to the GPU across a granule placed earlier and one placed now lies in two
 // segments, and lookups over the whole range would fail there (vka_addr: index buffers, indirect arguments, storage buffers): the segments are joined into one at the
 // replay's next submission (Joining parts, below)
-typedef struct { uintptr_t mem; uint64_t size; seglist segs; int lazy, part; uint64_t id, pbytes; uint32_t nparts, nspan; uint64_t *gmap; } pool_ent;   // gmap: a pool placed by parts, one bit a granule placed (under g_pmu)   // lazy: 1 not (wholly) placed yet, 2 being placed (mtl_pool_need); part: placed by parts (pbytes placed so far, in nparts placements); id: unique (two pools may share a start)
+typedef struct { uintptr_t mem; uint64_t size; seglist segs; int lazy, part; uint64_t id, pbytes; uint32_t nparts, nspan; uint64_t *gmap; } pool_ent;   // gmap: a pool placed by parts, one bit a granule placed (under g_pmu)   // lazy: 1 not (wholly) placed yet, 2 being placed (gpb_pool_need); part: placed by parts (pbytes placed so far, in nparts placements); id: unique (two pools may share a start)
 static pool_ent *g_pool; static int g_npool, g_poolcap;
-static pthread_mutex_t g_pmu = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t g_lzcv = PTHREAD_COND_INITIALIZER;   // g_lzcv: a placement by mtl_pool_need ended
+static pthread_mutex_t g_pmu = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t g_lzcv = PTHREAD_COND_INITIALIZER;   // g_lzcv: a placement by gpb_pool_need ended
 static _Atomic int g_nlazy; static uint64_t g_lazy_bytes, g_pool_id;   // pools not (wholly) placed yet and their bytes not placed (g_lazy_bytes, g_pool_id under g_pmu)
-static _Atomic uint64_t g_lzgen = 1;   // bumped when a pool not placed yet comes (mtl_pool_add): mtl_pool_need's per-thread record of ranges with nothing left to place holds while it stands
+static _Atomic uint64_t g_lzgen = 1;   // bumped when a pool not placed yet comes (gpb_pool_add): gpb_pool_need's per-thread record of ranges with nothing left to place holds while it stands
 // The default is 1024
 static uint64_t part_min(void) {
     static int64_t v = -1;
@@ -1373,7 +1373,7 @@ static void placed_line(uint64_t tot) {
     VLOG("%.2f GiB of memory pools is placed Vulkan memory (%d pools whole, %d by parts; %d pools, %.2f GiB not placed: no GPU address taken in them yet)", tot / 1073741824.0, n - nl, np, nl, lb / 1073741824.0);
 }
 static void maps_start(void);
-void mtl_pool_add(const void *mem, uint64_t size) {
+void gpb_pool_add(const void *mem, uint64_t size) {
     vka_init(); swap_hooks(); maps_start();
     int placed = 0, lazy = 0, part = 0; uint64_t t0 = mono_ns(); seglist l = {0};
     if (can_place(size)) { lazy = 1; part = vkp_by_parts(size, part_min(), part_gran()); }
@@ -1419,7 +1419,7 @@ static void parts_mark(pool_ent *p, uintptr_t lo, uintptr_t hi) {   // caller ho
 // Joining parts. A range the GPU is given across a part placed earlier and one placed now lies in two segments (two VkDeviceMemory, two VkBuffers, device addresses
 // that do not follow on), and lookups that need it in one piece fail: an index buffer or indirect arguments skip the draw, a storage buffer is cut at the first
 // segment's end. Pokemon Pokopia's 3.4 GiB pool met it about once a run, and four draws a frame skipped for an index buffer in it 168 s in were a Pokemon with missing
-// textures (v0.2.6). So the ask that makes such a range (mtl_pool_need) queues its segments to be joined: one new allocation over all of them, mapped placed over their
+// textures (v0.2.6). So the ask that makes such a range (gpb_pool_need) queues its segments to be joined: one new allocation over all of them, mapped placed over their
 // range with their bytes, and the old ones freed. The join cannot be made where the ask is: the GPU may still read or write the old memory (a write after the copy
 // would be lost, a CPU write after the swap unseen by work recorded before it), and the replay thread may be recording commands that name the old buffers. So it is
 // made on the replay thread at the start of a submission (vka_mem_join_due from vka_rp_sub_begin), where nothing recorded is held back (every part, submission and
@@ -1544,10 +1544,10 @@ static void join_placed(const pool_ent *p, uintptr_t a, uintptr_t e, const char 
 // (vka_tex.c reads it on the CPU through staging; raw global memory finds each address's segment on its own; a linear texture's write-back and a buffer texture ask for
 // themselves, hle_nvn.c), so its ask places the parts and queues no join: Kirby and the Forgotten Land's 1.4 GiB shader-code pool grew one segment to 352 MiB by
 // joins for textures, each join longer than the last (17 to 84 ms of a frame), until one more was past DM_VK_PLACE_JOIN_MB and refused ([RED] … which are not joined).
-// A command that names an address in the range still asks with join (mtl_pool_need), and joins its own range then
+// A command that names an address in the range still asks with join (gpb_pool_need), and joins its own range then
 static void pool_need(const void *addr, uint64_t len, const char *why, int join);
-void mtl_pool_need(const void *addr, uint64_t len, const char *why) { pool_need(addr, len, why, 1); }
-void mtl_pool_place(const void *addr, uint64_t len, const char *why) { pool_need(addr, len, why, 0); }
+void gpb_pool_need(const void *addr, uint64_t len, const char *why) { pool_need(addr, len, why, 1); }
+void gpb_pool_place(const void *addr, uint64_t len, const char *why) { pool_need(addr, len, why, 0); }
 static void pool_need(const void *addr, uint64_t len, const char *why, int join) {
 // PEANUTS(upstream-candidate) end
     if (!atomic_load_explicit(&g_nlazy, memory_order_relaxed)) return;
@@ -1556,7 +1556,7 @@ static void pool_need(const void *addr, uint64_t len, const char *why, int join)
     if (vka_addr(a, e - a, NULL, NULL, NULL)) return;   // placed already (the common case: one lookup, cached per thread)
     negent *ng = &t_neg[(uint64_t)(a >> 12) * 0x9E3779B97F4A7C15ull >> 54];   // (54: the top 10 bits, NNEG slots)
     uint64_t gen = atomic_load_explicit(&g_lzgen, memory_order_acquire);
-    if (vkp_neg_hit(ng->gen, ng->a, ng->e, ng->join, gen, a, e, join)) return;   // PEANUTS(upstream-candidate): a record left by mtl_pool_place does not answer a joining ask
+    if (vkp_neg_hit(ng->gen, ng->a, ng->e, ng->join, gen, a, e, join)) return;   // PEANUTS(upstream-candidate): a record left by gpb_pool_place does not answer a joining ask
     uint64_t done[NDONE]; int ndone = 0;   // pools placed by parts this call has placed its part of (each is still not wholly placed: the scan skips it)
     for (;;) {
         pthread_mutex_lock(&g_pmu);
@@ -1580,7 +1580,7 @@ static void pool_need(const void *addr, uint64_t len, const char *why, int join)
         int placed = place_pool(plo, phi - plo, &l, &lg, &tot, &mine);
         if (placed && !whole && join) span = !vka_addr(sa, se - sa, NULL, NULL, NULL);   // PEANUTS(upstream-candidate): join (no ask to join, nothing to report)
         pthread_mutex_unlock(&g_pl);
-        pthread_mutex_lock(&g_pmu);   // (mtl_pool_del waits while the pool is being placed: it is still in the table)
+        pthread_mutex_lock(&g_pmu);   // (gpb_pool_del waits while the pool is being placed: it is still in the table)
         uint32_t nparts = 0, nspan = 0;
         for (int i = 0; i < g_npool; i++) if (g_pool[i].id == pe.id) {
             pool_ent *p = &g_pool[i]; p->segs = l;
@@ -1649,7 +1649,7 @@ static void *gb_worker(void *arg) {
         pthread_mutex_unlock(&g_gbmu);
         unplace_all(&j->v);
         fb_gone(j->lo, j->hi, 1);
-        pend_done(j->lo, j->hi);   // (the job's own entry, made at mtl_pool_del: a release of the range waits until here)
+        pend_done(j->lo, j->hi);   // (the job's own entry, made at gpb_pool_del: a release of the range waits until here)
         free(j);
     }
     return NULL;
@@ -1672,11 +1672,11 @@ static int giveback_queue(segvec *v, uintptr_t lo, uintptr_t hi) {   // 1 = queu
     pthread_cond_signal(&g_gbcv); pthread_mutex_unlock(&g_gbmu);
     return 1;
 }
-void mtl_pool_del(const void *mem) {
+void gpb_pool_del(const void *mem) {
     pool_ent e = {0};
     pthread_mutex_lock(&g_pmu);
     for (int i = 0; i < g_npool; i++) if (g_pool[i].mem == (uintptr_t)mem) {
-        if (g_pool[i].lazy == 2) { pthread_cond_wait(&g_lzcv, &g_pmu); i = -1; continue; }   // being placed (mtl_pool_need): its segments are given back below once it is
+        if (g_pool[i].lazy == 2) { pthread_cond_wait(&g_lzcv, &g_pmu); i = -1; continue; }   // being placed (gpb_pool_need): its segments are given back below once it is
         e = g_pool[i]; g_pool[i] = g_pool[--g_npool];
         if (e.lazy == 1) { atomic_fetch_sub(&g_nlazy, 1); g_lazy_bytes -= e.size - (e.pbytes < e.size ? e.pbytes : e.size); }   // (a pool placed by parts: its parts are in segs)
         break;
@@ -1880,7 +1880,7 @@ void vka_mem_join_due(void) {
         }
         if (r < 0) { atomic_store(&g_join_n, g_njoin); pthread_mutex_unlock(&g_pmu); break; }
         typeof(g_join[0]) q = g_join[r]; g_join[r] = g_join[--g_njoin]; atomic_store(&g_join_n, g_njoin);
-        pool_ent pe = g_pool[pi]; g_pool[pi].lazy = 2;   // (as a placement: mtl_pool_need and mtl_pool_del wait for it)
+        pool_ent pe = g_pool[pi]; g_pool[pi].lazy = 2;   // (as a placement: gpb_pool_need and gpb_pool_del wait for it)
         pthread_mutex_unlock(&g_pmu);
         seglist l = pe.segs; uintptr_t jlo = 0, jhi = 0; int k0 = 0, k1 = 0, c, done = 0, shared = 0, across = 0, alias = 0; uint64_t tj = mono_ns();
         join_mem_t jm; uint64_t cap = join_cap_m(&jm);   // read once: the decision and the [RED] reason below are the same reading
@@ -1984,8 +1984,8 @@ int vka_pools(uint64_t *lo, uint64_t *size, int max) {
     return n;
 }
 int vka_pool_bda(uint64_t addr, VkDeviceAddress *bda) { VkDeviceAddress b = 0; if (!vka_addr(addr, 1, NULL, NULL, &b) || !b) return 0; *bda = b; return 1; }
-void mtl_alias_drop_pool(const void *pool) { vka_tex_drop_pool(pool); }
-int mtl_addr(uint64_t addr, uint64_t len, void **buf, uint64_t *off) {
+void gpb_alias_drop_pool(const void *pool) { vka_tex_drop_pool(pool); }
+int gpb_addr(uint64_t addr, uint64_t len, void **buf, uint64_t *off) {
     VkBuffer b; VkDeviceSize o;
     if (!vka_addr(addr, len, &b, &o, NULL)) { if (off) *off = 0; return 0; }
     if (buf) *buf = (void *)b; if (off) *off = o; return 1;
@@ -2184,7 +2184,7 @@ static void maps_start(void) { static pthread_once_t o = PTHREAD_ONCE_INIT; pthr
 // The hook hle_svc.c calls when it gives guest memory back (weak no-op there for the Apple builds; its region and open hooks stay the weak no-ops)   // PEANUTS: the open hook is below
 int dm_gfx_guest_release(uintptr_t lo, uintptr_t hi) { return vka_mem_release(lo, hi); }
 // PEANUTS begin: the open hook (hle_svc.c calls it before it makes [lo, lo + n) accessible: MapPhysicalMemory, a growing heap). A range given back inside a placed
-// segment that the game maps again under a pool that is still live becomes placed again here: that pool counts as placed, so no ask of mtl_pool_need would do it,
+// segment that the game maps again under a pool that is still live becomes placed again here: that pool counts as placed, so no ask of gpb_pool_need would do it,
 // and the game's buffers there would stay unseen. With no live pool over it the hole stays (plain guest memory, as any memory outside a pool) until the GPU is given
 // an address in it (cover). Without holes it is one load. The host holds its map lock here, as when it calls the release hook, which takes g_pl too
 void dm_gfx_guest_open(void *lo, size_t n) {
@@ -2219,13 +2219,13 @@ int vka_mod_off(uint64_t addr, const char **name, uint64_t *off) {
 // From Anka Native (EddizEge's MIT fork, v0.2.2; NOTICE.md). DM_MEM_FILEBACK (read once; default 1 with the shader kind, every game; 0 turns it off; the launcher's
 // per-game "RAM saver (uses storage)" sets DM_MEM_FILEBACK_KINDS=shader,texture): a memory pool of the kinds DM_MEM_FILEBACK_KINDS names (default "shader";
 // "shader,texture" adds the large ones) becomes, at
-// nvnMemoryPoolInitialize (hle_nvn.c, after mtl_pool_add), a MAP_SHARED mapping of an unlinked sparse file in TMPDIR (the app's cache folder) instead of private anonymous
+// nvnMemoryPoolInitialize (hle_nvn.c, after gpb_pool_add), a MAP_SHARED mapping of an unlinked sparse file in TMPDIR (the app's cache folder) instead of private anonymous
 // memory, by the swap the placements use: the range read-only (writers wait in the fault hook and the pre-write hook), the pages that hold data copied into the file's
 // mapping elsewhere, that mapping moved over the range with mremap, the protections put back. Why: a pool the GPU is not given is written once and read rarely on the CPU
 // (the host hashes shader code, vka_tex.c reads texture storage to make its images), and as anonymous memory under pressure it sits in zram, which keeps ~0.6-0.7 of each
-// byte in RAM; as clean file pages the kernel drops it and reads it back from flash when touched. Only pools the GPU has not been given: one placed later (mtl_pool_need)
+// byte in RAM; as clean file pages the kernel drops it and reads it back from flash when touched. Only pools the GPU has not been given: one placed later (gpb_pool_need)
 // has its pages replaced by the placed map as any pool's (the bytes copied first), and that part of the file is punched out (fb_placed). At nvnMemoryPoolFinalize
-// (mtl_pool_del) what is still the file's goes back to anonymous memory with its bytes (the file's data extents) and the file range is punched; a release of guest memory
+// (gpb_pool_del) what is still the file's goes back to anonymous memory with its bytes (the file's data extents) and the file range is punched; a release of guest memory
 // under it (vka_mem_release) drops it (the host maps fresh pages there next). Kinds: shader = NVN_MEMORY_POOL_FLAGS_SHADER_CODE; texture = any other pool of
 // 64 MiB or more that is neither virtual, physical nor compressible (a game's large texture pools: each area load writes what it streams into them to
 // flash, so only when chosen). The shader kind needs a shader-code pool that stays unplaced: hle_nvn.c "Shader-code pools" (DM_VK_PLACE_SHADER_POOLS=0, the default)
@@ -2289,7 +2289,7 @@ static int fb_runs(uintptr_t lo, uintptr_t hi, prun *pr, int *npr, vkfb_run *rr,
     for (int i = 0; i < *npr; i++) if (pr[i].prot & PROT_READ) rr[(*nrr)++] = (vkfb_run){pr[i].lo, pr[i].hi};
     return 1;
 }
-void dm_gfx_pool_fileback(const void *mem, uint64_t size, int kind) {   // hle_nvn.c nvnMemoryPoolInitialize, after mtl_pool_add; kind 1 shader code, 2 other
+void dm_gfx_pool_fileback(const void *mem, uint64_t size, int kind) {   // hle_nvn.c nvnMemoryPoolInitialize, after gpb_pool_add; kind 1 shader code, 2 other
     int k = fb_kinds(); if (!(k & kind) || !size) return;
     if (kind == 2 && size < (64ull << 20)) return;
     uintptr_t lo = (uintptr_t)mem, hi = lo + size; const char *what = kind == 1 ? "shader code" : "texture";

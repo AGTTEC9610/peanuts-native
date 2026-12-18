@@ -1,7 +1,7 @@
 // PEANUTS: new file. A model of the texture cache's image lifetimes (engine/gfx/vk_android/vka_tex.c: references, holds, the old image an in-place swap leaves behind
 // (zold), lingering, takeover, eviction, pool drops, queued region writes) run with random operations under the address sanitizer, which stops at the first image
 // used or freed after it was freed. It is a model, not the cache's code: each function below is the cache's function of the same job reduced to its bookkeeping
-// (unref_locked, im_unhold_locked, img_destroy, linger_keep, vka_tex_prune_locked, vka_tex_get, vka_tex_drop_pool, mtl_tex_write_region and vka_tex_prepare's drain,
+// (unref_locked, im_unhold_locked, img_destroy, linger_keep, vka_tex_prune_locked, vka_tex_get, vka_tex_drop_pool, gpb_tex_write_region and vka_tex_prepare's drain,
 // and the swap of img_own / soft_harden / img_storage_upgrade / vka_resscale.inc rs_set_locked). What it holds on to: the first device run of the resolution scale
 // aborted in a second img_destroy, and this is the one way to it that reading the cache found. A region write (WriteTexels) holds its image by pointer with a reference and no hold; eviction and a pool drop
 // force the count and freed the image at once; the swap's new vka_img took that memory, and the drain's release of the stale pointer destroyed it once more than its
@@ -100,7 +100,7 @@ static void swap(img *im, int self, int with_prune) {   // the image made again 
     n->views = im->views; im->views = NULL; im->scaled = !im->scaled;
     if (im->holds) { n->zold = im->zold; im->zold = n; } else after(g_last + 1, n);
 }
-static void release(int s) { T[s].alive = 0; img *im = g_map[s]; g_map[s] = NULL; if (im && !linger_keep(im)) unref(im); }   // mtl_tex_release
+static void release(int s) { T[s].alive = 0; img *im = g_map[s]; g_map[s] = NULL; if (im && !linger_keep(im)) unref(im); }   // gpb_tex_release
 
 // PEANUTS: WriteTexels holds an image last bound at an already-complete fence. Finalize releases the serial, then
 // prepare records the queued copy and drops its last reference. That copy must finish before destruction.

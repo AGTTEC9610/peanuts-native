@@ -12,10 +12,10 @@
 //     calls that take one (glBindTexture, glFramebufferTexture2D, glDeleteTextures), with the game's current content copied in once, and the replay imports the same buffer as
 //     the NVN texture's image (vka_tex.c img_create_gl). No copy per frame
 //   GL -> NVN (nvn_gl_sync_from_gl): an EGL fence at the game's glFenceSync; QueueWaitSync waits for it before NVN commands that read the image are recorded
-//   NVN -> GL (nvn_gl_sync_to_gl): a GLsync of this layer's own; glWaitSync / glClientWaitSync on it wait for the NVN fence on the CPU (mtl_wait)
+//   NVN -> GL (nvn_gl_sync_to_gl): a GLsync of this layer's own; glWaitSync / glClientWaitSync on it wait for the NVN fence on the CPU (gpb_wait)
 #include "vka.h"
 #include "vka_glattr.h"
-#include "../nvn/nvn_mtl.h"
+#include "../nvn/nvn_gpu.h"
 #include "../../host/hle.h"
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -369,7 +369,7 @@ uint64_t nvn_gl_sync_to_gl(uint64_t fence, uint32_t fenced) {
     if (!s) GRED("SyncCreateGLSync: 64 of its GL syncs are alive (the game deletes none?): no more");
     return (uint64_t)(uintptr_t)s;
 }
-static int ns_wait(const nsync_t *s, uint64_t timeout_ns) { return s->fenced == 2 ? mtl_wait_acq(s->fence, timeout_ns) : mtl_wait(s->fence, timeout_ns); }
+static int ns_wait(const nsync_t *s, uint64_t timeout_ns) { return s->fenced == 2 ? gpb_wait_acq(s->fence, timeout_ns) : gpb_wait(s->fence, timeout_ns); }
 
 // ---------- GL ----------
 HOOK(glGetError, GLenum, void) {

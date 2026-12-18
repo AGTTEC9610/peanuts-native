@@ -18,7 +18,7 @@ HARNESS = r'''
 static struct { int perf_hint; } V = {0};
 int dm_fps_cap_get(void) { return 60; }
 int nxhost_fps_limit_get(void) { return 60; }
-static double mtl_gpu_ms(uint64_t f) { (void)f; return 0.0; }
+static double gpb_gpu_ms(uint64_t f) { (void)f; return 0.0; }
 static double VKA_ENVF(const char *k, double d) { (void)k; return d; }
 static int VKA_ENV(const char *k, int d) { (void)k; return d; }
 #define VLOG(...) ((void)0)

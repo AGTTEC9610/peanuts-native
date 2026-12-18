@@ -240,7 +240,7 @@ replay 3: submits CPU 45.15 ms (recording, 4 submits), GPU 22.67 ms, wall 96.50 
 best of the warm replays: submits CPU 45.15 ms, GPU 20.99 ms, wall 96.50 ms
 ```
 
-- **submits CPU**: the time in `mtl_sub_begin` … `mtl_sub_commit` for the frame's submissions (recording the Vulkan commands: the number the perf work moves); **GPU**: the frame's GPU time from the submissions' timestamps (`mtl_gpu_ms`); **wall**: from the first submission to the last fence.
+- **submits CPU**: the time in `gpb_sub_begin` … `gpb_sub_commit` for the frame's submissions (recording the Vulkan commands: the number the perf work moves); **GPU**: the frame's GPU time from the submissions' timestamps (`gpb_gpu_ms`); **wall**: from the first submission to the last fence.
 - Replay 1 pays for the first use of everything (images made, modules, the bindless tables) and is not a timing; replays 2 and later are. "before the frame" (state applied, images filled, the first submission's texture uploads) is outside the timings.
 - A whole run with `--warm 3` takes about 30 s: 9 s loading the capture (the file is in the page cache after the first run), 5 s for replay 1's state and about 3 s for each later one.
 - The digest line compares the presented image with the live one, pixel by pixel, and names the PNG. Exit status 0 = the same picture (within `--max-pixels`), 1 = different, 2 = cannot replay (`[RED] nxreplay:` says why).

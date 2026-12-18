@@ -1,4 +1,4 @@
-// DM_NVN_CAPTURE on Android: one frame captured at the replay boundary (nvnQueueSubmitCommands → mtl_exec) into one file, for the replayer on the phone (vka_replay.c,
+// DM_NVN_CAPTURE on Android: one frame captured at the replay boundary (nvnQueueSubmitCommands → gpb_exec) into one file, for the replayer on the phone (vka_replay.c,
 // nxhost_replay; peanuts-docs/development/android/TESTING.md "Frame capture and replay") to replay against the Vulkan replay without the game. It is engine/gfx/nvn/nvn_capture.inc (the Mac's) with the Vulkan
 // replay's tables: the pools (vka_mem.c), the texture and sampler registries and the images by serial (vka_tex.c), and the shader library's binding records for the interface hash.
 // The file format is nvn_capture.h's, written uncompressed (no LZFSE here). What a frame holds, and how each later submit adds what changed, is described in nvn_capture.inc.
@@ -177,7 +177,7 @@ int vcap_png(const char *path, const uint8_t *px, uint32_t w, uint32_t h, VkForm
 }
 
 int vcap_digest(const tex_t *t, uint8_t md[32], uint64_t *bytes, uint32_t *w, uint32_t *hh, uint32_t *fmt, const char *png, int flip, cap_buf *pix) {
-    mtl_finish();
+    gpb_finish();
     vka_img *im = t && t->serial ? vka_tex_acquire(t->serial) : NULL; if (!im) return 0;
     size_t n = 0; uint8_t *px = vcap_img_level0(im, &n);
     if (px) {
@@ -561,7 +561,7 @@ static void mkdir_p(const char *path) {   // the capture's folder
 void nvn_cap_submit(int n, const uint64_t *h) {
     if (!nvn_cap_enabled() || !g_cap_frame || g_cap_presents + 1 != (uint64_t)g_cap_frame) return;
     uint64_t t0 = now_ns();
-    mtl_finish();
+    gpb_finish();
     g_cap_cur_submit = ++g_cap_submit;
     if (!g_cap_active) {
         mkdir_p(g_cap_path);

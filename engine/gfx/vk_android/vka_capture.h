@@ -4,7 +4,7 @@
 #pragma once
 #include "vka.h"
 #include "../nvn/nvn_capture.h"
-#include "../nvn/nvn_mtl.h"
+#include "../nvn/nvn_gpu.h"
 #include "../nvn/dmsh_chain.h"
 #include "../nvn/dmsh_chain_vk.h"
 

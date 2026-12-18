@@ -1,5 +1,5 @@
-// NVN frame capture and replay (DM_NVN_CAPTURE, engine/gfx/tests/nvn_replay.m): the file format and the record relocation shared by the host's capture
-// (nvn_capture.inc, included by nvn_mtl.m), the replayer and the unit test (engine/gfx/tests/t_capture.c). Plain C: no Metal here, so the test runs without a GPU.
+// NVN frame capture and replay (DM_NVN_CAPTURE, engine/gfx/vk_android/vka_replay.c): the file format and the record relocation shared by the host's capture
+// (engine/gfx/vk_android/vka_capture.c), the replayer and the unit test (engine/gfx/tests/t_capture.c). Plain C: no GPU API here, so the test runs without a GPU.
 //
 // A capture is one file: an 16-byte file header, then chunks {tag, codec, raw length, stored length, submit, bytes}. Submit 0 is the state at the first submit of the frame
 // (pools, objects, registries, texture contents); submit k > 0 carries what changed before the k-th submission and that submission's command segments.
@@ -22,7 +22,7 @@ enum {
     CAP_LAYT = CAP_TAG('L', 'A', 'Y', 'T'),   // text: the record layout fingerprint (cap_layout); a replayer built against another nvn_obj.h refuses the capture
     CAP_STAT = CAP_TAG('S', 'T', 'A', 'T'),   // text: replay-layer state set outside records (texture pool size, origin, depth mode)
     CAP_REGN = CAP_TAG('R', 'E', 'G', 'N'),   // one memory region: cap_regn + its bytes
-    CAP_PADD = CAP_TAG('P', 'A', 'D', 'D'),   // the replay layer's pool list (mtl_pool_add calls): cap_padd[]
+    CAP_PADD = CAP_TAG('P', 'A', 'D', 'D'),   // the replay layer's pool list (gpb_pool_add calls): cap_padd[]
     CAP_PDIF = CAP_TAG('P', 'D', 'I', 'F'),   // region bytes that changed before submit k: {u32 region, u32 0, u64 off, u64 len, bytes}...
     CAP_POBJ = CAP_TAG('P', 'O', 'B', 'J'),   // pool_t objects: cap_pobj[]
     CAP_TOBJ = CAP_TAG('T', 'O', 'B', 'J'),   // tex_t objects referenced by records: {u32 index, u32 0, tex_t (relocated)}...
@@ -32,7 +32,7 @@ enum {
     CAP_TREG = CAP_TAG('T', 'R', 'E', 'G'),   // texture registry entries (all at submit 0, changed ones later): cap_treg[]
     CAP_SREG = CAP_TAG('S', 'R', 'E', 'G'),   // sampler registry entries: cap_sreg[]
     CAP_TKND = CAP_TAG('T', 'K', 'N', 'D'),   // per texture the frame reaches: how the replay layer holds it (cap_tknd[])
-    CAP_TPIX = CAP_TAG('T', 'P', 'I', 'X'),   // contents of one texture whose content lives only in Metal: cap_tpix + cap_tsub + bytes per level and slice
+    CAP_TPIX = CAP_TAG('T', 'P', 'I', 'X'),   // contents of one texture whose content lives only on the GPU: cap_tpix + cap_tsub + bytes per level and slice
     CAP_SEGM = CAP_TAG('S', 'E', 'G', 'M'),   // one command segment of submit k: {u32 index, u32 length, bytes}
     CAP_SUBM = CAP_TAG('S', 'U', 'B', 'M'),   // submit k: {u32 n, u32 segment[n]}
     CAP_PRES = CAP_TAG('P', 'R', 'E', 'S'),   // the present: cap_pres
@@ -67,7 +67,7 @@ typedef struct { uint32_t index; int32_t n; uint64_t pool; int64_t off; int32_t 
 // gone: the ID stays registered but its memory pool was finalized (treg_drop_pool_views): t keeps neither its pool nor its storage address, which name memory the game has since reused
 typedef struct { int32_t tid; uint8_t ok, has_v, gone, pad; tex_t t; view_t v; } cap_treg;
 typedef struct { int32_t sid, pad; samp_par p; } cap_sreg;
-// per texture the frame reaches: live = initialized and not finalized (mtl_tex_init); cpu = its host texture is uploaded from its pool (CPU-written, or a texture the
+// per texture the frame reaches: live = initialized and not finalized (gpb_tex_init); cpu = its host texture is uploaded from its pool (CPU-written, or a texture the
 // flush tracking of DM_GAME_TEX_DIRTY_UPLOAD made packaged): the replay marks it CPU-written so it takes the same path
 enum { CAP_TK_LIVE = 1, CAP_TK_CPU = 2 };
 typedef struct { tex_t t; uint32_t kind, pad; } cap_tknd;   // t: relocated
@@ -104,6 +104,6 @@ typedef struct { uint8_t *p; size_t n, cap; } cap_buf;
 void cap_buf_put(cap_buf *b, const void *data, size_t n);
 static inline void cap_buf_free(cap_buf *b) { free(b->p); b->p = NULL; b->n = b->cap = 0; }
 
-// Host hooks (nvn_capture.inc, in nvn_mtl.m): hle_nvn.c calls them at each submit (under the submit lock, before the replay) and each present (before it is queued)
+// Host hooks (vka_capture.c): hle_nvn.c calls them at each submit (under the submit lock, before the replay) and each present (before it is queued)
 void nvn_cap_submit(int n, const uint64_t *handles);
 void nvn_cap_present(const tex_t *t, const int crop[4]);

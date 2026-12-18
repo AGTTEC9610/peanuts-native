@@ -578,7 +578,7 @@ int main(void) {
             const uint8_t *h0 = (const uint8_t *)P(nvnCommandBufferEndRecording)(&c3);
             P(nvnCommandBufferAddCommandMemory)(&c3, &mp, (ptrdiff_t)S, give); P(nvnCommandBufferBeginRecording)(&c3);   // the next slot, right behind
             P(nvnCommandBufferCallCommands)(&c3, 1, &other); P(nvnCommandBufferEndRecording)(&c3);
-            // walk slot 0 as mtl_exec does: JUMP targets must be in the pool or a host segment
+            // walk slot 0 as gpb_exec does: JUMP targets must be in the pool or a host segment
             const uint8_t *p = h0; int ops[4], k = 0, jumped = 0, ok = 1;
             for (int guard = 0; guard < 8; guard++) {
                 op_hdr h; memcpy(&h, p, sizeof h);
@@ -859,15 +859,15 @@ int main(void) {
         #define GPU_READ_EQ(k, name) do { P(nvnCommandBufferBeginRecording)(&cb); P(nvnCommandBufferSetCopyRowStride)(&cb, 0); \
             P(nvnCommandBufferCopyTextureToBuffer)(&cb, &tw, NULL, &all, (NVNbufferAddress)outb, 0); NVNcommandHandle hh = P(nvnCommandBufferEndRecording)(&cb); \
             P(nvnQueueSubmitCommands)(&q, 1, &hh); P(nvnQueueFinish)(&q); FILLPAT(k); EXPECT(name, 0, memcmp(outb, lin, sizeof lin)); } while (0)
-        uint64_t up0, re0, fa0, pr0, up, re, fa, pr; mtl_pkg_stats(&up0, &re0); nvn_dirty_stats(&fa0, &pr0);
+        uint64_t up0, re0, fa0, pr0, up, re, fa, pr; gpb_pkg_stats(&up0, &re0); nvn_dirty_stats(&fa0, &pr0);
         GPU_READ_EQ(0, "first upload: GPU-side contents = version 0");
-        mtl_pkg_stats(&up, &re); EXPECT("first uploads +1", 1, up - up0);
+        gpb_pkg_stats(&up, &re); EXPECT("first uploads +1", 1, up - up0);
         FILLPAT(1); nvn_swizzle(&dd, 0, 0, lin, 64, store);          // game-style CPU write: protected page → page fault → hook marks it dirty
         nvn_dirty_stats(&fa, &pr); EXPECT("game write triggers ≥ 1 page fault (caught by the hook, no crash)", 1, fa - fa0 >= 1);
         GPU_READ_EQ(1, "after re-upload: GPU-side contents = version 1");
-        mtl_pkg_stats(&up, &re); EXPECT("pool contents changed: re-uploads +1", 1, re - re0);
+        gpb_pkg_stats(&up, &re); EXPECT("pool contents changed: re-uploads +1", 1, re - re0);
         uint64_t fa1 = fa; GPU_READ_EQ(1, "reuse with unchanged contents: still version 1");
-        nvn_dirty_stats(&fa, &pr); mtl_pkg_stats(&up, &re); EXPECT("unchanged contents: page faults +0", 0, fa - fa1); EXPECT("unchanged contents: re-uploads still 1", 1, re - re0);
+        nvn_dirty_stats(&fa, &pr); gpb_pkg_stats(&up, &re); EXPECT("unchanged contents: page faults +0", 0, fa - fa1); EXPECT("unchanged contents: re-uploads still 1", 1, re - re0);
         // Pitfall 1: host read() writing directly into protected pages. Without prepare the kernel returns EFAULT (no page fault); after prepare the read succeeds, the pages are marked dirty and re-uploaded next time
         char path[1024]; snprintf(path, sizeof path, "%s/t_nvn_rd_XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "."); int fd = mkstemp(path);   // per-user temp directory, do not write to /tmp
         FILLPAT(2); uint8_t tmpst[sizeof lin * 4]; memset(tmpst, 0, sizeof tmpst);
@@ -880,7 +880,7 @@ int main(void) {
         EXPECT("read() succeeds after prepare", (long long)((tex_t *)&tw)->L.size, r1);
         close(fd); unlink(path);
         GPU_READ_EQ(2, "re-upload after host write: GPU-side contents = version 2");
-        mtl_pkg_stats(&up, &re); EXPECT("host write triggers a re-upload, 2 in total", 2, re - re0);
+        gpb_pkg_stats(&up, &re); EXPECT("host write triggers a re-upload, 2 in total", 2, re - re0);
         P(nvnMemoryPoolFinalize)(&wp);
     }
     // 6c1. Writes beside a texture (pkg_edges_clean): the texture starts 4 KB into a host page whose first 4 KB hold other data (Pokémon Sword: the pool's object). A write there dirties the
@@ -900,14 +900,14 @@ int main(void) {
         #define GPU_READ_EQ_E(k, name) do { P(nvnCommandBufferBeginRecording)(&cb); P(nvnCommandBufferSetCopyRowStride)(&cb, 0); \
             P(nvnCommandBufferCopyTextureToBuffer)(&cb, &te, NULL, &all, (NVNbufferAddress)outb, 0); NVNcommandHandle hh = P(nvnCommandBufferEndRecording)(&cb); \
             P(nvnQueueSubmitCommands)(&q, 1, &hh); P(nvnQueueFinish)(&q); FILLPAT(k); EXPECT(name, 0, memcmp(outb, lin, sizeof lin)); } while (0)
-        uint64_t up0, re0, up, re; mtl_pkg_stats(&up0, &re0);
+        uint64_t up0, re0, up, re; gpb_pkg_stats(&up0, &re0);
         GPU_READ_EQ_E(5, "texture sharing its host page: first upload = version 5");
         for (int i = 0; i < 3; i++) { eb_[0x10800 + i] ^= 0x5a; GPU_READ_EQ_E(5, "a write beside the texture: still version 5"); }
-        mtl_pkg_stats(&up, &re);
+        gpb_pkg_stats(&up, &re);
         EXPECT("writes beside the texture: no re-upload", 0, re - re0);
         FILLPAT(6); nvn_swizzle(&dd, 0, 0, lin, 64, store);
         GPU_READ_EQ_E(6, "a write into the texture's own bytes in that page: version 6");
-        mtl_pkg_stats(&up, &re); EXPECT("a write into the texture: re-upload +1", 1, re - re0);
+        gpb_pkg_stats(&up, &re); EXPECT("a write into the texture: re-upload +1", 1, re - re0);
         P(nvnMemoryPoolFinalize)(&ep);
     }
 
@@ -1170,11 +1170,11 @@ int main(void) {
         for (int i = 0; i < 24; i++) P(nvnCommandBufferCopyBufferToBuffer)(&cb, (NVNbufferAddress)heap, (NVNbufferAddress)(heap + big), big, 0);
         NVNcommandHandle hbusy = P(nvnCommandBufferEndRecording)(&cb);
         P(nvnQueueSubmitCommands)(&q, 1, &hbusy);
-        uint64_t f = mtl_last_fence();
-        int busy_before = !mtl_wait(f, 0);
+        uint64_t f = gpb_last_fence();
+        int busy_before = !gpb_wait(f, 0);
         dm_gfx_suspend(1);
         EXPECT("GPU really busy before suspend (zero-timeout wait not complete)", 1, busy_before);
-        EXPECT("in-flight work complete when suspend returns", 1, mtl_wait(f, 0));
+        EXPECT("in-flight work complete when suspend returns", 1, gpb_wait(f, 0));
         P(nvnCommandBufferBeginRecording)(&cb); P(nvnCommandBufferBarrier)(&cb, 0); NVNcommandHandle hsmall = P(nvnCommandBufferEndRecording)(&cb);
         g_sq = &q; g_sh = hsmall; g_sub = P(nvnQueueSubmitCommands); atomic_store(&g_sstarted, 0); atomic_store(&g_sdone, 0);
         pthread_t th; pthread_create(&th, NULL, susp_thr, NULL);
@@ -1210,7 +1210,7 @@ int main(void) {
     {
         nvn_present_config(0, 0);   // do not wait on the display link; only check that the present thread hands it back
         const double S = 200;
-        mtl_present_test_stall((uint64_t)(S * 1e6));
+        gpb_present_test_stall((uint64_t)(S * 1e6));
         NVNwindowBuilder wb3; NVNwindow w3; P(nvnWindowBuilderSetDevice)(&wb3, &dev); P(nvnWindowBuilderSetDefaults)(&wb3);
         NVNtexture *sc3[3] = {&sc[0], &sc[1], &sc[0]};
         P(nvnWindowBuilderSetTextures)(&wb3, 3, sc3); P(nvnWindowInitialize)(&w3, &wb3);
@@ -1221,7 +1221,7 @@ int main(void) {
         }
         P(nvnWindowAcquireTexture)(&w3, NULL, &ix);
         EXPECT("acquire returns texture 0", 0, ix);
-        mtl_present_test_stall(0); mtl_present_flush();
+        gpb_present_test_stall(0); gpb_present_flush();
     }
 
     // 7. Unimplemented functions: return 0, report a failure, report only once
@@ -1244,7 +1244,7 @@ int main(void) {
     }
 
     // 9. Shader-code pools (hle_nvn.c "Shader-code pools", DM_VK_PLACE_SHADER_POOLS=0, the Android default): the table of live SHADER_CODE pools, which uses are program
-    // addresses (not placed for) and which hand the GPU data (placed for), and the key hash's read of code there. Metal places nothing (mtl_pool_need is a no-op), so this
+    // addresses (not placed for) and which hand the GPU data (placed for), and the key hash's read of code there. Metal places nothing (gpb_pool_need is a no-op), so this
     // checks the table and the answers, not a placement
     {
         g_shp_place = 0; g_shp_log = 0;

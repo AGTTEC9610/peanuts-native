@@ -1,4 +1,4 @@
-// Placing large memory pools by parts (vka_mem.c mtl_pool_need; peanuts-docs/reference/memory.md "Placed pools commit what the game only reserved"): the range arithmetic, free of
+// Placing large memory pools by parts (vka_mem.c gpb_pool_need; peanuts-docs/reference/memory.md "Placed pools commit what the game only reserved"): the range arithmetic, free of
 // Vulkan so the Mac's unit test (engine/host/tests/t_android_place.c) can check it. A pool of at least the part minimum is placed in parts: when the GPU is given [a, e) in it,
 // the granules of the pool that [a, e) touches become placed memory (granules counted from the pool's start), not the whole pool. An ask that covers the whole pool
 // (nvnMemoryPoolGetBufferAddress) places all of it. The caller aligns the part outward to the placed-map alignment, as it does a whole pool.
@@ -64,7 +64,7 @@ static inline int64_t vkp_join_mode(int env_set, double env) {
     return -1;
 }
 // PEANUTS(upstream-candidate) begin: the per-thread record of an ask with nothing left to do (vka_mem.c t_neg) holds for a later ask only if that record's ask did all
-// the later one needs: an ask that only placed (mtl_pool_place: a texture's storage) leaves a range across two parts not joined, so a joining ask of the same range
+// the later one needs: an ask that only placed (gpb_pool_place: a texture's storage) leaves a range across two parts not joined, so a joining ask of the same range
 // (the same texture as a linear or buffer texture, its address, a command naming it) must not be answered from it. rec_join / join: 1 = the ask joins
 static inline int vkp_neg_hit(uint64_t rec_gen, uint64_t rec_a, uint64_t rec_e, int rec_join, uint64_t gen, uint64_t a, uint64_t e, int join) {
     return rec_gen == gen && a >= rec_a && e <= rec_e && (rec_join || !join);

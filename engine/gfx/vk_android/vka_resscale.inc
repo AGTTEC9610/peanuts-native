@@ -153,7 +153,7 @@ int vka_tex_rs_down(vka_img *im, VkCommandBuffer cb, int why) {
     if (!im || !im->rsc) return 1;
     pthread_mutex_lock(&g_tmu); int r = rs_set_locked(im, cb, 0, why, 0); pthread_mutex_unlock(&g_tmu); return r > 0;
 }
-// The `res scale:` line of the replay statistics (vka_exec.c mtl_set_frame, every 300 frames): empty while the scale is off
+// The `res scale:` line of the replay statistics (vka_exec.c gpb_set_frame, every 300 frames): empty while the scale is off
 void vka_rs_stats(char *b, size_t n, double frames) {
     if (n) b[0] = 0;
     if (!vka_rs_on() || frames <= 0) return;

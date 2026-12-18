@@ -1,4 +1,4 @@
-// CPU-only lifecycle regression: the real NVN submit entry and graphics gate, with the prepare step (mtl_prepare) held by semaphores and the Metal replay and drain stubbed.
+// CPU-only lifecycle regression: the real NVN submit entry and graphics gate, with the prepare step (gpb_prepare) held by semaphores and the Metal replay and drain stubbed.
 // Going to the background while the first submission prepares must not wait for it, and a second submission queued behind it must not hold the suspend either (peanuts-docs/reference/nvn-objects.md,
 // "Going to the background during the prepare step")
 #include <pthread.h>
@@ -9,24 +9,24 @@
 
 static int observed_mutex_lock(pthread_mutex_t *mutex);
 #define pthread_mutex_lock observed_mutex_lock
-#define mtl_prepare test_prepare
-#define mtl_sub_begin test_sub_begin
-#define mtl_sub_commit test_sub_commit
-#define mtl_queue_activate test_queue_activate
-#define mtl_set_queue_origin_lower_left test_queue_origin
-#define mtl_sub_index test_sub_index
-#define mtl_exec_rest test_exec_rest
-#define mtl_drain test_drain
+#define gpb_prepare test_prepare
+#define gpb_sub_begin test_sub_begin
+#define gpb_sub_commit test_sub_commit
+#define gpb_queue_activate test_queue_activate
+#define gpb_set_queue_origin_lower_left test_queue_origin
+#define gpb_sub_index test_sub_index
+#define gpb_exec_rest test_exec_rest
+#define gpb_drain test_drain
 #include "../nvn/hle_nvn.c"
 #undef pthread_mutex_lock
-#undef mtl_prepare
-#undef mtl_sub_begin
-#undef mtl_sub_commit
-#undef mtl_queue_activate
-#undef mtl_set_queue_origin_lower_left
-#undef mtl_sub_index
-#undef mtl_exec_rest
-#undef mtl_drain
+#undef gpb_prepare
+#undef gpb_sub_begin
+#undef gpb_sub_commit
+#undef gpb_queue_activate
+#undef gpb_set_queue_origin_lower_left
+#undef gpb_sub_index
+#undef gpb_exec_rest
+#undef gpb_drain
 
 uint64_t g_t0_ns;
 _Atomic uint64_t dm_present_ns;

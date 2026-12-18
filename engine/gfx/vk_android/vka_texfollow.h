@@ -1,5 +1,5 @@
 // Texture follow (DM_VK_TEX_FOLLOW): the rule behind the profile keys tex_flush_upload and tex_dirty_upload, for every game, as pure logic free of Android and Vulkan
-// so a unit test on Linux can check it (engine/host/tests/t_android_texfollow.c). vka_tex.c storage_mode, mtl_tex_flushed and the prepare's scan use it.
+// so a unit test on Linux can check it (engine/host/tests/t_android_texfollow.c). vka_tex.c storage_mode, gpb_tex_flushed and the prepare's scan use it.
 // On a Switch a texture is its storage. The replay keeps an image of its own and must know who wrote the storage last: the CPU (then the storage is the content and the
 // image is uploaded from it) or the GPU (then the image is the content, and an upload from the storage would replace what the GPU drew with stale bytes). The two keys
 // answered "the CPU" for every texture a game registered: tex_flush_upload at an nvnMemoryPoolFlushMappedRange over it, tex_dirty_upload at its first use as a sample or

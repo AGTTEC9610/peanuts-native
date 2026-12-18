@@ -16,7 +16,7 @@ For the Android port as a whole see [PORTING.md](../../peanuts-docs/development/
 ### Two layers: record and replay
 
 - **Interface layer `nvn/hle_nvn.c`**: host-side objects are stored in place in the memory the game allocates for NVN objects; the layouts are in `nvn/nvn_obj.h`, and each has a static assertion guaranteeing it does not exceed NVN's reserved size. Commands are recorded into the command memory provided by the game, in the record format of `nvn_obj.h`.
-- **Replay layer `vk_android/`**: at submit time it walks the record stream and records Vulkan command buffers. It sits behind the `mtl_*` interface of `nvn/nvn_mtl.h` that `hle_nvn.c` calls (the name stayed from the Apple replay it replaced).
+- **Replay layer `vk_android/`**: at submit time it walks the record stream and records Vulkan command buffers. It implements the `gpb_*` interface of `nvn/nvn_gpu.h` that `hle_nvn.c` calls.
   - NVN memory pools are placed Vulkan memory at the pool's own guest address (`VK_EXT_map_memory_placed`), so the CPU and the GPU see the same bytes with no copy (`vka_mem.c`).
   - The visible effects of "GPU completion" (sync objects becoming ready, events writing their value, counters) happen only after the submission's timeline semaphore has passed it, on the completion thread (`vka_dev.c`, `vka_exec.c`).
   - Textures are Vulkan images in memory of their own: the game's packaged textures are in Tegra block-linear layout and are deswizzled on the CPU before upload (`vka_tex.c`, [tex/README.md](tex/README.md)); the texture, sampler and image pools are update-after-bind descriptor tables.
@@ -57,7 +57,7 @@ Binding conventions followed during translation (the NVN driver's layout, the sa
 | Location | Contents |
 |---|---|
 | `nvn/hle_nvn.c` | Interface layer: NVN takeover, object implementations, command recording, presentation pacing |
-| `nvn/nvn_mtl.h` | The interface between the two layers (`mtl_*`), which the Vulkan replay implements |
+| `nvn/nvn_gpu.h` | The interface between the two layers (`gpb_*`), which the Vulkan replay implements |
 | `nvn/nvn_obj.h` | Host-side object layouts and the command record format, shared by both layers |
 | `nvn/nvn_entry.S`, `nvn/nvn_thunks.S` | Entries for the unimplemented stub and the timing wrapper, per-function thunks |
 | `nvn/nvn_tex.c`, `nvn/nvn_tex.h` | Storage size, alignment and per-level offsets of block-linear textures (ported from deko3d) |
