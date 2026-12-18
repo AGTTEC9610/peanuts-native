@@ -52,7 +52,7 @@ Every run logs one `[RED] [nvn] shader-code pools: more than 1024 live` line wit
 - <!-- PEANUTS --> **Resolved on Android: kills and later biomes.** A new save played by hand on the Flip 2 reached the final boss. (On the Mac: the attack animation plays and enemies hurt the player, but no run showed an enemy dying: between remote presses the character stands idle, and levels are generated per run, so a blind route does not repeat.)
 - **Yellow-green glow on distant mobs.** Mobs out of the fight draw as soft bright silhouettes (the first zombie in reach had normal colours). `main` names a `switchMobGlow` and the options' `outlineMobs` is off, so it reads as the game's own effect, but it has not been compared with a Switch.
 - **iOS.** Nothing has run on an iPhone. 2.7 GB resident is high for one, so memory is the first thing to watch there.
-- **Prewarm list.** [`pso_manifest.tsv`](pso_manifest.tsv) covers only the route above.
+- **Prewarm list.** `pso_manifest.tsv` covers only the route above.
 - <!-- PEANUTS --> **Android, not checked.** A run killed by Android and resumed; a frame-rate cap other than the game's own 60; phones with less than 7.5 GiB `totalMem`; Qualcomm's own driver on the Flip 2 (it fails the readiness check, so the game was not started).
 - <!-- PEANUTS --> **`[RED] [nvn] shader-code pools: more than 1024 live`.** One line in every Android run, with no visible effect; not looked into.
 

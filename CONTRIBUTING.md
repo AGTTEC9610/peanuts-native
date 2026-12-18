@@ -7,9 +7,9 @@ comments already in the code stay; leave them as they are. Read `PEANUTS.md` at 
 Peanuts code hooked into the files that came from Banana Native is recorded in [hooks.md](peanuts-docs/development/hooks.md), and the
 day-by-day status log of what's been built and verified on the Thor is [status-log.md](peanuts-docs/project/status-log.md).
 
-Setting up: clone the repository and run `sh scripts/install-hooks.sh` once. A clone without the three large generated tables of
-each game is 230 MB on disk instead of 1,056 MB, and is enough for most changes that add or change no game's tables:
-[light-clone.md](peanuts-docs/development/light-clone.md).
+Setting up: clone the repository and run `sh scripts/install-hooks.sh` once. The three large generated tables of the games that have
+landed are not in the working tree; `python3 scripts/tables.py get` fetches them when a build, a kit or a test needs them
+([tables.md](peanuts-docs/development/tables.md)). A clone of one commit is 220 MB on disk: [light-clone.md](peanuts-docs/development/light-clone.md).
 
 ## Reporting a problem
 
@@ -81,7 +81,7 @@ What the pull request brings, each under its own heading in [new-game-pr.md](pea
 - [Device evidence](peanuts-docs/development/new-game-pr.md#device-evidence-in-two-tiers): Tier A to land as a profile, Tier B to be considered for the release list.
 
 The three large tables (`shader_map.tsv`, `shader_pairs.tsv`, `pso_manifest.tsv`) go into `games/<title ID>/` with the profile, as the
-split writes them. A game's tables may be kept out of the working tree once they have landed: `kits/tables/<title ID>.tsv` names them, and
+split writes them. The tables of games already in the project are not in the working tree: `kits/tables/<title ID>.tsv` names them, and
 `python3 scripts/tables.py get` fetches them. A maintainer sweeps landed tables out of the tree ([tables.md](peanuts-docs/development/tables.md)).
 To change a table of such a game, put its current bytes into the folder and change them there:
 `python3 scripts/tables.py get`, then `cp "$(python3 scripts/tables.py path <title ID> <name>)" games/<title ID>/ && chmod u+w games/<title ID>/<name>`
