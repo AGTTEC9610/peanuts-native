@@ -1,5 +1,6 @@
 <!-- PEANUTS: Android bring-up of the Switch title. -->
 # FANTASIAN Neo Dimension
+<!-- games table row: build=1.0.0, 1.0.2 | sdk=17.5.8 | engine=Unity 2022.3.30f1 IL2CPP, FMOD | comment=PEANUTS: experimental Android profile -->
 
 The base game (1.0.0) and update v131072 (1.0.2) have different AArch64 `main` modules and identical `subsdk0` (NintendoSDK_movie) and `sdk` modules. Both use Unity 2022.3.30f1 IL2CPP and NVN on SDK 17.5.8. The build IDs are in `game.tsv`. This is an experimental profile. <!-- PEANUTS: on the 0.1.9 release list --> It is on the release list from 0.1.9 (`release/release-titles.txt`, so in the default APK), with no readiness row.
 

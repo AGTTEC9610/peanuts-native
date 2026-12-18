@@ -1,4 +1,5 @@
 # K-Pop Rising - Dream to Shine
+<!-- games table row: sdk=22.2.5 | engine=Unity 6000.3.19f1 IL2CPP | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: Android profile and bring-up notes for K-Pop Rising. -->
 

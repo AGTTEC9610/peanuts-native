@@ -1,4 +1,5 @@
 # OCTOPATH TRAVELER (`010057D006492000`)
+<!-- games table row: sdk=3.5.1 | engine=Unreal Engine 4.18 -->
 
 Update 1.0.5 (v327680) over the base game, SDK 3.5.1 (its own `sdk` build; NVN API 53). Square Enix / Acquire, Unreal Engine 4.18 (`++UE4+Release-4.18`; its project is called Kingship): two legacy version 4 paks with the shaders inline in the cooked packages, NVN, PhysX 3.4, CRIWARE (ADX2 sound banks, one USM movie). Modules `main`, `subsdk0` (the movie module) and `sdk`. 30 fps on the Switch; on Android the frame rate cap offers 60 (the default), 45, 40 and 30 through FPSLocker Warehouse's `t.MaxFPS` row for 1.0.5 (see [Android](#android)). <!-- PEANUTS: Android caps from the Warehouse row (#886) -->
 

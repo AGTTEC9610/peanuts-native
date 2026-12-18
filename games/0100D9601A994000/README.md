@@ -1,4 +1,5 @@
 # One Piece Odyssey Deluxe Edition (`0100D9601A994000`)
+<!-- games table row: build=1.0.0 | sdk=15.3.0 | engine=Unreal Engine 4.25, CRIWARE | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: Peanuts-only profile (Banana Native has none for this title) -->
 

@@ -1,4 +1,5 @@
 # Kingdom Hearts II Final Mix (`010090C022978003`)
+<!-- games table row: build=1.0.0 (program 3) | sdk=20.5.24 | engine=not identified | graphics=Vulkan (its own SPIR-V) -->
 
 Program 3 of *Kingdom Hearts HD 1.5+2.5 ReMIX* (`010090C022978000`), base v0 (1.0.0). The member's `main.npdm` identifies `010090C022978003`. The collection menu is program 0 and has another `main` build. Kingdom Hearts Final Mix (`010090C022978001`) is program 1 and has a profile of its own. The SDK modules of the three programs match.
 

@@ -1,4 +1,5 @@
 # EA SPORTS FC 27 (`0100C49025D3E000`)
+<!-- games table row: build=1.8d.6523 | sdk=22.2.0 | engine=Frostbite 2025.1.2 (its NVN renderer in an NRO) -->
 
 Update 1.8d.310c (v393216), SDK 22.2.0, on NVN (API 55.15). **Frostbite** 2025.1.2 (`Info_Nx_retail.BuildSettings`): its data in superbundles (`.toc` tables, `.cas` files, Oodle Leviathan), its NVN renderer in an NRO the game loads at run time, `Engine.Render.Core2.PlatformNvn.nro` (with its symbol file `.nrs` beside it in the RomFS). Modules `main` (185.6 MB of text) and `sdk`; the NRO is collected from the RomFS and rewritten like them.
 

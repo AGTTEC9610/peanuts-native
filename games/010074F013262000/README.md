@@ -1,4 +1,5 @@
 # Xenoblade Chronicles 3
+<!-- games table row: sdk=12.3.9 | engine=Monolith's engine -->
 
 Base title ID `010074F013262000`, update 2.2.1 (`v720896`), SDK 12.3.9,
 Monolith's engine, NVN. Modules: `main`, `subsdk0` (NintendoSDK_movie), `sdk`.

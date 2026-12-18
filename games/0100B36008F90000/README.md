@@ -1,4 +1,5 @@
 # INAZUMA ELEVEN: Victory Road (`0100B36008F90000`)
+<!-- games table row: sdk=20.5.15 | engine=LEVEL5's engine, CRIWARE -->
 
 Update 7.0.0 (v1048576) over the base game, SDK 20.5.15. LEVEL5's engine on NVN, CRIWARE audio and movies (`subsdk0` is NintendoSDK_movie). Modules `main`, `subsdk0` and `sdk`. The base game alone stops at START GAME with "Please apply the latest update" (igawa6/peanuts-native#242), so the profile registers the update only.
 

@@ -1,4 +1,5 @@
 # Trails in the Sky 2nd Chapter (`01007A2027548000`)
+<!-- games table row: sdk=21.4.4 | engine=Nihon Falcom | comment=PEANUTS -->
 
 <!-- PEANUTS: local Android bring-up profile. -->
 

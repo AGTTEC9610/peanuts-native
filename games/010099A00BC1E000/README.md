@@ -1,4 +1,5 @@
 # Resident Evil 4 (`010099A00BC1E000`)
+<!-- games table row: sdk=5.4.0 | engine=Capcom's RE4 HD code on nn::gfx (CRI Atom / Mana) -->
 
 Update v131072 over the base game, SDK 5.4.0. Capcom's own Resident Evil 4 engine (the HD version's code: its source paths name `Prj_ESUFOUR` and a `gx_NX.cpp`), rendering with **NVN** through nn::gfx, which is linked into `main`. CRI middleware plays the sound (Atom, ADX2) and the movies (Mana, H.264 through the SDK's movie library). Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`.
 

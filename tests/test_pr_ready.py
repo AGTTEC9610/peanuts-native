@@ -343,15 +343,15 @@ class PrReady(unittest.TestCase):
         code, must, out = self.run_it()
         self.assertEqual(code, 1, out)
         self.assertIn(f'{gid}/README.md: missing game note', must)
-        self.write(f'{gid}/README.md', '# Test\n\n## Status\n\nPlays on AYN Thor at 60 fps.\n\n## Open\n\n- Device checks are still to do.\n')
+        self.write(f'{gid}/README.md', '# Test\n<!-- games table row: sdk=9.3.0 | engine=Its own engine -->\n\n## Status\n\nPlays on AYN Thor at 60 fps.\n\n## Open\n\n- Device checks are still to do.\n')
         self.commit('contradictory note')
         code, must, out = self.run_it()
         self.assertEqual(code, 1, out)
         self.assertIn('Status says the game plays while Open still lists device checks', must)
-        self.write(f'{gid}/README.md', '# Test\n\n## Status\n\nPlays on AYN Thor with Turnip at 60 fps.\n\n## Open\n\n- Qualcomm system driver not tested.\n')
+        self.write(f'{gid}/README.md', '# Test\n<!-- games table row: sdk=9.3.0 | engine=Its own engine -->\n\n## Status\n\nPlays on AYN Thor with Turnip at 60 fps.\n\n## Open\n\n- Qualcomm system driver not tested.\n')
         self.commit('consistent note')
         self.assertEqual(self.run_it()[0], 0)
-        self.write(f'{gid}/README.md', '# Test\n\n## Status\n\nProvisional; not yet tested on a device.\n\n## Open\n\n- Not yet tested on a device.\n')
+        self.write(f'{gid}/README.md', '# Test\n<!-- games table row: sdk=9.3.0 | engine=Its own engine -->\n\n## Status\n\nProvisional; not yet tested on a device.\n\n## Open\n\n- Not yet tested on a device.\n')
         self.commit('provisional note')
         self.assertEqual(self.run_it()[0], 0)
 
@@ -665,12 +665,12 @@ class PrReady(unittest.TestCase):
         self.assertNotIn('split', self.run_it()[1])
 
     def new_game(self, gid='0100ACD0163D0000', **leave):
-        """every file a new game's pull request brings, each one left out when named (README, table, game, shader_files, smoke)"""
+        """every file a new game's pull request brings, each one left out when named (README, table: the note's games table row line, game,
+        shader_files, smoke). The games table itself is not in it: scripts/games_table.py writes it on dev"""
         d = f'games/{gid}'
-        if 'table' not in leave:
-            self.write('games/README.md', f'## Games\n\n| Game | Title ID |\n|---|---|\n| [Game]({gid}/README.md) | `{gid}` | 1.0.0 |\n')
         if 'README' not in leave:
-            self.write(f'{d}/README.md', '# Game\n\n## Status\n\nPlays on an AYN Thor (Android 13) with Turnip at 60 fps: 16.6 ms median.\n\n## Tested on\n\nAYN Thor.\n\n'
+            row = '' if 'table' in leave else '<!-- games table row: sdk=12.3.0 | engine=Its own engine -->\n'
+            self.write(f'{d}/README.md', '# Game\n' + row + '\n## Status\n\nPlays on an AYN Thor (Android 13) with Turnip at 60 fps: 16.6 ms median.\n\n## Tested on\n\nAYN Thor.\n\n'
                                          '## Builds\n\n1.0.0.\n\n## Open\n\n- The Qualcomm system driver was not run.\n')
         if 'game' not in leave:
             self.write(f'{d}/game.tsv', 'name\tGame\nbuild\tv0\t1.0.0\tmain=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\npackage\tv0\nshader_note\tNVN\n')
@@ -693,7 +693,7 @@ class PrReady(unittest.TestCase):
         code, must, out = self.run_it()
         self.assertEqual(code, 1, out)
         for want in ('game.tsv: no build row', 'game.tsv: no package row', 'game.tsv: no shader_note row', 'no shader_files.tsv, so a phone',
-                     'smoke.tsv: a new game needs its boot smoke route', 'README.md: no Status, Tested on, Builds', 'no row for 0100ACD0163D0000 in the games table',
+                     'smoke.tsv: a new game needs its boot smoke route', 'README.md: no Status, Tested on, Builds', 'README.md: no "<!-- games table row: sdk=<version> | engine=<engine> -->" line',
                      'fps_limit in game.tsv but no frame times in the note'):
             self.assertIn(want, must)
         self.git('reset', '-q', '--hard', 'base')
@@ -818,6 +818,55 @@ class PrReady(unittest.TestCase):
         self.write(f'{gid}/game.tsv', 'name\tGame 2\n# guess\nmem_reserve\t0x100000000\n# guess\nmem_alias\t0x20000000\n')
         self.commit('one guessed row changed')
         self.assertIn('game.tsv: mem_alias still under a "# guess" line', self.run_it()[2])
+
+    def test_games_table_is_left_to_its_script(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import games_table
+        row = '| [Game](0100ACD0163D0000/README.md) | `0100ACD0163D0000` | 1.0.0 | 12.3.0 | Its own engine | NVN |\n'
+        table = lambda rows: (f'# Game profiles\n\n## Games\n\n{games_table.BEGIN}\n| Game | Title ID | Build | SDK | Engine | Graphics |\n'
+                              f'|---|---|---|---|---|---|\n{rows}\n{games_table.END}\n\n## Keys\n\nkeys\n')
+        self.write('games/README.md', table(''))
+        self.commit('the games table')
+        self.git('branch', '-f', 'base', 'HEAD')
+        self.new_game()
+        self.commit('a new game without its row')
+        code, must, out = self.run_it()
+        self.assertEqual(code, 0, out)   # the note's games table row line is enough
+        self.write('games/README.md', table(row))
+        self.commit('its row by hand')
+        self.assertIn('owned: games/README.md: this pull request changes the games table, which scripts/games_table.py writes', self.run_it()[1])
+        self.git('reset', '-q', '--hard', 'HEAD~1')
+        self.write('games/README.md', table('').replace('keys\n', 'keys and a new key\n'))
+        self.commit('the hand-written part')
+        self.assertNotIn('changes the games table', self.run_it()[2])
+        self.git('reset', '-q', '--hard', 'HEAD~1')
+        generated = row.replace('| 1.0.0 |', '| 1.0.0 (base) |')
+        self.write('games/README.md', table(generated))
+        self.commit('its row as games_table.py writes it')   # a contributor who ran the script: sent back, as games_table.py --check-pr does
+        code, must, out = self.run_it()
+        self.assertEqual((code, must.count('this pull request changes the games table'), must.count('games_table.py --check-pr')), (1, 1, 0), out)   # once: owned, not docs too
+        self.assertIn('git checkout origin/dev -- games/README.md', must)
+        self.git('reset', '-q', '--hard', 'HEAD~1')
+        self.git('branch', '-f', 'base', 'HEAD')   # the game landed; dev's table lacks its row
+        self.write('games/README.md', table(generated))
+        self.commit('a maintainer\'s refresh')
+        self.assertEqual(self.run_it()[0], 0)
+        self.write('games/README.md', table(generated).replace('keys\n', 'keys and a new key\n'))
+        self.commit('a refresh and another edit')
+        self.assertIn('changes the games table', self.run_it()[1])
+
+    def test_a_new_note_names_its_sdk(self):
+        self.new_game()
+        note = 'games/0100ACD0163D0000/README.md'
+        self.write(note, (self.repo / note).read_text(encoding='utf-8').replace('sdk=12.3.0', 'sdk=?'))
+        self.commit('a new game without its SDK')
+        code, must, out = self.run_it()
+        self.assertEqual(code, 1, out)
+        self.assertIn('README.md: sdk=? in its games table row line: a new game gives its SDK version', must)
+        self.git('branch', '-f', 'base', 'HEAD')   # an older note keeps it
+        self.write(note, (self.repo / note).read_text(encoding='utf-8') + '\nMore found.\n')
+        self.commit('the note grows')
+        self.assertEqual(self.run_it()[0], 0)
 
     def test_guessed_rows_of_a_new_profile(self):
         gid = '0100ACD0163D0000'

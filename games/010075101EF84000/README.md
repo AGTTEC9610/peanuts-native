@@ -1,4 +1,5 @@
 # Stray
+<!-- games table row: sdk=17.5.6 | engine=Unreal Engine 4 | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

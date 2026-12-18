@@ -39,6 +39,9 @@ check() {   # check <name> <command...>: run at both; a failure only at HEAD is 
     fi
 }
 check "game catalog and Supported games page (games_catalog.py --check)" python3 scripts/games_catalog.py --check
+# the games table: a note this pull request adds or changes without a good row line, or the table changed (games_table.pr_rule, the rule pr_ready.py
+# applies too). A row the pull request's own game still lacks is no failure: a maintainer writes the table on dev (games_table.py, .github/workflows/tables.yml)
+[ -f scripts/games_table.py ] && check "games table (games_table.py --check-pr)" python3 scripts/games_table.py --check-pr "$base"
 check "issue forms (issue_forms.py --check)" python3 scripts/issue_forms.py --check
 check "game patches index (docs_patches.py --check)" python3 packer/docs_patches.py --check
 check "symptom index (docs_symptoms.py --check)" python3 packer/docs_symptoms.py --check

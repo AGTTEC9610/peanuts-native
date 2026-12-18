@@ -1,4 +1,5 @@
 # Monster Hunter Rise (`0100B04011742000`)
+<!-- games table row: sdk=11.4.3 | engine=Capcom's RE Engine -->
 
 Update 16.0.2 (v2228224, Sunbreak included) over the base game, SDK 11.4.3. Capcom's RE Engine on NVN. Modules `main` (314 MB, 125 MB of text), `subsdk0` (the movie library, NintendoSDK_movie 11.4.3) and `sdk`; `subsdk0` and `sdk` are the same builds as Metroid Dread's ([010093801237C000](../010093801237C000/README.md)) and 13 Sentinels' ([01003FC01670C000](../01003FC01670C000/README.md)). The base game is an XCI (cartridge dump), the update an NSP, and its 252 DLC NSPs are licences only; only the merged 16.0.2 copy is extracted. Plays on the iPhone; 30 fps by default, as on the Switch, and 60 when the player picks it, through the host's write of the engine's frame limit.
 

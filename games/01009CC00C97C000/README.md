@@ -1,4 +1,5 @@
 # DEAD OR ALIVE Xtreme 3 Scarlet (`01009CC00C97C000`)
+<!-- games table row: sdk=6.4.2 | engine=Koei Tecmo's KTGL | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

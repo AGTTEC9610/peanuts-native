@@ -1,4 +1,5 @@
 # LEGO 2K Drive (`0100739018020000`)
+<!-- games table row: sdk=14.3.0 | engine=Unreal Engine 4.27.2, FMOD | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

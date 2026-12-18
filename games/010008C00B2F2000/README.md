@@ -1,4 +1,5 @@
 # Steven Universe: Save the Light (`010008C00B2F2000`)
+<!-- games table row: sdk=4.5.0 | engine=Unity 2017.4.1f1 IL2CPP, FMOD -->
 
 Update v131072 over the base game (the NACP's display version is 1.0.2), SDK 4.5.0. **Unity 2017.4.1f1** (IL2CPP), rendering with **NVN**, FMOD for sound. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`.
 

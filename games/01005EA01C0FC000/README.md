@@ -1,4 +1,5 @@
 # SONIC X SHADOW GENERATIONS (`01005EA01C0FC000`)
+<!-- games table row: sdk=17.5.3 | engine=Hedgehog Engine 2, CRIWARE -->
 
 Update 1.1.0 (v131072) over the base game, SDK 17.5.3. Hedgehog Engine 2 on NVN, CRIWARE audio and movies (`subsdk0` is NintendoSDK_movie). Modules `main`, `subsdk0` and `sdk`. The title has two programs: Shadow Generations (program 0, this profile) and Sonic Generations (program 1).
 

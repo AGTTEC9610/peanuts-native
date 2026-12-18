@@ -1,4 +1,5 @@
 # One Piece Pirate Warriors 4 (`01008FE00E2F6000`)
+<!-- games table row: build=1.0.0, 1.8.7 | sdk=8.3.2 | engine=Unknown | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a new Peanuts Native game profile and device-tested note. -->
 

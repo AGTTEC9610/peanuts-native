@@ -1,4 +1,5 @@
 # Metroid Prime Remastered (`010012101468C000`)
+<!-- games table row: sdk=12.3.1 | engine=Retro Studios' engine -->
 
 The base game 1.0.0 (v0), SDK 12.3.1, Retro Studios' own engine (RFRM forms, the engine of [Donkey Kong Country: Tropical Freeze](../0100C1F0051B6000/README.md) in a little-endian form), NVN. Modules `main`, `subsdk0` (the SDK's movie library) and `sdk`. `main` exports its own C++ names (`CGraphicsDeviceContext`, `NMaterialArchive`, `CSceneProxy` …), so its functions can be named from its dynamic symbols. RomFS is 341 files, 6.7 GB: `MaterialArchive.arc`, `MiscData.pak`, `StartupUI.pak`, `KernelMPRT.pak`, the preload packs under `Preload/` (`DuplicateData.pak` alone is 1.5 GB), `UI/MPR1/UIMP1.pak` and a `.pak` per room under `Worlds/`.
 

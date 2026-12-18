@@ -1,5 +1,6 @@
 <!-- PEANUTS: nxnative-derived Android profile; tested on Turnip, stock driver issue open. -->
 # Ōkami HD (`0100276009872000`)
+<!-- games table row: name=Ōkami HD | sdk=4.5.0 | engine=Clover Studio's remastered PS2 engine, CRIWARE | graphics=NVN · [AYN Thor (Turnip)](#tested-on) | comment=PEANUTS: nxnative-derived profile; system driver issue open -->
 
 Base game 1.0.0 (v0), SDK 4.5.0, NVN, CRIWARE audio and the SDK movie module. The [nxnative profile](https://github.com/seedds/nxnative/tree/main/dm/games/0100276009872000) reached the first playable scene on a Mac at the game's original 30 FPS. This profile preserves the upstream game constants; all three registered module build IDs matched the surveyed base game.
 

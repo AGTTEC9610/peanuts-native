@@ -1,4 +1,5 @@
 # Digimon Story Time Stranger (`010062E01FE0C000`)
+<!-- games table row: sdk=20.5.21 | engine=Media.Vision's engine (MVGL archives), CRIWARE | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

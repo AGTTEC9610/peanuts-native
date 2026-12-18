@@ -1,4 +1,5 @@
 # Persona 4 Golden (`010062B01525C000`)
+<!-- games table row: sdk=14.3.0 | engine=Atlus in-house (CRI middleware) -->
 
 Update 1.0.2 (`v131072`), SDK 14.3.0. Atlus's own engine with CRI middleware
 (CRIWARE), on NVN. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`. No

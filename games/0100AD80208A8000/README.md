@@ -1,5 +1,6 @@
 <!-- PEANUTS: Android profile and validation for Demon Slayer: The Hinokami Chronicles 2. -->
 # Demon Slayer -Kimetsu no Yaiba- The Hinokami Chronicles 2
+<!-- games table row: sdk=16.2.3 | engine=Unreal Engine 5.3.2 | comment=PEANUTS: Peanuts-only profile -->
 
 The base title ID is `0100AD80208A8000`. The Android profile targets update 1.80 (`v917504`), main build `dadf52c97d951fbcc95f1a7468a7fd3e`. The game uses Unreal Engine 5.3.2 with NVN and Nintendo SDK 16.2.3. It loads `main`, `subsdk0` (NintendoSDK movie), and `sdk`.
 

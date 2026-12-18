@@ -1,4 +1,5 @@
 # Mighty Morphin Power Rangers: Rita's Rewind
+<!-- games table row: build=1.0.7 (Android bring-up) | sdk=17.5.4 | engine=Digital Eclipse | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: Android profile and bring-up notes for Rita's Rewind. -->
 

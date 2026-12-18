@@ -1,4 +1,5 @@
 # Bastion (`010038600B27E000`)
+<!-- games table row: sdk=5.4.0 | engine=Supergiant Games' engine on MonoGame 3.0 -->
 
 Base game 1.0.0 (v0), SDK 5.4.0, NVN API 53.313. Supergiant Games' C# engine on MonoGame 3.0 (`Microsoft.Xna.Framework`, `MonoGame.Framework, Version=3.0.0.0` in the XNB files) compiled into `main`, XACT sound banks (`Content/Audio/*.xgs` / `.xsb` / `.xwb`) through the audio renderer, on NVN. Modules `main` and `sdk` only.
 

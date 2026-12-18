@@ -1,4 +1,5 @@
 # SPY×ANYA: Operation Memories (`010089B01AB44000`)
+<!-- games table row: name=SPY×ANYA: Operation Memories | sdk=14.3.1 | engine=Unity 2020.3.43f1 IL2CPP, CRIWARE, FMOD | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

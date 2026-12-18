@@ -1,4 +1,5 @@
 # DOOM Eternal (0100B1A00D8CE000)
+<!-- games table row: sdk=12.3.1 | engine=id Tech 7, Havok, Wwise -->
 
 id Tech 7, SDK 12.3.1, NVN, Havok, Wwise. Shaders are NVN GLSLC outputs stored in Oodle Kraken-compressed `renderProgResource` entries inside `IDCL` v12 `.resources` archives (`base/gameresources.resources`, `base/gameresources_patch1.resources`, `base/gameresources_patch2.resources`; read by `packer/shader_split.py`).
 

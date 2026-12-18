@@ -1,4 +1,5 @@
 # Tales of Eternia Remastered (`010006E0230AC000`)
+<!-- games table row: build=2.1.0 (v131072) | sdk=21.4.4 | engine=Unity 6000.0.66f2 IL2CPP, CRIWARE -->
 
 Update v131072 over the base game, SDK 21.4.4. Unity 6000.0.66f2 IL2CPP with CRIWARE (ADX sound banks, Sofdec VP9 movies) on NVN. Modules `main`, `subsdk0` (the SDK's movie library) and `sdk`, plus the game's own plugin `Plugins/GameNative.nro`, which `main` loads with `nn::ro`.
 

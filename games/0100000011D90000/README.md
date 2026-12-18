@@ -1,4 +1,5 @@
 # Pokémon Brilliant Diamond (`0100000011D90000`)
+<!-- games table row: sdk=11.4.3 | engine=Unity 2019.4.27f1 IL2CPP -->
 
 Update 1.3.0 (v393216) over the base game. Unity 2019.4.27f1 IL2CPP, SDK 11.4.3, NVN, Wwise and FMOD. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`; the latter two are the builds used by [Metroid Dread](../010093801237C000/README.md). Plays on the Mac at 60 fps with 1.3.0. An unsigned IPA is built; iOS is untested.
 

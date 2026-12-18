@@ -1,4 +1,5 @@
 # Hogwarts Legacy (`0100F7E00C70E000`)
+<!-- games table row: build=1.0.5 | sdk=17.5.4 | engine=Unreal Engine 4.27.2, Wwise | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

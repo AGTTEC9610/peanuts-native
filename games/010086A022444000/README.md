@@ -1,4 +1,5 @@
 # BALL x PIT (`010086A022444000`)
+<!-- games table row: build=1.308 | sdk=20.5.19 | engine=Unity 6000.0.62f1 IL2CPP | comment=PEANUTS: 1.308 for Android (was 1.293) -->
 
 Update 1.293 (v393216), SDK 20.5.19 (its own `sdk` build). Unity 6000.0.62f1 IL2CPP with FMOD, Addressables and Rewired, on NVN, as Hollow Knight: Silksong ([010013C00E930000](../010013C00E930000/README.md)). Modules `main`, `subsdk0` (the SDK's movie library) and `sdk`. Plays on the iPhone (IPA 1.1 GB); 60 fps. It needed no host change. <!-- PEANUTS --> On Android the profile is for update 1.308 (v524288), which changed only `main`; see [Tested on Android](#tested-on-android).
 

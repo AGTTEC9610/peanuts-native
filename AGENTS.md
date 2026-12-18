@@ -81,8 +81,8 @@ The project lives at `github.com/igawa6/peanuts-native`. Pull requests go to `de
   the compiler then catches a rename.
 - **Where a finding goes, once.** A fact about one game goes in its note, in its section, marked current or
   resolved. A general mechanism gets an entry in `peanuts-docs/reference/<subsystem>.md` (Symptom, Cause, Fix, Found
-  on), then `python3 packer/docs_symptoms.py`. A new game takes its profile, its note and its row in the games
-  table. Link findings; do not repeat them. A new doc goes into its section of `peanuts-docs/`
+  on), then `python3 packer/docs_symptoms.py`. A new game takes its profile and its note (the games table is
+  generated). Link findings; do not repeat them. A new doc goes into its section of `peanuts-docs/`
   ([STYLE.md](peanuts-docs/STYLE.md)).
 - **Scripts a person runs** live in `scripts/` and exit non-zero on an error; tools that a build or a script calls
   live in `packer`, dev and diagnostic tools in `tools/`.

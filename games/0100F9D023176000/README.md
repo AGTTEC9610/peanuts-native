@@ -1,4 +1,5 @@
 # Viewfinder
+<!-- games table row: sdk=19.3.9 | engine=Unity 2022.3.61f1 IL2CPP, FMOD | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

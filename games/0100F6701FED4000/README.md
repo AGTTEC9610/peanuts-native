@@ -1,4 +1,5 @@
 # The Legend of Heroes: Trails through Daybreak II (`0100F6701FED4000`)
+<!-- games table row: build=1.0.0 (base; bring-up) | sdk=17.5.6 | engine=Nihon Falcom | comment=PEANUTS -->
 
 <!-- PEANUTS: Android bring-up -->
 On the release list from 0.1.10 (`release/release-titles.txt`, so in the default APK). Its `readiness.tsv` stays: `status bring-up` and the feature rows tell a player what the phone lacks. <!-- PEANUTS: on the 0.1.10 release list -->

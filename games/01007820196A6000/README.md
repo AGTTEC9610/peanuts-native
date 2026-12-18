@@ -1,4 +1,5 @@
 # Red Dead Redemption (`01007820196A6000`)
+<!-- games table row: build=v458752 | sdk=15.3.2 | engine=Rockstar RAGE | comment=PEANUTS: Peanuts-only profile -->
 
 Update v458752, SDK 15.3.2 (`nnSdk-15_3_2`, `NintendoSDK_NVN-15_3_2`), NVN. Rockstar's RAGE with the Switch port's own layer. Modules `main` and `sdk`. The update package holds the whole game: its ExeFS and the complete RomFS (138 files, 11.24 GB), so the base game's files are not read.
 

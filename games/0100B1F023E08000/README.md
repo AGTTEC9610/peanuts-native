@@ -1,4 +1,5 @@
 # Is This Seat Taken? (`0100B1F023E08000`)
+<!-- games table row: sdk=19.3.9 | engine=Unity 2022.3.58f1 IL2CPP -->
 
 Update 1.0.1 (v65536) over the base game, SDK 19.3.9, NVN. Unity 2022.3.58f1 (IL2CPP), with FMOD; modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`. It was made from the survey with `games/profile_guess.py`, with no Mac build. Only this update is registered; it holds the whole RomFS.
 

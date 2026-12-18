@@ -1,4 +1,5 @@
 # Burnout Paradise Remastered (`0100DBF01000A000`)
+<!-- games table row: sdk=9.3.0 | engine=Criterion's engine (Stellar Entertainment port) -->
 
 Base game 1.0.0 (v0), SDK 9.3.0. Criterion's engine (ported by Stellar Entertainment, as [Need for Speed: Hot Pursuit Remastered](../010029B0118E8000/README.md)) on NVN, with Criterion's Bundle 2 files (`.BNDL`, `.BIN`, `.BUNDLE`) and MP4 movies (NintendoSDK_movie). Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`.
 

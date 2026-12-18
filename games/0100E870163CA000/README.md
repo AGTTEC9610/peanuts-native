@@ -1,4 +1,5 @@
 # Batman: Arkham Asylum (`0100E870163CA000`)
+<!-- games table row: sdk=14.3.0 | engine=Unreal Engine 3 (Rocksteady), FMOD -->
 
 Base game 1.0.0 (v0), no update. SDK 14.3.0, the same `sdk` build as Batman: Arkham Knight's (`2aef2cff…`). Rocksteady's Unreal Engine 3 (package version 579, licensee 0x15) on NVN, with FMOD for the sound and Bink for the movies (`.bik`). Modules `main` and `sdk`.
 

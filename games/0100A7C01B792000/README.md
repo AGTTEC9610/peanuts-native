@@ -1,4 +1,5 @@
 # Minecraft Dungeons II (`0100A7C01B792000`)
+<!-- games table row: sdk=20.5.15 | engine=Unreal Engine 5.6.1 (IoStore), Wwise | comment=PEANUTS: Peanuts-only profile; runs on Turnip, system driver untested -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

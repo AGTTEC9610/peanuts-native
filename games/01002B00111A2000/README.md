@@ -1,4 +1,5 @@
 # Hyrule Warriors: Age of Calamity (`01002B00111A2000`)
+<!-- games table row: sdk=9.6.0 | engine=Koei Tecmo's KTGL -->
 
 Update 1.3.0 (v327680) or 1.4.1 (v458752) over the base game, with four DLC packages (one is only a licence). SDK 9.6.0. Koei Tecmo's KTGL engine on NVN. Modules `main`, `subsdk0` (Nintendo's movie library, NintendoSDK_movie, as in Metroid Dread) and `sdk`. Plays on the iPhone; 60 fps (30 on the Switch) through the host's frame step. Started from the NSP script's provisional profile.
 

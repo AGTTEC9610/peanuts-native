@@ -1,4 +1,5 @@
 # GrimGrimoire OnceMore (`0100189018E56000`)
+<!-- games table row: build=1.0.0 | sdk=13.3.0 | engine=Vanillaware's own, CRIWARE | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

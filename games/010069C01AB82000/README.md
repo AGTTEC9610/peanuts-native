@@ -1,4 +1,5 @@
 # SHIN MEGAMI TENSEI V: Vengeance (`010069C01AB82000`)
+<!-- games table row: sdk=15.3.2 | engine=Unreal Engine 4.27 -->
 
 Update 1.0.3 (v196608) over the base cartridge dump. Atlus, Unreal Engine 4.27 (`++UE4+Release-4.27`), SDK 15.3.2, NVN, CRIWARE. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`; the SDK and movie builds are the same as Paper Mario: The Thousand-Year Door 1.0.1.
 

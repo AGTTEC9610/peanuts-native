@@ -1,4 +1,5 @@
 # Steven Universe: Unleash the Light (`0100599012F08000`)
+<!-- games table row: sdk=14.3.0 | engine=Unity 2020.3.35f1 IL2CPP, FMOD -->
 
 Update v131072 over the base game (the NACP's display version is 4.0.2), SDK 14.3.0. **Unity 2020.3.35f1** (IL2CPP), rendering with **NVN**, FMOD for sound. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`.
 

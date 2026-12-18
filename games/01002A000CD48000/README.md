@@ -1,4 +1,5 @@
 # Resident Evil 6 (`01002A000CD48000`)
+<!-- games table row: sdk=6.5.0 | engine=Capcom MT Framework | comment=PEANUTS(upstream-candidate) -->
 
 <!-- PEANUTS: Resident Evil 6 profile note -->
 

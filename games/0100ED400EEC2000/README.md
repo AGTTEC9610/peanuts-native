@@ -1,4 +1,5 @@
 # Story of Seasons: Friends of Mineral Town
+<!-- games table row: sdk=8.2.0 | engine=Marvelous engine, NintendoWare audio -->
 
 Switch update 1.0.5, SDK 8.2.0, Marvelous engine with NintendoWare audio and NVN graphics. The executable loads `main` and `sdk`.
 

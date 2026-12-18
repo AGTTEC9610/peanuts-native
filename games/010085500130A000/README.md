@@ -1,4 +1,5 @@
 # LEGO CITY UNDERCOVER (`010085500130A000`)
+<!-- games table row: sdk=1.3.1 | engine=TT Games' engine (Nu2) | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

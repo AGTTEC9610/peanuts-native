@@ -1,4 +1,5 @@
 # My Time at Sandrock (`0100B63016916000`)
+<!-- games table row: build=1.4.2.0 (provisional, packed on a PC, not run on a device) | sdk=16.2.0 | engine=Unity 2021.3.26f1 IL2CPP, Wwise | comment=PEANUTS: Peanuts-only profile, provisional -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

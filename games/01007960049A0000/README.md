@@ -1,4 +1,5 @@
 # Bayonetta 2 (`01007960049A0000`)
+<!-- games table row: sdk=3.6.0 | engine=PlatinumGames' engine (Wii U form) -->
 
 Update 1.2 (`v131072`) over the base game, SDK 3.6.0 (no other game's `sdk` build), the oldest SDK until [OCTOPATH TRAVELER](../010057D006492000/README.md)'s 3.5.1. PlatinumGames' own engine in its Wii U form (not [Bayonetta 3](../01004A4010FEA000/README.md)'s) on NVN. Modules `main`, `subsdk0` (NVN's GLSLC: `main` imports `glslcCompile` but did not call it on the route below) and `sdk`. Wwise sound through two 6-channel `AudioOut`s; CRI's file system (CPK) and Sofdec movies (USM), both decoded by the game's own code. Plays on the iPhone (IPA 12.5 GB). [Bayonetta](../010076F0049A2000/README.md) runs on the same `sdk` and `subsdk0` builds.
 

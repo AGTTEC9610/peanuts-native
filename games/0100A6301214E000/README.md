@@ -1,4 +1,5 @@
 # Fire Emblem Engage (`0100A6301214E000`)
+<!-- games table row: sdk=12.3.7 | engine=Unity 2020.3.18f1 IL2CPP, Wwise -->
 
 Update 2.0.0 (v327680) over the base game, SDK 12.3.7. Unity 2020.3.18f1 IL2CPP with Wwise, on NVN. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`. Plays on the iPhone; 60 fps with 2.0.0 (30 on the Switch) through the game's own 60 fps path. The README lists its IPA at about 15 GB.
 

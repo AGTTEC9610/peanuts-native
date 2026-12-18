@@ -1,5 +1,6 @@
 <!-- PEANUTS: adapted from nxnative's Brothership profile at 2f959ed. -->
 # Mario & Luigi: Brothership (`01006D0017F7A000`)
+<!-- games table row: build=1.0.1 (Android unverified) | sdk=12.3.2 | engine=Unreal Engine 4.27 | comment=PEANUTS: Android profile -->
 
 ## Status
 

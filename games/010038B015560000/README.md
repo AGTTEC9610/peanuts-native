@@ -1,4 +1,5 @@
 # FINAL FANTASY TACTICS - The Ivalice Chronicles (`010038B015560000`)
+<!-- games table row: build=1.4.0 | sdk=19.3.9 | engine=Square Enix's engine -->
 
 Update 1.4.0 (v393216; 1.5.0, v458752, is registered too) over the base game, SDK 19.3.9 (its `sdk` is byte-identical to Hades II's, [0100A00019DE0000](../0100A00019DE0000/README.md)). Square Enix's engine on NVN: `main` imports only `nvnBootstrapLoader`, and the bundled OpenGL driver (`subsdk0`, NintendoSDK_OpenGL) is not loaded, as `main` takes nothing from it the host does not supply. Modules `main` and `sdk`. Files are loose in `resources/` and `resources_nx/` (textures `.tex`, models, CRI ADX audio, CRI USM movies decoded by the game's own CRI Mana on the CPU); CRI Mana movies and ADX audio run in the game's own code. Playable on an iPhone.
 

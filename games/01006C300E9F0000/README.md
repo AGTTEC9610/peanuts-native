@@ -1,4 +1,5 @@
 # DRAGON QUEST XI S: Echoes of an Elusive Age – Definitive Edition (`01006C300E9F0000`)
+<!-- games table row: sdk=7.3.2 | engine=Unreal Engine 4.18 -->
 
 Update 1.0.4 (v262144) over the base game, SDK 7.3.2. Square Enix, Unreal Engine 4.18 (legacy version 4 paks, LZ5-compressed) on NVN, with Square Enix's own sound driver (`SQEX::Sd`, "SEAD") on the audio renderer. Modules `main`, `subsdk0` (the movie module, driven by Unreal's Switch movie player: WebM, VP9 with two 6-channel Vorbis tracks) and `sdk`; the `sdk` is the same build as Super Mario Odyssey 1.4.1's ([0100000000010000](../0100000000010000/README.md)), and Raging Loop ([010020400E1C2000](../010020400E1C2000/README.md)) runs this game's `sdk` and `subsdk0` builds. Plays on the iPhone; 60 fps (30 on the Switch) by the host's writes of Unreal's frame limits.
 

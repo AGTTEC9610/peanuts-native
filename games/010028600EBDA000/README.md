@@ -1,4 +1,5 @@
 # Super Mario 3D World + Bowser's Fury (`010028600EBDA000`)
+<!-- games table row: sdk=10.4.0 | engine=Nintendo EPD (sead / agl, NintendoWare) -->
 
 Update 1.2.2 (v262144) over the base game, SDK 10.4.0. Nintendo EPD's engine (sead / agl, NintendoWare G3d / Ui2d / Vfx / Atk), a Wii U port, on NVN API 53. Modules `main` and `sdk`. Plays on the iPhone. The README lists its IPA at about 3 GB.
 

@@ -1,4 +1,5 @@
 # Kirby Star Allies (`01007E3006DDA000`)
+<!-- games table row: sdk=4.4.1 | engine=HAL Laboratory's engine (NintendoWare) | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

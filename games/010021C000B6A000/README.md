@@ -1,4 +1,5 @@
 # The Binding of Isaac: Afterbirth+ (`010021C000B6A000`)
+<!-- games table row: sdk=13.3.5 | engine=Nicalis' KAGE engine, shaders compiled at run time (GLSLC) | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: Peanuts-only profile (Banana Native has none for this title) -->
 

@@ -1,4 +1,5 @@
 # MotoGP 25
+<!-- games table row: build=1.0.4 (`v262144`) | sdk=18 | engine=Unreal Engine 5 | comment=PEANUTS: Switch 1; observed on Android on one device with one custom driver -->
 
 <!-- PEANUTS: profile from Android device runs; the BC alias fix is in #824. -->
 

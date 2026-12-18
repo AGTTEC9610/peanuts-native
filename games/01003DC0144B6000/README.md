@@ -1,4 +1,5 @@
 # Outer Wilds (`01003DC0144B6000`)
+<!-- games table row: sdk=14.3.0 | engine=Unity 2019.4.40f1 IL2CPP, FMOD -->
 
 Updates 1.1.14 (v65536) and 1.1.15.1027 (v327680) over the base game, SDK 14.3.0 (the same `sdk` build as the Batman: Arkham games'). Mobius Digital's Unity 2019.4.40f1 (IL2CPP) with FMOD, on NVN. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`.
 

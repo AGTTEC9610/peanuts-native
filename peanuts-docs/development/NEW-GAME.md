@@ -116,9 +116,9 @@ mkdir games/<TITLE ID> && cp "$P"/*.tsv games/<TITLE ID>/
 Then:
 
 - In `game.tsv`, set `name` (the game's name), `ipa`, the `build` row's display version (the `?` after `v<version>`) and `shader_note`. Replace the header comments with what the profile is. Leave the shader keys and the tables as the tools wrote them: their bytes are in the shader library's stamp.
-- Write the note, `games/<TITLE ID>/README.md`: Status, Tested on, Builds and Open, then shaders, memory and what was found on this game. Add its row to the games table in `games/README.md`.
+- Write the note, `games/<TITLE ID>/README.md`: Status, Tested on, Builds and Open, then shaders, memory and what was found on this game. Under its title, the line `<!-- games table row: sdk=<SDK> | engine=<engine> -->` gives the game's row in the games table ([games/README.md](../../games/README.md#games)); do not edit the table, `scripts/games_table.py` writes it.
 - Write its smoke route, `games/<TITLE ID>/smoke.tsv`, from your run in [step 7](#7-test-on-the-device): the save it starts from, the presses that reach play, and the frame the game has presented by a given second ([The smoke route](profile-rules.md#the-smoke-route)), or a video of the run with its log for the maintainers to write it from.
-- Check: `python packer/tests/test_docs.py` (every profile has a note and a row) and `bash scripts/check-profiles.sh`. Once the profile is committed, `python scripts/pr_ready.py` checks every rule a new profile meets ([The profile rules](profile-rules.md)) and says how to fix what it finds.
+- Check: `python packer/tests/test_docs.py` (every profile has a note with its games table row line) and `bash scripts/check-profiles.sh`. Once the profile is committed, `python scripts/pr_ready.py` checks every rule a new profile meets ([The profile rules](profile-rules.md)) and says how to fix what it finds.
 - A key that makes the game work rather than better is a core problem. The ledger in `packer/docs_patches.py` marks most of them
   `goal: host` (for example `core_preempt`). `gpu_timestamps segment` is the host's default, so a new profile needs no row for it. Keep the key in your profile
   for now, and open a "Core fix request" issue if none exists for it yet (ARCHITECTURE.md). `tex_flush_upload` and `tex_dirty_upload` are not

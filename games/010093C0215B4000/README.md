@@ -1,4 +1,5 @@
 # The Hundred Line -Last Defense Academy- (`010093C0215B4000`)
+<!-- games table row: build=1.2.1 (plays: title, story and the first battle on a Retroid Pocket Nova, Turnip T30) | sdk=18.3.2 | engine=Media.Vision's engine (MVGL archives), CRIWARE | comment=PEANUTS: a profile of this fork, packed on a PC, checked on one device only -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

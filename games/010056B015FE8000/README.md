@@ -1,4 +1,5 @@
 # NieR:Automata The End of YoRHa Edition (`010056B015FE8000`)
+<!-- games table row: build=1.0.2, 1.0.3 | sdk=12.3.9 | engine=PlatinumGames' engine -->
 
 Update 1.0.3 (v131072) over the base cartridge dump; update 1.0.2 (v65536) is registered too ([Update 1.0.2](#update-102)). PlatinumGames' engine, SDK 12.3.9, NVN, CRI CPK archives and Sofdec USM movies, Wwise audio through `AudioOut`. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`. Mac and iPhone gameplay have been tested; platform-specific performance and integration results are recorded below.
 

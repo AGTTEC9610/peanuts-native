@@ -1,4 +1,5 @@
 # Persona 5 Royal (`01005CA01580E000`)
+<!-- games table row: sdk=13.3.2 | engine=Atlus GFD / Needle (CRI middleware) -->
 
 Update 1.0.2 (`v65536`) over the base game, SDK 13.3.2. Atlus GFD / Needle on NVN, with CRI middleware. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`.
 

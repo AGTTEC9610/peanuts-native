@@ -1,4 +1,5 @@
 # Europa (`0100C8E01DD16000`)
+<!-- games table row: sdk=17.5.3 | engine=Unreal Engine 4.26 / 4.27 | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: Peanuts-only profile (Banana Native has none for this title) -->
 

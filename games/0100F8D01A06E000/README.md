@@ -1,4 +1,5 @@
 # ASTLIBRA Revision (`0100F8D01A06E000`)
+<!-- games table row: sdk=16.2.0 | engine=KEIZO's own engine | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

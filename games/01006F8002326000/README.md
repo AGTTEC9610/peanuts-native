@@ -1,4 +1,5 @@
 # Animal Crossing: New Horizons (`01006F8002326000`)
+<!-- games table row: sdk=20.5.4 | engine=Nintendo EPD (sead / agl / gsys) -->
 
 Update 3.0.3 (v2228224) over the base game, with the Happy Home Paradise add-on mounted. SDK 20.5.4. Nintendo EPD's own engine (code name Park; sead / agl / gsys, NintendoWare G3d / Ui2d / Vfx2 / Atk / Font, Havok, Pia and NEX for local and online play) on NVN. Modules `main`, `subsdk0` (the SDK's movie library) and `sdk`. Plays on the iPhone; 30 fps, as on the Switch.
 

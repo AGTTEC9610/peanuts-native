@@ -1,4 +1,5 @@
 # Dead Cells (`0100646009FBE000`)
+<!-- games table row: sdk=13.3.5 | engine=Heaps / HashLink (HL/C) -->
 
 Update 1.25.0 (v3014656; the title shows version 35, "The End Is Near") over the base game, SDK 13.3.5. Motion Twin's game on Heaps and HashLink, its Haxe code compiled to C (HL/C) in `main`, with its own NVN driver (`nx.nvn.NvnDriver`) on NVN 55.15. Modules `main`, `subsdk0` (GLSLC) and `sdk`. The five DLC NSPs are licences only. It runs on the Mac at 60 fps with sound and saves. An unsigned IPA has not been built; iOS is untested.
 

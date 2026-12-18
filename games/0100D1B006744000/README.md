@@ -1,4 +1,5 @@
 # Crash Bandicoot N. Sane Trilogy (`0100D1B006744000`)
+<!-- games table row: build=1.0.0 | sdk=3.5.3 | engine=Vicarious Visions' Alchemy engine (GLSLC), Havok, FMOD, Bink 2 | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

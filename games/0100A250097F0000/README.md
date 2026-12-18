@@ -1,5 +1,6 @@
 <!-- PEANUTS begin: Android bring-up profile. -->
 # DRAGON BALL FIGHTERZ
+<!-- games table row: name=DRAGON BALL FIGHTERZ | build=1.0.0 (base), v1703936 (1.33) | sdk=4, 4.5.0 | engine=Unreal Engine 4.18 / 4.19 (RED) | comment=PEANUTS: Android bring-up -->
 
 ## Status
 

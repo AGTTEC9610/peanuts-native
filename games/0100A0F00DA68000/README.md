@@ -1,4 +1,5 @@
 # Monster Sanctuary (`0100A0F00DA68000`)
+<!-- games table row: build=2.1.0 (provisional, packed on a PC, not run on a device) | sdk=9.4.1 | engine=Unity 2018.4.23f1 IL2CPP, FMOD | comment=PEANUTS: Peanuts-only profile, provisional -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

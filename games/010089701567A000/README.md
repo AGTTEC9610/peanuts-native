@@ -1,5 +1,6 @@
 <!-- PEANUTS: new profile, provisional -->
 # PICROSS S GENESIS & Master System edition (`010089701567A000`)
+<!-- games table row: name=PICROSS S GENESIS & Master System edition | sdk=10.4.1 | engine=Unity 2019.4.8f1 IL2CPP | comment=PEANUTS: Peanuts-only profile, provisional -->
 
 Update 1.1.0 (`v65536`), SDK 10.4.1. **Unity 2019.4.8f1** (IL2CPP), rendering with **NVN**, 64-bit. Modules `main`, `subsdk0` and `sdk`. The other PICROSS S profiles share the engine and most of them the same `sdk` build (SDK 13.3.2, `357efc19…`).
 

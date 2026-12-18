@@ -1,4 +1,5 @@
 # Pokémon Legends: Z-A (`0100F43008C44000`)
+<!-- games table row: sdk=19.3.11 | engine=Game Freak's Trinity engine | graphics=NVN · [AYN Thor](#peanuts-native-on-android) | comment=PEANUTS -->
 
 Update 2.0.2 (v393216) over the base game, SDK 19.3.11 (NVN 55). Game Freak's Trinity engine with Havok 2022.2 on NVN. Modules `main` and `sdk`. Started from the provisional profile the NSP script wrote from its survey (`games/profile_guess.py`). Playable on the iPhone at 30 fps with a memory footprint of about 2 GB; on the Mac brought up through the language select, character creation, the opening and the first minutes of play in Lumiose City at a steady 30 fps.
 

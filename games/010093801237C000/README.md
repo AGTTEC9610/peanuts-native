@@ -1,4 +1,5 @@
 # Metroid Dread (`010093801237C000`)
+<!-- games table row: sdk=11.4.3 | engine=MercurySteam's engine -->
 
 Update 2.1.0 (v327680) over the base game, SDK 11.4.3. MercurySteam's own engine on NVN; scripts are Lua 5.1 bytecode (`.lc`), audio is NintendoWare Atk. Modules `main`, `subsdk0` (NintendoSDK_movie 11.4.3) and `sdk`; `subsdk0` and `sdk` are the builds 13 Sentinels: Aegis Rim ships ([01003FC01670C000](../01003FC01670C000/README.md)), and the `sdk` is also Monster Hunter Rise's and Big Brain Academy's. Plays on the iPhone; gameplay at 60 fps, cutscenes at 30, as on the Switch.
 

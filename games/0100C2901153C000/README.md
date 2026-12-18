@@ -1,4 +1,5 @@
 # Yoru, Tomosu (`0100C2901153C000`)
+<!-- games table row: build=v0 (base, Japanese release) | sdk=9.5.0 | engine=Nippon Ichi Software's engine on nn::gfx (NintendoWare Atk / Font) -->
 
 Base game v0 (the Japanese release, 夜、灯す; no update), SDK 9.5.0. Nippon Ichi Software's own adventure engine, rendering with **NVN** through nn::gfx, which is linked into `main`. NintendoWare plays the sound (Atk: one `.bfsar` and 4,703 `.bfstm` streams) and draws the text (Font); the sprites are SpriteStudio projects (`.ssbp`). Modules `main` and `sdk`.
 

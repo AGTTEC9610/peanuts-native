@@ -1,4 +1,5 @@
 # BioShock Infinite: The Complete Edition (`0100D560102C8000`)
+<!-- games table row: sdk=9.3.1 | engine=Unreal Engine 3 (Irrational / Virtuos), Wwise, Bink 2 -->
 
 Update 1.0.1 (`v65536`) over the base game (`v0`). Nintendo SDK 9.3.1, Unreal Engine 3 (Irrational Games / Virtuos) on NVN, with Wwise audio (`audren`) and Bink 2 movies (`.bik`). Modules `main` and `sdk`.
 

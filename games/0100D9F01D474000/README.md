@@ -1,4 +1,5 @@
 # Rhythm Heaven Groove (`0100D9F01D474000`)
+<!-- games table row: sdk=21.4.0 | engine=Nintendo's own 2D engine -->
 
 Base game 1.0.0 (v0), SDK 21.4.0, the newest SDK so far. Nintendo's own 2D engine on NVN; audio is the SDK's AudioRenderer (`sound/sm/**/*.cwv`). Modules `main` and `sdk`. Plays on the iPhone, handheld with Boost.
 

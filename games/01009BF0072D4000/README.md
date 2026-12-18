@@ -1,4 +1,5 @@
 # Captain Toad: Treasure Tracker (`01009BF0072D4000`)
+<!-- games table row: sdk=8.2.0 | engine=Nintendo EPD Tokyo (`al` over sead / agl) -->
 
 Update 1.4.2 (v393216) over the base game, SDK 8.2.0. Nintendo EPD Tokyo's engine (the `al` library over sead / agl, as Super Mario 3D World and Super Mario Odyssey; NintendoWare G3d / Ui2d / Vfx / Atk), on NVN. Modules `main` and `sdk`; the `sdk` is the build Link's Awakening 1.1.0 runs ([01006BB00C6F0000](../01006BB00C6F0000/README.md)). `main` exports its symbols (48,804 defined), so `sdis.py --find` names most functions. Brought up with no host change; plays on the Mac and on the iPhone. The README lists its IPA at about 2 GB.
 

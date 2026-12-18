@@ -1,4 +1,5 @@
 # STORY OF SEASONS: Grand Bazaar (`0100DAE01E4C8000`)
+<!-- games table row: sdk=18.3.5 | engine=Unity 2020.3 IL2CPP | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

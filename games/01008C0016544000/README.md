@@ -1,4 +1,5 @@
 # Sea of Stars (`01008C0016544000`)
+<!-- games table row: build=1.0.45861 / 2.0.59001 / 3.0.60151 | sdk=16.2.0 | engine=Unity 2021.3.25f1 IL2CPP | comment=PEANUTS: added v0 and v983040 -->
 
 Update 2.0.59001 (v786432) over the base game, SDK 16.2.0. Unity 2021.3.25f1 IL2CPP with Wwise on NVN. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`; the `sdk` is the build of Super Mario Bros. Wonder 1.0.0 / 1.0.1 ([010015100B514000](../010015100B514000/README.md)). The DLC NSP is a licence only. Plays on the Mac at 60 fps, as on the Switch: the logos, the title, a new game (leader and difficulty choice), the Great Archives framing, the Mooncradle prologue's dialogue, walking, climbing and its scene changes, saving and continuing. An unsigned IPA is built; iOS is untested.
 

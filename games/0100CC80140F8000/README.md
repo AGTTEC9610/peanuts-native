@@ -1,4 +1,5 @@
 # TRIANGLE STRATEGY (`0100CC80140F8000`)
+<!-- games table row: sdk=12.3.2 | engine=Unreal Engine 4.27 -->
 
 Update 1.1.1 (v262144) over the base game, SDK 12.3.2 (the same `sdk` and movie builds as OCTOPATH TRAVELER II). Square Enix / Artdink, Unreal Engine 4.27.0 (`SDK MW+EpicGames+UnrealEngine-4_27_0`): everything in one pak (`Newera/Content/Paks/Newera-Switch.pak`, 5.85 GB), NVN, PhysX, CRIWARE sound (a 6-channel AudioOut beside the audio renderer), the title's background movies through the SDK's movie module. Modules `main`, `subsdk0` (the movie module) and `sdk`. 60 fps (30 on the Switch) by the host's write of Unreal's present interval.
 

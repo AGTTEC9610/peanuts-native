@@ -1,4 +1,5 @@
 # Iconoclasts (`0100BC60099FE000`)
+<!-- games table row: sdk=5.3.0 | engine=Konjak's own engine -->
 
 Update 1.15p (v65536) over the base game, SDK 5.3.0, NVN 53.209. Konjak's own engine; modules `main` and `sdk`. The profile is nxnative's Mac profile for this update, brought to Peanuts with Android keys only (no `.metallib` in `zip_store`, no Mac pipeline manifest). Only this update is registered.
 

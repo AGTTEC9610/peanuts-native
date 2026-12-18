@@ -1,4 +1,5 @@
 # ASTRAL CHAIN (`01007300020FA000`)
+<!-- games table row: sdk=6.4.0 | engine=PlatinumGames' engine -->
 
 Update 1.0.1 (v65536) over the base game. PlatinumGames' engine, SDK 6.4.0, NVN, Wwise audio through `AudioOut`; modules `main` and `sdk`. The 1.0.1 profile enables a 60 fps gameplay target with corrected game timing; fixed-step cinematics retain 30 fps. Mac testing completes motorcycle combat and reaches the first on-foot checkpoint. An unsigned IPA builds; iPhone testing is pending.
 

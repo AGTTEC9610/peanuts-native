@@ -1,4 +1,5 @@
 # TUNIC (`0100DA801624E000`)
+<!-- games table row: sdk=14.3.0 | engine=Unity 2020.3.36f1 IL2CPP, FMOD -->
 
 Update 1.0.3 (v196608) over the base game, SDK 14.3.0, NVN. Andrew Shouldice's game (published by Finji) on Unity 2020.3.36f1 IL2CPP with FMOD; modules `main`, `subsdk0` (the SDK's movie library) and `sdk`. The profile is nxnative's (`seedds/nxnative`, `games/0100DA801624E000/`), where the game plays on the Mac; here it has no `.metallib` in `zip_store` and Android's frame-rate keys instead of `fps_target` ([Tested on Android](#tested-on-android), Frame rate). Only this update is registered.
 

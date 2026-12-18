@@ -1,4 +1,5 @@
 # Ori and the Will of the Wisps (`01008DD013200000`)
+<!-- games table row: sdk=9.4.0 | engine=Unity 2018.4.24f1 IL2CPP | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: Peanuts-only profile (Banana Native has none for this title) -->
 

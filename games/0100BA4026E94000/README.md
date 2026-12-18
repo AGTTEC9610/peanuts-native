@@ -1,4 +1,5 @@
 # Castlevania: Belmont's Curse (`0100BA4026E94000`)
+<!-- games table row: sdk=19.3.16 | engine=Unity 2022.3.62f2 IL2CPP, FMOD -->
 
 Update 1.1.0 (v65536) over the base game, SDK 19.3.16. Unity 2022.3.62f2 IL2CPP with FMOD (one AudioOut) on NVN. Modules `main`, `subsdk0` (the SDK's movie library, for the opening movie) and `sdk`. Plays on the Mac: the first-run screens, the title, a new game, the opening movie, the dock dialogue, then Paris Streets and the sewer behind it: walking, jumping, attacks, an enemy killed, damage, healing, a death and respawn, and a save loaded after a restart. No game-specific rewriter cut and no host change of its own. iPhone and iPad validation remains open.
 

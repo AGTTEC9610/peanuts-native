@@ -1,6 +1,6 @@
 # The game lane
 
-A pull request that changes one game's files and nothing else (its folder, its kit notes, its row in the games table, and the patches index
+A pull request that changes one game's files and nothing else (its folder, its kit notes, and the patches index
 `docs_patches.py` writes) is in the game lane, `scripts/game_lane.py`:
 
 - It gets the label `game-lane`, and a comment asks the GitHub accounts named in the game's kit notes to review it. Open it with the game form:

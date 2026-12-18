@@ -1,4 +1,5 @@
 # The Legend of Zelda: Breath of the Wild (`01007EF00011E000`)
+<!-- games table row: build=1.9.0 | sdk=20.5.22 | engine=Nintendo EPD (sead / agl / gsys / ksys, Havok) -->
 
 Update 1.9.0 (v1114112) over the base game, SDK 20.5.22. Nintendo EPD's engine (sead / agl / gsys / ksys, NintendoWare G3d / Ui2d / Vfx / Atk, Havok) on NVN. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`; `subsdk0` and `sdk` are the builds Tears of the Kingdom 1.4.3 runs ([0100F2C0115B6000](../0100F2C0115B6000/README.md)). Plays on the iPhone; 60 fps (30 on the Switch) through the host's frame step. The README lists its IPA at about 16 GB.
 

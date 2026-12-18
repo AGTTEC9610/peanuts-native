@@ -1,4 +1,5 @@
 # Katamari Damacy REROLL
+<!-- games table row: sdk=5.4.0 | engine=Unity 2018.1.2f1 IL2CPP -->
 
 Switch update 1.2, SDK 5.4.0, Unity 2018.1.2f1 IL2CPP and NVN graphics. Modules: `main`, `subsdk0` and `sdk`.
 

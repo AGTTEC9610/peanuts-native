@@ -1,4 +1,5 @@
 # Master Detective Archives: RAIN CODE (`0100149019460000`)
+<!-- games table row: sdk=14.3.0 | engine=Unreal Engine 4 | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: Peanuts-only profile (Banana Native has none for this title) -->
 

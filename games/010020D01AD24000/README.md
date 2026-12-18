@@ -1,4 +1,5 @@
 # ANIMAL WELL (`010020D01AD24000`)
+<!-- games table row: sdk=20.5.7 | engine=its own (not named) -->
 
 Update 1.0.10 (v655360), SDK 20.5.7, on NVN (46 BNSH shaders). Modules `main` and `sdk`. All its assets, the shaders among them, are embedded in `main`: the program has no RomFS. The standard host and rewriter run this build with no game-specific fix: no shader overrides, rewriter cuts or host changes. Only this update is registered in the profile. The unsigned IPA is confirmed playable on the iPhone.
 

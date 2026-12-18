@@ -1,4 +1,5 @@
 # The Legend of Zelda: Echoes of Wisdom (`01008CF01BAAC000`)
+<!-- games table row: sdk=20.5.1 | engine=NintendoWare (G3d / Ui2d / Vfx) -->
 
 Update 1.1.0 (v196608) over the base game, SDK 20.5.1, NintendoWare G3d / Ui2d / Vfx / Atk / Font on NVN. Modules `main`, `subsdk0` (GLSLC), `subsdk1` (NintendoSDK_movie) and `sdk`.
 

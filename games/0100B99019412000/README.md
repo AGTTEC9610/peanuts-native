@@ -1,4 +1,5 @@
 # Mario vs. Donkey Kong (`0100B99019412000`)
+<!-- games table row: build=1.0.1 (cartridge base) | sdk=15.3.0 | engine=Nintendo (sead / agl / gsys) -->
 
 Update 1.0.1 (v65536) over the cartridge base game (an .xci), SDK 15.3.0. Nintendo's sead / agl / gsys engine (`ainb` AI scripts, `bgyml` parameters) on NVN. Modules `main`, `subsdk0` (the SDK's movie library, NintendoSDK_movie 15.3.0: `movie::Extractor` and `movie::Decoder`) and `sdk`. Plays on the iPhone (IPA 1.6 GB); 60 fps.
 

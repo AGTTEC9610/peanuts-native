@@ -1,5 +1,6 @@
 <!-- PEANUTS: new profile, provisional -->
 # FINAL FANTASY XII THE ZODIAC AGE (`0100EB100AB42000`)
+<!-- games table row: sdk=6.4.0 | engine=PhyreEngine (Virtuos) -->
 
 Provisional profile, generated on 2026-11-24 by `scripts/build_ipa_from_nsp.py` from the survey of the user's
 `.nup` (base `0100EB100AB42000` v0 plus update `0100EB100AB42800` v65536, 265 files, 25.21 GiB). Square Enix's

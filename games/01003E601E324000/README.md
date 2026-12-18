@@ -1,4 +1,5 @@
 # DRAGON QUEST III HD-2D Remake (`01003E601E324000`)
+<!-- games table row: sdk=16.2.6 | engine=Unreal Engine 4.27 -->
 
 Update 1.1.2 (v262144) over the base game, SDK 16.2.6. Square Enix, Unreal Engine 4.27.2 (`SDK MW+EpicGames+UnrealEngine-4_27_2` in `main`): everything in one pak whose index is encrypted, NVN, CRIWARE sound (a 6-channel AudioOut beside the audio renderer) and Sofdec movies (`.usm`, decoded on CRI Mana's own threads). Modules `main`, `subsdk0` (`NintendoSDK_movie`, which `main` imports from) and `sdk`. 60 fps (30 on the Switch) by the host's write of Unreal's present interval.
 

@@ -1,4 +1,5 @@
 # Once Upon a Katamari
+<!-- games table row: sdk=19.3.3 | engine=Unity 6000.0.30f1 IL2CPP, CRIWARE -->
 
 Switch update 2.0.2, SDK 19.3.3, Unity 6000.0.30f1 IL2CPP, CRIWARE and NVN graphics. Modules: `main`, `subsdk0` and `sdk`.
 

@@ -1,4 +1,5 @@
 # Fire Emblem: Three Houses (`010055D009F78000`)
+<!-- games table row: sdk=6.5.0 | engine=Koei Tecmo's KTGL -->
 
 Update 1.2.0 (v327680) over the base game, SDK 6.5.0. Koei Tecmo's older KTGL engine on NVN (the game is co-developed with Intelligent Systems). Modules `main`, `subsdk0` (GLSLC, NVN's runtime shader compiler), `subsdk1` (the movie library, NintendoSDK_movie) and `sdk`. Plays on the iPhone; 60 fps (30 on the Switch) through rewriter cuts on 1.2.0 `main`.
 

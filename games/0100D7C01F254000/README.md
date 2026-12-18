@@ -1,4 +1,5 @@
 # DRAGON QUEST I & II HD-2D Remake (`0100D7C01F254000`)
+<!-- games table row: sdk=18.3.2 | engine=Unreal Engine 4.27.2 -->
 
 Update 1.0.2 (v131072), SDK 18.3.2. Square Enix / Artdink, Unreal Engine 4.27.2, NVN, CRIWARE sound and Sofdec movies. Modules `main`, `subsdk0` (`NintendoSDK_movie`) and `sdk`.
 

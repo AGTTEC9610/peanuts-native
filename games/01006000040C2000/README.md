@@ -1,4 +1,5 @@
 # Yoshi's Crafted World (`01006000040C2000`)
+<!-- games table row: sdk=4.4.1 | engine=Unreal Engine 4.18 era (Good-Feel) -->
 
 Update 1.0.1 (v65536) over the base game, SDK 4.4.1. Good-Feel's game on Unreal Engine 4.18 era (project `PJ033`, one `PJ033-Switch.pak`) with Nintendo's NVN RHI. Modules `main` and `sdk`. GMalloc is a FMallocBinned on the process heap (at `0x70f5004000`; the libc StandardAllocator is at `0x70f5000000`).
 

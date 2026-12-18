@@ -1,4 +1,5 @@
 # Doraemon Story of Seasons - Friends of the Great Kingdom
+<!-- games table row: sdk=13.3.5 | engine=Unity 2020.3.33f1 IL2CPP -->
 
 Switch update 1.3.0, SDK 13.3.5, Unity 2020.3.33f1 IL2CPP and NVN graphics. Modules: `main`, `subsdk0` and `sdk`.
 

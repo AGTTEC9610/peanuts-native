@@ -1,4 +1,5 @@
 # Doraemon Story of Seasons
+<!-- games table row: sdk=5.5.0 | engine=Unity 2017.4.10f1 IL2CPP -->
 
 Switch update 1.1.0, SDK 5.5.0, Unity 2017.4.10f1 IL2CPP and NVN graphics. Modules: `main`, `subsdk0` and `sdk`.
 

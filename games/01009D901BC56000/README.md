@@ -1,4 +1,5 @@
 # Donkey Kong Country Returns HD (`01009D901BC56000`)
+<!-- games table row: sdk=18.3.5 | engine=Unity 6000.0.28f1 IL2CPP -->
 
 Update 1.1.0 (v65536) over the base game, SDK 18.3.5. Unity 6000.0.28f1 IL2CPP with FMOD on NVN. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`; the SDK and movie module are the builds used by [Monster Train 2](../010051701FB46000/README.md) and [Super Mario Galaxy](../010099C022B96000/README.md). The base game is not registered or tested.
 

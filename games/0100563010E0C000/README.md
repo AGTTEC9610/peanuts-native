@@ -1,6 +1,7 @@
 <!-- PEANUTS: profile added in Peanuts Native -->
 
 # WarioWare: Get It Together! (`0100563010E0C000`)
+<!-- games table row: build=1.0.0 | sdk=10.4.1 | engine=NintendoWare Bezel Engine 1.50 | comment=PEANUTS: Peanuts-only profile; plays on an AYN Thor (Turnip) -->
 
 Base game 1.0.0 (v0) only; no update is in the profile. SDK 10.4.1, NintendoWare Bezel Engine 1.50 on NVN, the same engine as [Big Brain Academy: Brain vs. Brain](../0100620012D6E000/README.md). Modules `main`, `subsdk0` (GLSLC), `subsdk1` (the movie module) and `sdk`.
 

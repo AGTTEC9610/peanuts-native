@@ -1,4 +1,5 @@
 # Teenage Mutant Ninja Turtles: Shredder's Revenge (`0100BB8017F24000`)
+<!-- games table row: build=1.0.0 | sdk=13.3.2 | engine=MonoGame (C# → C++ by BRUTE), ParisEngine | comment=PEANUTS: boots, draws and holds 60 fps on an Adreno 830v1 phone (Turnip); 12 of its 17 shaders come from a device save until its .zxnb container is read -->
 
 Switch base cart v0, SDK 13.3.2, NVN. Modules `main`, `subsdk0` (NintendoSDK_movie), `subsdk1`, `sdk`. MonoGame for the Switch: the
 game's C# compiled to C++ by Sickhead's BRUTE (`F:/TMNTV/Extern/MonoGame/Switch/Brute/...`) inside a `ParisEngine` C++ layer. RomFS

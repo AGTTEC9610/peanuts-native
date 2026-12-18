@@ -1,4 +1,5 @@
 # INSIDE (`0100D2D009028000`)
+<!-- games table row: build=1.0.3 (and 1.0.0) | sdk=3.5.2 | engine=Unity IL2CPP -->
 
 Base 1.0.0 (v0) and update 1.0.3 (v196608); the shader tables are built against 1.0.3. SDK 3.5.2. Unity (IL2CPP), NVN graphics. Modules `main`, `subsdk0` and `sdk`.
 

@@ -1,4 +1,5 @@
 # OCTOPATH TRAVELER II (`0100A3501946E000`)
+<!-- games table row: sdk=12.3.2 | engine=Unreal Engine 4.27 -->
 
 Update 1.1.1 (v131072) over the base game, SDK 12.3.2 (its own `sdk` build). Square Enix / Acquire, Unreal Engine 4.27 (`++UE4+Release-4.27`): everything in one pak with the shaders inline in the cooked packages, NVN, PhysX, CRIWARE (ADX2 sound through a 6-channel AudioOut, USM movies). Modules `main`, `subsdk0` (the movie module) and `sdk`. 60 fps (30 on the Switch) by the host's writes of Unreal's frame limits.
 

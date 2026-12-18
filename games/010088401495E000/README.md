@@ -1,5 +1,6 @@
 <!-- PEANUTS: a Peanuts Native profile (Banana Native has none for this title) -->
 # THE HOUSE OF THE DEAD: Remake (`010088401495E000`)
+<!-- games table row: build=1.1.0 | sdk=13.3.2 | engine=Unity 2020.3.25f1 IL2CPP, FMOD | comment=PEANUTS: Peanuts-only profile -->
 
 Update 1.1.0 (`v131072`) over the base game (`v0`, 1.0.0). SDK 13.3.2, Unity 2020.3.25f1 IL2CPP with FMOD and Addressables on NVN. Modules `main`, `subsdk0` (`NintendoSDK_movie`) and `sdk`.
 

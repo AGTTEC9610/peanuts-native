@@ -1,4 +1,5 @@
 # Borderlands 3 Ultimate Edition (`01009970122E4000`)
+<!-- games table row: sdk=16.2.3 | engine=Unreal Engine 4.20 (Gearbox / Saber / Fractured Byte), Havok, Wwise, Bink 2 | comment=PEANUTS: Peanuts-only profile -->
 
 Update 1.0.3 (`v196608`, Switch build `2023.11.10_1.8.3413400_Shipping`); Unreal Engine 4.20 (Gearbox Software / Saber / Fractured Byte), NVN, SDK 16.2.3, Havok, Wwise, Bink 2.
 

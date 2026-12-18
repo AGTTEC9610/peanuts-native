@@ -1,4 +1,5 @@
 # 13 Sentinels: Aegis Rim (`01003FC01670C000`)
+<!-- games table row: sdk=11.4.3 | engine=Vanillaware's engine -->
 
 Update 1.10 (v65536) over the base game, SDK 11.4.3. Vanillaware's own engine on NVN. Modules `main`, `subsdk0` (NintendoSDK_movie 11.4.3) and `sdk`; `sdk` and `subsdk0` are byte-identical to Metroid Dread's ([010093801237C000](../010093801237C000/README.md)). Playable on the iPhone; on the Mac a new game gets through the prologue into the first battle.
 

@@ -1,4 +1,5 @@
 # NBA 2K26 (`0100CBF022E18000`)
+<!-- games table row: build=1.03 / 1.10 | sdk=19.3.11 | engine=Visual Concepts engine, FMOD | comment=PEANUTS: Peanuts-only profile -->
 
 Updates 1.03 (`v196608`) and 1.10 (`v655360`) over the base game card (`v0`). Nintendo SDK 19.3.11, Visual Concepts engine on NVN with FMOD / `nn::audio` (`audren`). Modules `main`, `subsdk1` (`glslc.nss`, allocator hook only; no runtime `glslcCompile`), and `sdk` (`nnSdk`; `subsdk0` is `nnSdkEn`, identical `.text` and `.data` to `sdk`, left unloaded).
 

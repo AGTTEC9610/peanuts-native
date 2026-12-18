@@ -1,5 +1,6 @@
 <!-- PEANUTS: new profile (not in Banana Native), added 2026-12-01 -->
 # Tiebreak: Official Game of the ATP and WTA (`010008301AA96000`)
+<!-- games table row: sdk=19.3.3 | engine=Big Ant Studios' engine | comment=PEANUTS: Peanuts-only profile -->
 
 Update v327680 (the NACP's display version is 1.5.0; the base game's NACP names it *Tiebreak+: Official Game of the ATP and WTA*, the update's *Tiebreak: Grand Slam Edition*), SDK 19.3.3. Big Ant Studios' own engine on **NVN**, with Wwise audio. The ExeFS holds `main`, `sdk` and `subsdk0` (NintendoSDK_movie, not loaded). `main` imports `nn::ro`: the RomFS has one NRO (`nro/party.nro`, Microsoft's PartyChat) and its NRR.
 

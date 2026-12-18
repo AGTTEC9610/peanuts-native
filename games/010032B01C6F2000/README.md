@@ -1,4 +1,5 @@
 # Dreadout 2
+<!-- games table row: sdk=15.3.2 | engine=Unreal Engine 4 (NVN) | graphics=NVN → Vulkan -->
 
 ## Status
 

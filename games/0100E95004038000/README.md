@@ -1,4 +1,5 @@
 # Xenoblade Chronicles 2
+<!-- games table row: sdk=3.5.0 | engine=Monolith's engine -->
 
 Base title ID `0100E95004038000`, update 2.1.0 (`v983040`), SDK 3.5.0,
 Monolith's engine, NVN. Modules: `main`, `subsdk0` (NintendoSDK_movie), `sdk`.

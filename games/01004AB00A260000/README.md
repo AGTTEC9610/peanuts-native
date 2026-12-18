@@ -1,4 +1,5 @@
 # DARK SOULS: REMASTERED (`01004AB00A260000`)
+<!-- games table row: sdk=4.5.0 | engine=FromSoftware's engine -->
 
 Update 1.0.3 (v196608; the base game v0 is not extracted), SDK 4.5.0, NVN API 53.313. FromSoftware's dantelion2 engine with Havok and FMOD (sound through one 6-channel AudioOut). Modules `main`, `subsdk0` (the SDK's movie library) and `sdk`. Plays at 60 fps (default) or native 30 fps (`Game owned`) and normal speed through frame-step stubs in [`patches.tsv`](patches.tsv).
 

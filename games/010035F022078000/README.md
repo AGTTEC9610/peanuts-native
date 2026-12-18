@@ -1,5 +1,6 @@
 <!-- PEANUTS: DRAGON BALL: Sparking! ZERO (010035F022078000) -->
 # DRAGON BALL: Sparking! ZERO (`010035F022078000`)
+<!-- games table row: build=1.0.0 (base) | sdk=14.3.0 | engine=Unreal Engine 4.27 | comment=PEANUTS: Peanuts-only profile -->
 
 Base 1.0.0 (`v0`), SDK 14.3.0 (`14_3_0`), Unreal Engine 4.27 (IoStore containers beside `.pak` archives, `FMallocBinned3`), NVN, CRIWARE sound and Sofdec VP9 movies.
 

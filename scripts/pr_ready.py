@@ -22,7 +22,8 @@ Must fix (exit 1):
               or stacked on another PR without "Depends on: #<n>" in the body
   binary      a binary file, or a .bin / .so / .apk / .dll / shader library / prewarm seed / pack added or changed; anything under third_party/ but a .cs diff
   size        a file over about 10 MB or 200,000 rows that was under it at the merge-base (already over it there: a warning)
-  owned       a hand edit to a generated or maintainer-owned file: the Supported games page, the contributors page, the credits in README.md, the game
+  owned       a hand edit to a generated or maintainer-owned file: the games table in games/README.md (scripts/games_table.py: changed only with that
+              script, or alone as the script writes it, games_table.pr_rule), the Supported games page, the contributors page, the credits in README.md, the game
               catalog (release/games.json, release/games.tsv, peanuts_games.json), the release list, the version, .github/ISSUE_TEMPLATE/*, the shader chain
               lock and headers, a game added to nxGames or a profile's readiness.tsv (both put the game in the default APK); an issue form changed together
               with scripts/issue_forms.py, which writes it, is a warning
@@ -39,7 +40,9 @@ Must fix (exit 1):
               and reach (a phone-only route: android_save and android_reach); a change to what a release game's build kit carries without its next version in kits/games/<title ID>.tsv (who made it, and
               the pull request's number when known), or kit notes kits.py cannot read. A new profile also needs a Switch 1 title ID, name, build, package
               and shader_note rows, shader_files.tsv (unless every shader is captured at run time), a smoke route, a note with Status, Tested on, Builds and
-              Open, and its row in the games table, and it comes alone: no other game's files in the same pull request
+              Open, and the "games table row" line in its note with its SDK version (scripts/games_table.py writes its row in the games table), and it
+              comes alone: no other game's files in the same pull request. A note the pull request changes, or whose game.tsv it changes, keeps a good
+              "games table row" line
   text        an em dash, en dash, middle dot or bullet added to code (in tests and data files: a warning; a library under third_party/
               keeps its upstream text); CRLF line endings added under games/
   docs        packer/docs_patches.py --check fails (peanuts-docs/agents/game-patches.md out of date; run when <head> is the checkout's HEAD); an em dash,
@@ -211,6 +214,37 @@ def parse(diff):
         elif l.startswith('+'): out[cur][1].append((n, l[1:])); n += 1
         elif l.startswith('-'): out[cur][2].append(l[1:])
     return out
+
+
+def games_table():
+    """scripts/games_table.py, which writes the games table of games/README.md from each game's note and game.tsv"""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import games_table
+    return games_table
+
+
+def games_table_findings(base, head, mb, status):
+    """scripts/games_table.py's rules, each problem once: the games table (owned; games_table.pr_rule, the rule --check-pr applies) and the row line
+    of each note this pull request adds or changes, or whose game.tsv it changes (profile). The other notes are games_table.py --check's on dev.
+    status: {path: git's status letter} of the pull request"""
+    gt, fix, warn = games_table(), [], []
+    show = lambda rev, p: git('show', f'{rev}:{p}') if blob_exists(rev, p) else None
+    if GAMES_TABLE in status:
+        before, after = show(mb, GAMES_TABLE), show(head, GAMES_TABLE)
+        why = gt.pr_rule(set(status), before, after, lambda: gt.rows(files=gt.files_at(os.getcwd(), head))[0], show(base, GAMES_TABLE))
+        if why:
+            fix.append(('owned', why))
+        elif before is not None and gt.SCRIPT in status and gt.table_lines(after or '') != gt.table_lines(before):
+            warn.append(('owned', f'{GAMES_TABLE}: the games table changes with {gt.SCRIPT}, which this PR changes: it is its output (python3 {gt.SCRIPT} --check)'))
+    for gid in sorted({m[1] for p in status if (m := gt.NOTE.match(p))}):
+        d = f'games/{gid}'
+        if not blob_exists(head, f'{d}/game.tsv') or not blob_exists(head, f'{d}/README.md'): continue   # taken out, or no note (profile_findings)
+        for why in gt.pr_game_problems(gid, lambda p: show(head, p), lambda p: show(mb, p), {p for p, s in status.items() if s == 'A'}):
+            if why.startswith(f'{d}/README.md:'):
+                fix.append(('profile', f'{why}; it gives the game\'s row in the games table, which {gt.SCRIPT} writes (games/README.md, "Games")'))
+            elif blob_exists(mb, f'{d}/game.tsv'):   # a new game's missing name and build rows are game_findings'
+                fix.append(('profile', why))
+    return fix, warn
 
 
 def readme_regions(text):
@@ -462,8 +496,6 @@ def game_findings(mb, head, gid, paths, files, release):
         if not blob_exists(head, f'{d}/smoke.tsv'):
             fix.append(('profile', f'{d}/smoke.tsv: a new game needs its boot smoke route: save, keys, reach <frame>@<seconds> from your run'
                                    ' (CONTRIBUTING.md, "The smoke route")'))
-        if not re.search(rf'^\| \[[^\]]+\]\({gid}/README\.md\) \| `{gid}`', show(GAMES_TABLE), re.M):
-            fix.append(('profile', f'{GAMES_TABLE}: no row for {gid} in the games table (the row links {gid}/README.md, then the title ID)'))
         others = sorted({PROFILE.match(p).group(1) for p in paths if PROFILE.match(p)} - {gid})
         if others:
             fix.append(('profile', f'{d} is a new game together with {", ".join(others)}: a new game comes alone, one game per pull request'))
@@ -693,6 +725,8 @@ def diff_findings(base, head, index=None):
         for s, c in files['README.md'][0]:
             if any(s <= e and s + max(c, 1) - 1 >= b for b, e in regions):
                 fix.append(('owned', f'README.md:{s}: the credits are the maintainer\'s to write')); break
+    f2, w2 = games_table_findings(base, head, mb, status)
+    fix += f2; warn += w2
     if any(t.startswith('nxGames=') for _, t in files.get('app/gradle.properties', ([], [], []))[1]):
         fix.append(('owned', 'app/gradle.properties: nxGames changed; a game joins the default APK when the maintainer ships it'))
 

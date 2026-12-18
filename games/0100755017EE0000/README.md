@@ -1,5 +1,6 @@
 <!-- PEANUTS: offline Android profile for updates 1.5.0 and 2.2.0. -->
 # FANTASY LIFE i: The Girl Who Steals Time (`0100755017EE0000`)
+<!-- games table row: build=2.2.0 (and 1.5.0) | sdk=18.3.7 | engine=Unreal Engine 4 | comment=PEANUTS -->
 
 Updates 1.5.0 (v524288) and 2.2.0 (v917504); Unreal Engine 4, NVN, SDK 18.3.7. The shader map is the union of both versions: 23,372 keys, including 2,687 vertex shaders ([Shaders](#shaders)). The opening uses dynamic texture slots, which the Vulkan replay loads for every game once it proves their handles come from c2's tables (no profile key since 2026-12-07). <!-- PEANUTS: #800 -->
 

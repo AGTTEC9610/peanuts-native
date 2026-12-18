@@ -1,5 +1,6 @@
 <!-- PEANUTS: Android profile and validation for Captain Tsubasa 2: World Fighters. -->
 # Captain Tsubasa 2: World Fighters (`01009720213B0000`)
+<!-- games table row: name=Captain Tsubasa 2: World Fighters | sdk=18.3.1 | engine=Unreal, Wwise | comment=PEANUTS: Peanuts-only profile -->
 
 Update 1.0.6 (`v327680`, displayed as 1.06 on the title screen), SDK 18.3.1, Unreal with Wwise on NVN. The registered main build is `63ad5f65431ae17b1bb2304fd3abc521`. It loads `main`, `subsdk0` (NintendoSDK movie) and `sdk`.
 

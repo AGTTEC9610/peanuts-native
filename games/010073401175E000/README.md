@@ -1,5 +1,6 @@
 <!-- PEANUTS: Peanuts-only profile, provisional -->
 # Crash Bandicoot 4: It's About Time (`010073401175E000`)
+<!-- games table row: build=1.2 (provisional) | sdk=10.4.0 | engine=Unreal Engine 4, Wwise | comment=PEANUTS: Peanuts-only profile, provisional -->
 
 Switch update 1.2 (`v131072`) over the base game (`v0`), SDK 10.4.0. Toys for Bob's game (project `Lava`) on Unreal Engine 4 with NVN and Wwise. The registered modules are `main`, `subsdk0` (NintendoSDK_movie) and `sdk`. The base game alone is not registered.
 

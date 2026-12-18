@@ -1,5 +1,6 @@
 <!-- PEANUTS: Switch 1 Xenoblade X profile adapted from nxnative. -->
 # Xenoblade Chronicles X: Definitive Edition (`0100453019AA8000`)
+<!-- games table row: build=1.0.2 (experimental) | sdk=19.3.2 | engine=Monolith's engine | comment=PEANUTS: nxnative-derived profile; experimental Android title/movie tests -->
 
 ## Current status
 

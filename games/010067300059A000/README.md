@@ -1,4 +1,5 @@
 # Mario + Rabbids Kingdom Battle (`010067300059A000`)
+<!-- games table row: sdk=4.4.0 | engine=Ubisoft Snowdrop -->
 
 Update 1.9.589692 (v589824) over the supplied base game, SDK 4.4.0, Ubisoft's Snowdrop engine on NVN, with Havok and Wwise. The loaded modules are `main`, `subsdk0` (GLSLC) and `sdk`. The supplied DLC packages are indices 1–4. Brief Mac gameplay testing passed; iOS is unvalidated.
 

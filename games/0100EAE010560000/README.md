@@ -1,4 +1,5 @@
 # Captain Tsubasa: Rise of New Champions (`0100EAE010560000`)
+<!-- games table row: sdk=9.3.0 | engine=Tamsoft in-house engine, CRIWARE | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: Peanuts-only profile (Banana Native has none for this title) -->
 

@@ -1,4 +1,5 @@
 # Tetris Effect: Connected (`0100DE501433A000`)
+<!-- games table row: sdk=13.3.2 | engine=Unreal Engine 4 (IoStore), Wwise | comment=PEANUTS: Peanuts-only profile; runs on Turnip, system driver untested -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

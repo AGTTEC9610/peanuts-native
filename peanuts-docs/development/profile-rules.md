@@ -15,7 +15,7 @@ meets every rule; a changed profile meets the rules of what the change touches.
 | `shader_files.tsv` ([Fast Prepare](new-game-pr.md#fast-prepare-targeted-shader-split)), unless every shader is captured at run time | a new profile |
 | A smoke route, `smoke.tsv` ([below](#the-smoke-route)) | a new profile; a changed route |
 | The note: Status, Tested on, Builds and Open, each saying what was run, and Status agreeing with Open | a new profile; a changed note (a missing section is a warning there) |
-| Its row in the games table of `games/README.md` | a new profile |
+| The games table row line in its note, `<!-- games table row: sdk=<SDK> \| engine=<engine> -->` (`scripts/games_table.py` writes the table; the pull request does not edit it) | a new profile |
 | A Switch 1 title ID, and no other game's files in the same pull request | a new profile |
 | A change to what a release game's build kit carries comes with the kit's next version ([below](#the-kit-notes-of-a-change)) | a change to a release game |
 | No `vk_prewarm.bin` or other binary | every change |

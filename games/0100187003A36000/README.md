@@ -1,4 +1,5 @@
 # Pokémon: Let's Go, Eevee! (`0100187003A36000`)
+<!-- games table row: sdk=5.4.151 | engine=Game Freak's engine (before Sword's) | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

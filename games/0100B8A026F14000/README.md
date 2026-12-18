@@ -1,4 +1,5 @@
 # FINAL FANTASY RESONANCE, Asian release (`0100B8A026F14000`)
+<!-- games table row: name=FINAL FANTASY RESONANCE, Asian release | sdk=20.5.17 | engine=Unreal Engine 5.6.1 -->
 
 Update 1.0.1 (v65536), SDK 20.5.17, Unreal Engine 5.6.1, NVN and CRIWARE sound/movies. This is the regional build described as HK/Chinese in [PR #126](https://github.com/seedds/nxnative/pull/126) and [PR #304](https://github.com/seedds/nxnative/pull/304), and Korean in [PR #289](https://github.com/seedds/nxnative/pull/289). All three register the same title ID and `main` build, `b7f965b9d7227db8e29f04e84ea7331b`; they need one profile. Language is selected separately (`ko`, `zh-Hant` or `zh-Hans`). The [JP release's note](../0100606026F12000/README.md) describes the shared engine and mechanisms.
 

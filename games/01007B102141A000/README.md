@@ -1,5 +1,6 @@
 <!-- PEANUTS: new profile, not on the release list -->
 # The Legend of Heroes: Trails beyond the Horizon (`01007B102141A000`)
+<!-- games table row: build=1.0.6 (update over base 1.0.0; bring-up) | sdk=20.5.21 | engine=Nihon Falcom | comment=PEANUTS -->
 
 Nihon Falcom's engine (the one of Trails through Daybreak II), rendering with NVN. Update 1.0.6 (v131072) over the base 1.0.0 (v0), SDK 20.5.21. Modules `main`, `subsdk0` (NintendoSDK_movie, imported by `main`) and `sdk`. The NPDM declares 16 MiB of system resource.
 

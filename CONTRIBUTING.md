@@ -62,7 +62,10 @@ profile may hold: if your game only works with a key that hides a core problem (
 Before you open it
 - Base it on the `dev` branch, never on `main`. Rebase on it; do not merge it in.
 - One game per pull request. Any engine change (a host, renderer, rewriter, shader-tool, launcher, tool or table change: every file that is not the game's own, docs or a test) goes in its own pull request first. If your profile needs it, write "Depends on: #<n>" and keep the profile a draft until that one lands.
-- Touch only `games/<title ID>/` and the game's row in `games/README.md`.
+- Touch only `games/<title ID>/`. Do not edit the games table in `games/README.md`: it is generated (`scripts/games_table.py`) from your profile and the line
+  `<!-- games table row: sdk=<SDK> | engine=<engine> -->` under the title of your note, and a maintainer writes it after the landing.
+  An older pull request that added its row by hand: rebase on `dev`, keep dev's games table (`git checkout origin/dev -- games/README.md`), and add
+  the note's line (or run `python3 scripts/games_table.py --adopt`, which writes it from your row, then restore dev's table).
 - Switch 1 games only. A game that needs a network sign-in to reach play cannot be supported, since Peanuts is always offline.
 
 Never in the pull request
@@ -117,7 +120,7 @@ A maintainer's migration is the one exception. A migration moves a game's specia
 
 ## The game lane
 
-A pull request that changes one game's files and nothing else (its folder, its kit notes, its row in the games table, and the patches index
+A pull request that changes one game's files and nothing else (its folder, its kit notes, and the patches index
 `docs_patches.py` writes) is in the game lane, `scripts/game_lane.py`. It gets the label `game-lane`, a review request to the accounts named in
 the game's kit notes and the Game rules check ([the profile rules](#the-profile-rules)), and the maintainer lands the green ones once a day:
 [game-lane.md](peanuts-docs/development/game-lane.md).
@@ -228,8 +231,8 @@ Say what was not checked too.
   without a gate ([peanuts-docs/development/development.md, Default gates](peanuts-docs/development/development.md#default-gates)).
 - **Where findings go.** A fact about one game goes in its note (`games/<id>/README.md`). A general mechanism gets
   an entry in `peanuts-docs/reference/<subsystem>.md` (Symptom, Cause, Fix, Found on), followed by
-  `python3 packer/docs_symptoms.py`. A new game takes its profile, its note and its row in the games table
-  ([games/README.md](games/README.md)).
+  `python3 packer/docs_symptoms.py`. A new game takes its profile and its note, whose games table row line gives its row in the games table
+  ([games/README.md](games/README.md), which `scripts/games_table.py` writes: do not edit it).
 - **The PR text.** Fill in the template: what and why, what was checked (tests, games, device, drivers), and which
   docs changed.
 - **Say what you did not check.** If you only tested on the system driver, or only reached the title screen, say so.

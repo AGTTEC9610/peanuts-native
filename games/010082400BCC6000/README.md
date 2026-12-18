@@ -1,5 +1,6 @@
 <!-- PEANUTS: Peanuts-only profile (Banana Native has none for this title) -->
 # Untitled Goose Game (`010082400BCC6000`)
+<!-- games table row: sdk=8.2.0 | engine=Unity 2018.4.1f1 IL2CPP, FMOD | comment=PEANUTS: Peanuts-only profile -->
 
 Update `v458752`, SDK 8.2.0. Unity 2018.4.1f1 IL2CPP with FMOD audio and NVN graphics. Modules `main` (`dbc3424ab22de644a987386dc692d327`), `subsdk0` (`8df876f80ce4ceee62360b31405c452f`, `NintendoSDK_movie`), and `sdk` (`3ae34e689d7a35f13cbf42bfd672af8b`).
 

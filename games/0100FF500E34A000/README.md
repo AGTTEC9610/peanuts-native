@@ -1,4 +1,5 @@
 # Xenoblade Chronicles: Definitive Edition (`0100FF500E34A000`)
+<!-- games table row: sdk=9.3.1 | engine=Monolith's engine -->
 
 Base title ID `0100FF500E34A000`, update 1.1.2 (`v196608`), SDK 9.3.1,
 Monolith's engine, NVN. Modules: `main`, `subsdk0` (NintendoSDK_movie), `sdk`.

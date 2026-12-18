@@ -1,5 +1,6 @@
 <!-- PEANUTS: a Peanuts Native profile (Banana Native has none for this title) -->
 # Mario Tennis Aces (`0100BDE00862A000`)
+<!-- games table row: sdk=4.5.0 | engine=Camelot's engine, NintendoWare | comment=PEANUTS: Peanuts-only profile -->
 
 Update 3.1.0 (`v786432`). SDK 4.5.0 (2018), Camelot's engine on NintendoWare (`Atk` / `G3d` / `Ui2d` / `Vfx` / `Font`) and Pia 5.9.0, on NVN. Modules `main`, `subsdk0` (`NintendoSDK_movie`) and `sdk`.
 

@@ -1,4 +1,5 @@
 # NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS (`01005A20190A6000`)
+<!-- games table row: build=1.70 (Android bring-up) | sdk=14.3.0 | engine=CyberConnect2 NUCC, Scaleform GFx on OpenGL | graphics=NVN, OpenGL UI | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS -->
 Update **1.70 (`v655360`)**, SDK 14.3.0. CyberConnect2's NUCC engine on NVN, Scaleform GFx for every screen of UI (drawn with OpenGL ES through EGL), CRI ADX2 sound, CRI Sofdec movies through the SDK's `nn::movie` VP9 decoder. It needs the EGL and GL forwarding of #847 on Android: without it the game stops at `UNIMPL eglGetDisplay`.

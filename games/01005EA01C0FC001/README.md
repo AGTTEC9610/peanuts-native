@@ -1,4 +1,5 @@
 # SONIC X SHADOW GENERATIONS - Sonic Generations (`01005EA01C0FC001`)
+<!-- games table row: build=1.1.0 (program 1) | sdk=17.5.3 | engine=Hedgehog Engine, CRIWARE -->
 
 Program 1 of [SONIC X SHADOW GENERATIONS](../01005EA01C0FC000/README.md) (`01005EA01C0FC000`), update 1.1.0 (v131072), SDK 17.5.3. Program 0 (Shadow Generations) starts it from its game select with `oe::ExecuteProgram(1, <64 bytes>)`. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`, the latter two the same builds as program 0's. Its files are the classic Hedgehog Engine's split archives (`.00`-`.07`, `.pfd`), CRIWARE audio and movies.
 

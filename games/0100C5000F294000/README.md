@@ -1,4 +1,5 @@
 # Battle Brothers (`0100C5000F294000`)
+<!-- games table row: sdk=13.3.2 | engine=Overhype Studios' engine (Squirrel 3, NoesisGUI) | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

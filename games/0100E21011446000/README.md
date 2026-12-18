@@ -1,4 +1,5 @@
 # Monster Hunter Stories 2: Wings of Ruin (`0100E21011446000`)
+<!-- games table row: build=1.5.2 / 1.6.1 | sdk=9.6.0 | engine=Capcom MT Framework -->
 
 Update 1.5.2 (v589824) and 1.6.1 (v786432) over base v0, SDK 9.6.0, Capcom MT Framework (ARC archives + SPK shader package), NVN. Modules `main`, `subsdk0` (`NintendoSDK_movie`) and `sdk`.
 

@@ -1,4 +1,5 @@
 # Kirby's Return to Dream Land Deluxe (`01006B601380E000`)
+<!-- games table row: sdk=13.3.5 | engine=HAL Laboratory's engine (NintendoWare) | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

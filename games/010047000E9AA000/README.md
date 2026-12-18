@@ -1,5 +1,6 @@
 <!-- PEANUTS: new profile (not in Banana Native), added 2026-12-03 -->
 # AO Tennis 2 (`010047000E9AA000`)
+<!-- games table row: sdk=8.3.0 | engine=Big Ant Studios' engine | comment=PEANUTS: Peanuts-only profile -->
 
 Update v458752 (display version 1.7.0), SDK 8.3.0. Big Ant Studios' own engine on **NVN**, with Wwise audio: the engine of [Tiebreak](../010008301AA96000/README.md), five years older. The ExeFS holds `main` and `sdk`. The update carries the whole RomFS, so the `.nup` has one package (`update/458752`) and no `base/` folder.
 

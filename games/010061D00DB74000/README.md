@@ -1,4 +1,5 @@
 # Ori and the Blind Forest: Definitive Edition (`010061D00DB74000`)
+<!-- games table row: sdk=8.2.0 | engine=Unity 2018.4.1f1 IL2CPP, FMOD -->
 
 Moon Studios' *Ori and the Blind Forest: Definitive Edition* (Unity 2018.4.1f1 IL2CPP, FMOD; SDK `8.2.0`, NVN). `subsdk0` is the movie module.
 

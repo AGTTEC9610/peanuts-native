@@ -1,4 +1,5 @@
 # Professor Layton and the New World of Steam (`01007E301AA90000`)
+<!-- games table row: sdk=21.4.2 | engine=Unreal Engine 5.8.1 (IoStore) | comment=PEANUTS: Peanuts-only profile, not yet run on a phone -->
 
 Update 1.0.1 (v65536) over the base game (v0), SDK 21.4.2. LEVEL5, Unreal Engine 5.8.1 (`SDK MW+EpicGames+UnrealEngine-5_8_1` in `main`; project `L5LT_UE`, `SF_GLSL_SWITCH` shaders), NVN, CRIWARE movies. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`; five NROs loaded through `nn::ro`. No add-on content. The NPDM declares a 39-bit address space and 20 MB of system resource.
 

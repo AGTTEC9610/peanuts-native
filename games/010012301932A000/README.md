@@ -1,5 +1,6 @@
 <!-- PEANUTS: new profile (not in Banana Native), provisional -->
 # Melatonin (`010012301932A000`)
+<!-- games table row: build=231013_2 (provisional; plays on Android with Turnip) | sdk=14.3.1 | engine=Unity 2021.3.8f1 IL2CPP, FMOD | comment=PEANUTS: Peanuts-only profile, provisional -->
 
 Update `v720896` (the NACP's display version is 231013_2), SDK 14.3.1. Half Asleep's rhythm game on **Unity 2021.3.8f1** (IL2CPP) with FMOD, rendering with **NVN**, 64-bit. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`. The update carries the whole game, so the `.nup` holds only the update's package. The closest profile is [Super Mario RPG](../0100BC0018138000/README.md) (Unity 2021.3.15f1, SDK 14.3.1, the same `sdk` and `subsdk0` builds).
 

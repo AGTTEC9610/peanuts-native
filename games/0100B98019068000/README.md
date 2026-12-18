@@ -1,5 +1,6 @@
 <!-- PEANUTS: a new profile, made in Peanuts from the NSP script's provisional one and run on Android only -->
 # Pepper Grinder (`0100B98019068000`)
+<!-- games table row: sdk=16.2.4 | engine=Construct 2 game on MP2 Games' runtime (Chowdren) | comment=PEANUTS: a Peanuts profile, run on Android only -->
 
 Update 1.0.4 (v262144) over the base game, SDK 16.2.4, on NVN. A Construct 2 game (Ahr Ech; published by Devolver Digital) on MP2 Games' Switch runtime, Chowdren: the game's events are compiled to C++ (`main` names `Chowdren` and `Made with Construct 2`), with the runtime's own audio (`ChowdrenAudio`) through AudioOut. Modules `main` and `sdk`. The same runtime as [Baba Is You](../01002CD00A51C000/README.md) (Clickteam Fusion there), and its files are laid out the same way: one `Assets.dat` in the RomFS root holds the assets and the shaders. The profile is the NSP script's provisional one with the shader group and `mem_used` set ([What it needs](#what-it-needs)). Only this update is registered in the profile.
 

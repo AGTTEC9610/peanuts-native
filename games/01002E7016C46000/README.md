@@ -1,4 +1,5 @@
 # Cult of the Lamb (`01002E7016C46000`)
+<!-- games table row: sdk=19.3.14 | engine=Unity 2022.3.62f3 IL2CPP, FMOD -->
 
 Update 1.5.28 (v1966080; the menu shows 1.5.27) over the base game, SDK 19.3.14. Unity 2022.3.62f3 IL2CPP with FMOD on NVN. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`. The six DLC NSPs are licences only. Plays on the Mac at 60 fps, as on the Switch: the Devolver Digital movie, the title, the intro movie (skipped with B), a new save, the opening walk to the bishops, the sacrifice, The One Who Waits and his choice, and the first fight. An unsigned IPA has not been built; iOS is untested.
 

@@ -1,4 +1,5 @@
 # Bluey: The Videogame
+<!-- games table row: sdk=19.3.14 | engine=Unity 2022.3.62f2 IL2CPP, FMOD | comment=PEANUTS: Peanuts-only profile -->
 
 <!-- PEANUTS: Android profile and bring-up notes for Bluey. -->
 

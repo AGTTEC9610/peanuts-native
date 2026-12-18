@@ -1,4 +1,5 @@
 # Hades (`0100535012974000`)
+<!-- games table row: sdk=9.3.0 | engine=Supergiant Games' engine (The Forge) | graphics=Vulkan -->
 
 Update 1.0.38233 (v589824), SDK 9.3.0. Supergiant Games' engine on The Forge renderer, on **Vulkan**, not NVN: `main` imports 100 `vk*` functions from `subsdk0` (the Vulkan loader), which sits on NVIDIA's driver in `subsdk1` (NVN, OpenGL, Vulkan). The host implements those functions on Metal itself (`engine/gfx/vk/hle_vk.m`), so only `main` and `sdk` are loaded. Plays on the iPhone.
 

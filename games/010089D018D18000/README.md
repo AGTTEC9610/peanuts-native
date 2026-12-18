@@ -1,4 +1,5 @@
 # We Love Katamari REROLL + Royal Reverie
+<!-- games table row: build=1.0.2 | sdk=14.3.1 | engine=Unity 2021.3.16f1 IL2CPP, FMOD -->
 
 Unity 2021.3.16f1 IL2CPP, SDK 14.3.1, FMOD and NVN. Modules: `main`, `subsdk0` and `sdk`.
 

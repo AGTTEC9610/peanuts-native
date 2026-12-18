@@ -1,4 +1,5 @@
 # Trails in the Sky 1st Chapter (`01002C9022770000`)
+<!-- games table row: sdk=21.4.4 | engine=Nihon Falcom | comment=PEANUTS -->
 
 <!-- PEANUTS -->
 The profile targets Switch updates **1.0.7 (`v393216`)** and **1.0.8 (`v458752`)**: SDK 21.4.4, NVN, and the build IDs in [game.tsv](game.tsv); the two share subsdk0 and sdk, only main differs. The lookup tables identify 6,605 shader keys, 6,602 for each update; they contain no shader programs. Prepare uses the player's own dump. Compared with 1.0.4, only `chr_cloth` shaders changed (six keys replaced by eight). 1.0.8 changes the volume fog compute shader and two `post_deferred` pixel shaders; the map tags each update's own three keys with its version, so Prepare of the other update does not expect them.

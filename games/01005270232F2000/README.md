@@ -1,4 +1,5 @@
 # Octopath Traveler 0 (`01005270232F2000`)
+<!-- games table row: name=Octopath Traveler 0 | sdk=19.3.13 | engine=Unreal Engine 5 -->
 
 Update 1.0.5 (v327680) over the base game, an XCI; SDK 19.3.13. Square Enix, Unreal Engine 5 (the paged global distance field shaders and the LowLevelTasks task system) on its mobile renderer (`SF_GLSL_SWITCH_MOBILE` shaders), NVN, CRIWARE sound and movies. Modules `main`, `subsdk0` (the movie library, which `main` imports from) and `sdk`. Plays on the iPhone at 60 fps (30 on the Switch) by the host's writes of Unreal's frame limits.
 

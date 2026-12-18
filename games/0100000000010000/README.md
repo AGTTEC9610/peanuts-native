@@ -1,4 +1,5 @@
 # Super Mario Odyssey (`0100000000010000`)
+<!-- games table row: sdk=7.3.2 | engine=Nintendo EPD (sead / agl, NintendoWare) -->
 
 Updates 1.3.0 (v262144) and 1.4.1 (v393216) over the base game, SDK 7.3.2. Update 1.3.0 shares the exact `main` (`b424be150a8e7d78701cbe7a439d9ebf`), `subsdk0` (`93ff8252d975adf07230cb86c83301c5`) and `sdk` (`fcf93a41b08c5193a1410d262602dc62`) build IDs and all 27,984 shaders with 1.4.1 (the direct targeted split on Android matches the profile's tables byte for byte in 11 s). Nintendo EPD's sead / agl engine with NintendoWare (G3d / Ui2d / Vfx), on NVN. Modules `main`, `subsdk0` (the movie module) and `sdk`; DRAGON QUEST XI S 1.0.4 runs the same `sdk` build. Plays on the iPhone. The README lists its IPA at about 6 GB.
 

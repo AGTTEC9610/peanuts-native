@@ -1,5 +1,6 @@
 <!-- PEANUTS: a new profile, made in Peanuts from the NSP script's provisional one and run on Android only -->
 # Broforce (`010060A00B53C000`)
+<!-- games table row: sdk=5.4.0 | engine=Unity 2017.4.7f1 IL2CPP, FMOD | comment=PEANUTS: a Peanuts profile, run on Android only -->
 
 Update 1.1.3167 (v327680) over the base game, SDK 5.4.0, on NVN. A Unity 2017.4.7f1 game (Free Lives; published by Devolver Digital), IL2CPP, with FMOD for audio. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`. The profile is the NSP script's provisional one with `mem_used` set ([What it needs](#what-it-needs)). Only this update is registered in the profile; the update holds the whole RomFS.
 

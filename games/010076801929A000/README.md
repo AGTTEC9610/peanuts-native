@@ -1,4 +1,5 @@
 # Story of Seasons: A Wonderful Life
+<!-- games table row: name=Story of Seasons: A Wonderful Life | sdk=14.3.0 | engine=Unknown -->
 
 ## Status
 

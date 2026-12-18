@@ -1,5 +1,6 @@
 <!-- PEANUTS: Android bring-up evidence and limitations. -->
 # CRISIS CORE –FINAL FANTASY VII– REUNION (`01004BC0166CC000`)
+<!-- games table row: build=1.0.0 | sdk=13.3.0 | engine=Unreal Engine 4.27 | comment=PEANUTS: Android bring-up -->
 
 Base 1.0.0 (v0), SDK 13.3.0, Unreal Engine 4.27, NVN. The profile covers `main`, `subsdk0` and `sdk` for this build only. The decoded global and game shader archives and executable yield 22,104 unique keys. The profile contains keys, pairs and compute launch metadata, not game shaders. No prewarm seed was recorded.
 

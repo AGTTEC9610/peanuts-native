@@ -1,4 +1,5 @@
 # Chained Echoes (`0100C510166F0000`)
+<!-- games table row: sdk=14.3.0 | engine=Unity 2020.3.36f1 IL2CPP -->
 
 Update v1310720 over the base game, with the Ashes of Elrant DLC (`0100C510166F1001`), SDK 14.3.0. **Unity 2020.3.36f1** (IL2CPP), rendering with **NVN**. Modules `main`, `subsdk0` (NintendoSDK_movie) and `sdk`.
 

@@ -1,5 +1,6 @@
 <!-- PEANUTS: Android profile and validation for DAVE THE DIVER. -->
 # DAVE THE DIVER (`010097F018538000`)
+<!-- games table row: sdk=20.5.29 | engine=Unity 6000.0.52f1 IL2CPP, FMOD | comment=PEANUTS: Peanuts-only profile -->
 
 The Peanuts Android profile targets update 1.0.6.1267 (`v3080192`). Its main build ID is `f74b633e480e4e161f80a7c16a467f2a`. The update uses Unity 6000.0.52f1 IL2CPP, FMOD and Nintendo SDK 20.5.29 on NVN. The Android pack loads `main`, the Nintendo SDK movie module (`subsdk0`) and `sdk`.
 

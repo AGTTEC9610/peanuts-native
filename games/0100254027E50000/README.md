@@ -1,4 +1,5 @@
 # Village in the Shade (`0100254027E50000`)
+<!-- games table row: sdk=20.5.15 | engine=its studio's Nmpl engine (renderer in an NRO) | comment=PEANUTS: Peanuts-only profile; runs on Turnip and the system driver -->
 
 <!-- PEANUTS: a Peanuts Native profile and note (Banana Native has none for this title). -->
 

@@ -1,5 +1,6 @@
 <!-- PEANUTS: new profile, provisional -->
 # PICROSS S7 (`01009B2016104000`)
+<!-- games table row: name=PICROSS S7 | sdk=12.3.6 | engine=Unity 2019.4.29f1 IL2CPP | comment=PEANUTS: Peanuts-only profile, provisional -->
 
 Update 1.2.0 (`v131072`), SDK 12.3.6. **Unity 2019.4.29f1** (IL2CPP), rendering with **NVN**, 64-bit. Modules `main`, `subsdk0` and `sdk`. The other PICROSS S profiles share the engine and most of them the same `sdk` build (SDK 13.3.2, `357efc19…`).
 

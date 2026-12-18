@@ -1,4 +1,5 @@
 # Pokémon Violet (`01008F6008C5E000`)
+<!-- games table row: build=1.0.0, 4.0.0 | sdk=13.3.5, 13.3.13 | engine=Game Freak's Trinity engine | comment=PEANUTS: Android bring-up on 4.0.0 -->
 
 Base game 1.0.0 (v0), SDK 13.3.5, Game Freak's Trinity engine on NVN.
 Pokémon Scarlet's twin ([0100A3D008C5C000](../0100A3D008C5C000/README.md)):
