@@ -4,7 +4,6 @@
 // every other texture starts cleared to zero and is GPU content from then on (render targets, copy destinations), as nvn_mtl.m's private textures are.
 // Images are found by the texture's serial (the game copies texture objects by value). A texture over the same storage and shape as a live one shares its image, so a clear through
 // one object and a present through another meet. Every image stays in VK_IMAGE_LAYOUT_GENERAL after its first use: no layout tracking until the draw path needs it
-#if defined(__ANDROID__)
 #include "vka.h"
 #include "vka_poolslot.h"
 #include "../nvn/nvn_gpu.h"
@@ -227,7 +226,7 @@ static pthread_mutex_t g_tmu = PTHREAD_MUTEX_INITIALIZER;
 static vksm g_tfcpuw; static vka_gwr g_tfgw; static uint64_t g_tf_epoch, g_tf_n[VKA_TF_N];
 static _Thread_local int g_tf_first, g_tf_empty, g_tf_rule, g_tf_rkey;   // storage_mode's answer for the texture it decided: tracked by the follow rule's first-use path / its storage all zero then /
                                                                          // tracked by the rule alone (vka_tf_takes: vka_img.tf) / the profile key the rule stood in for is set (vka_img.tf_key)
-int nvn_tex_follow(void) { return vka_tf_mode(VKA_ENV("DM_VK_TEX_FOLLOW", 1)); }   // on for every game (0: the old path, the profile keys alone; hle_nvn.c reads it too: its weak default says 0 on the other hosts)
+int nvn_tex_follow(void) { return vka_tf_mode(VKA_ENV("DM_VK_TEX_FOLLOW", 1)); }   // on for every game (0: the old path, the profile keys alone; hle_nvn.c reads it too)
 // Mode 0's own paths (a key's or WriteTexels' CPU-write mark, a CPU write over a live image, WriteTexels ending its tracking) take a texture back from the rule: from then on it
 // is mode 0's, so the rule decides neither its uploads nor its write-back (vka_tf_wb_tracked). Caller holds g_tmu
 static void tf_mark_mode0(uint64_t serial) { vksm_del(&g_tfcpuw, serial); }   // a mark in g_cpuw of mode 0's own: no longer the rule's alone
@@ -912,7 +911,7 @@ static int storage_mode(const tex_t *t, const uint8_t *c, const vka_fmt *f, int 
     // PEANUTS begin: profile tex_dirty_upload on Android. hle_nvn.c ft_add write-protected every texture it registered at nvnTextureInitialize, and nvn_ft_poll found the CPU's
     // writes at each submission; Tears of the Kingdom faulted about 102,000 times on pages the CPU was still filling before any first use. Its pages are protected here instead,
     // at the first use that reads the storage (a sample, or a copy source: vka_tex_get_src), which uploads what the CPU wrote until then and follows later writes (ST_TRACK).
-    // A texture first used as a GPU write (target, copy destination, shader image) is GPU content, as nvn_ft_poll left it (gpb_tex_gpu_owned). ST_FILL keeps its place:
+    // A texture first used as a GPU write (target, copy destination, shader image) is GPU content, as nvn_ft_poll left it (gpu_owned). ST_FILL keeps its place:
     // taking a CPU_UNCACHED or flushed texture into tracking here as well cost Tears of the Kingdom 1.8 million faults and 11,000 re-uploads on a walk in the Depths (AYN Thor).
     // Tears of the Kingdom standing still: about 4,000 faults instead of 102,000, 0.4 GB less memory, the same frame rate
     // Texture follow (vka_texfollow.h): with DM_VK_TEX_FOLLOW the same shape is tracked for every game whose profile key is not in force (follow_first), unless a GPU-written
@@ -3438,9 +3437,6 @@ void vka_tex_writeback(VkCommandBuffer cb) {
     g_nwb = 0;
     pthread_mutex_unlock(&g_tmu);
 }
-int gpb_tex_gpu_owned(uint64_t serial) {   // hle_nvn.c nvn_ft_poll: the GPU has written the image (render target, copy or clear destination)
-    pthread_mutex_lock(&g_tmu); smap_ent *e = map_get(serial); int r = e && e->im && (e->im->gpu_owned || (e->im->par && e->im->par->gpu_owned)); pthread_mutex_unlock(&g_tmu); return r;
-}
 // Texture follow's counters (vka_texfollow.h VKA_TF_*), cumulative: the frame table's @tf_* columns (hle_nvn.c) and the line below
 _Static_assert(VKA_TF_N == NVN_TF_N, "nvn_obj.h NVN_TF_N counts the VKA_TF_* decisions");
 void nvn_tex_follow_counts(uint64_t *c) { pthread_mutex_lock(&g_tmu); memcpy(c, g_tf_n, sizeof g_tf_n); pthread_mutex_unlock(&g_tmu); }
@@ -4925,7 +4921,7 @@ static VkImageView id_view(int id, VkCommandBuffer cb, uint8_t dim, int storage,
     if (storage && im->m.z) { pthread_mutex_lock(&g_tmu); int owned = img_own(im, cb); pthread_mutex_unlock(&g_tmu); if (owned == 2) rewrite_pool_slots_now(im); }   // (a shader image: memory of its own before the draw writes it; vka_tex_id_storage_pending ended the pass)
     if (!storage && im->m.size >= big_min()) { pthread_mutex_lock(&g_tmu); im->nsamp++; pthread_mutex_unlock(&g_tmu); }   // (DM_VK_BIGIMG_MB: bound for sampling)
     if (storage && (!(im->usage & VK_IMAGE_USAGE_STORAGE_BIT) || need)) { pthread_mutex_lock(&g_tmu); int ok = img_storage_upgrade(im, cb, need); pthread_mutex_unlock(&g_tmu); if (!ok && !(im->usage & VK_IMAGE_USAGE_STORAGE_BIT)) { pthread_mutex_lock(&g_tmu); im_unhold_locked(im); pthread_mutex_unlock(&g_tmu); return VK_NULL_HANDLE; } if (ok == 2) rewrite_pool_slots_now(im); }
-    // Bound as a shader image the shader writes (the binding's DMSH_VK_BF_RW, or a host pass's output): the GPU writes it (gpb_tex_gpu_owned), so
+    // Bound as a shader image the shader writes (the binding's DMSH_VK_BF_RW, or a host pass's output): the GPU writes it (gpu_owned), so
     // its storage is no longer its content. Without this a CPU write near a tracked image's pages re-uploaded stale storage over what a compute pass wrote (DKB's 1x1 R16F
     // texture, re-uploaded in the level). A shader image only read is not a write (vka_wbfollow.h wbf_view_writes: Mario Tennis Fever's glyph cache)
     if (writes && !im->is_video) vka_img_written(im);
@@ -5740,4 +5736,3 @@ void gpb_read_texels(const tex_t *t, unsigned level, unsigned layer0, const NVNc
              done ? how : "nothing readable", done ? "" : ": zeros");
     if (im) vka_tex_drop(im);
 }
-#endif

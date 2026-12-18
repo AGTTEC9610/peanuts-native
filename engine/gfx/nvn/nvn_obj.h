@@ -246,10 +246,9 @@ void gpb_reg_image(int id, const tex_t *t, const view_t *v);   // RegisterImage 
 // textures written by WriteTexels (recorded by serial): the replay layer treats them like packaged textures, uploaded from guest memory and re-uploaded on dirty pages
 void gpb_tex_cpu_written(const tex_t *t);
 void gpb_tex_write_region(const tex_t *t, unsigned level, unsigned layer0, const NVNcopyRegion *r, const uint8_t *src, size_t row, size_t img);
-int gpb_tex_gpu_owned(uint64_t serial);                                  // its host texture is a render target or shader-writable: GPU content, never re-uploaded from guest memory
 // hle_nvn.c: a texture tex_flush_upload / tex_dirty_upload registered and has not resolved yet; GPU copies written into the destination texture's storage as well (see there)
 int nvn_ft_tracked(uint64_t serial);
-// Texture follow (Android vka_texfollow.h, DM_VK_TEX_FOLLOW; weak defaults in hle_nvn.c for the other hosts): its mode (0 off, 1 on with profile keys in force, 2 on and
+// Texture follow (Android vka_texfollow.h, DM_VK_TEX_FOLLOW; vka_tex.c): its mode (0 off, 1 on with profile keys in force, 2 on and
 // keys ignored); a flush over a registered texture when tex_flush_upload is not in force; flush registry counts; the rule's cumulative decisions (NVN_TF_N, VKA_TF_*)
 enum { NVN_TF_N = 9 };
 int nvn_tex_follow(void);

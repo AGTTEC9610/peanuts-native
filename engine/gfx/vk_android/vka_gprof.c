@@ -11,7 +11,6 @@
 // inside on a tiler (its draws run bin by bin), so this is the per-draw split. Each split adds the pass's load and store (and on a tiler a binning pass) to its step: the
 // report takes the cheapest step of each pass shape as that overhead (the floor) and gives each draw key its time above it ("gpu prof split:" lines, by vertex / pixel
 // key pair and by pixel key). The profiled frame then costs far more than the others (thousands of passes); its relative split is what counts
-#if defined(__ANDROID__)
 #include "vka.h"
 #include <stdlib.h>
 #include <string.h>
@@ -194,4 +193,3 @@ static void split_report(const step *s, int ns) {
     for (int j = 0; j < np && j < 24 && ln < sizeof line; j++) ln += (size_t)snprintf(line + ln, sizeof line - ln, " %016llx x%u %.2f/%.2fms;", (unsigned long long)pk[j].pkey, pk[j].n, pk[j].over, pk[j].ms);
     VLOG("gpu prof split: by pixel shader (above the floor / all):%s", line);
 }
-#endif

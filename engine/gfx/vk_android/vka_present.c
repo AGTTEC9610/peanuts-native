@@ -7,7 +7,6 @@
 // the compositor. Pacing: FIFO, and with VK_GOOGLE_display_timing each image is shown for at least its present period (a 30 fps game on a 60 Hz panel, a 60 fps game on a
 // 120 Hz one); the window also gets the game's frame rate (ANativeWindow_setFrameRate), so the system may run the panel at it. The same extension gives the presented times
 // hle_nvn.c's frame statistics read (gpb_presented_time)
-#if defined(__ANDROID__)
 #include "vka.h"
 #include <stdio.h>
 #include "vk_android.h"
@@ -1290,4 +1289,3 @@ void vka_panel_line(unsigned long long frame, const double *iv_ms, unsigned n, u
 // PEANUTS end
 
 static void *selftest_main(void *arg) { vka_fp_host("vk-selftest"); int r = nxhost_vk_selftest(NULL, (int)(intptr_t)arg); VLOG("selftest (NXHOST_VK_SELFTEST) ended: %s", r ? "FAILED" : "passed"); return NULL; }
-#endif

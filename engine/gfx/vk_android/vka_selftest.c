@@ -3,7 +3,6 @@
 // into the pool, signal an event, and the texture is presented every frame. The draw and the dispatch go through the whole draw path: a shader library made here in memory
 // (three small shaders written for the library's descriptor ABI, selftest/*.vert / .frag / .comp, not game code), programs, vertex attributes and streams, a uniform buffer,
 // a texture and a sampler registered in the pools, the binding walker, set 0, pipelines, the render pass; for the dispatch a storage buffer and the driver segment c0
-#if defined(__ANDROID__)
 #include "vka.h"
 #include "vk_android.h"
 #include "vka_selftest_spv.h"
@@ -239,4 +238,3 @@ int nxhost_vk_selftest(ANativeWindow *w, int frames) {
     if (!mapped) munmap(anon, sz);
     return bad;
 }
-#endif

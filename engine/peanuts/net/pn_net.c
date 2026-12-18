@@ -60,12 +60,8 @@ int pn_online(void) {
     return x;
 }
 
-#if defined(__ANDROID__)
 extern const hle_force_ent __start_pnforce[] __attribute__((weak, visibility("hidden"))), __stop_pnforce[] __attribute__((weak, visibility("hidden")));
 static const hle_force_ent *pn_table(unsigned *n) { *n = __start_pnforce ? (unsigned)(__stop_pnforce - __start_pnforce) : 0; return __start_pnforce; }
-#else
-static const hle_force_ent *pn_table(unsigned *n) { *n = 0; return NULL; }
-#endif
 static uint32_t pn_hash(const char *s) { uint32_t h = 2166136261u; while (*s) h = (h ^ (uint8_t)*s++) * 16777619u; return h; }
 static const hle_force_ent *g_tab; static unsigned g_ntab, g_mask, *g_idx; static _Atomic uint8_t *g_hit;
 static pthread_once_t g_tab_once = PTHREAD_ONCE_INIT;

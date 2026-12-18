@@ -2,7 +2,6 @@
 // frames apart from frames the frame generation made (vka_framegen.c), and publishes the counts once a second. Nothing is drawn here: the launcher reads the numbers through JNI,
 // draws its text into a bitmap and hands it back (nxhost_overlay_set), and the present draws that into the game's images (vka_present.c ovl_draw). The log gets the same
 // numbers every 15 s ("[vk] fps: ...")
-#if defined(__ANDROID__)
 #include "vka.h"
 #include "vk_android.h"
 
@@ -60,4 +59,3 @@ int nxhost_fps(float *out, int n) {
     for (int i = 0; i < n && i < 6; i++) out[i] = v[i];
     return fresh;
 }
-#endif

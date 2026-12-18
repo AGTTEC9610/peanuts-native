@@ -7,7 +7,6 @@
 // and clears inside a pass (a pass begins with a work command, which settles anything pending), are not wrapped. Commands into any other command buffer, or from any other
 // thread, pass straight through.
 // DM_VK_BAR_NARROW=0 (live) records every game barrier as a full barrier at once, as before.
-#if defined(__ANDROID__)
 #include "vka.h"
 #include "vka_gbar.h"
 #include <stdio.h>
@@ -95,4 +94,3 @@ void vka_gbar_stats(char *b, size_t n, double frames) {
     snprintf(b, n, "game barriers outside a draw pass per frame: %.1f full, %.1f compute-to-compute, %.1f merged; barriers before other work after them %.1f pending, %.1f owed, %.1f for indirect reads (DM_VK_BAR_NARROW)",
              d.full / frames, d.narrow / frames, d.merged / frames, d.settled / frames, d.owed / frames, d.indirect / frames);
 }
-#endif

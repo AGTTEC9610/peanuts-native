@@ -1,6 +1,5 @@
 // PEANUTS: Direct ARM64 Vulkan imports for a build with a verified embedded shader bank.
 // The Android loader owns dispatch; the VI surface is presented through the current game window.
-#if defined(__ANDROID__)
 #include "vka.h"
 #include "vk_android.h"
 #include "vka_guest_ext.h"
@@ -824,4 +823,3 @@ void *vka_guest_import(const char *name) {
     if (!fn) VRED("guest Vulkan: the selected Android loader does not export %s (named stub)", name);
     return fn;
 }
-#endif

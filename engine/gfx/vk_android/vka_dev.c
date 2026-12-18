@@ -1,6 +1,5 @@
 // The Vulkan device of the replay: instance, the one queue, the timeline that fences submissions, the completion thread that runs their CPU-side effects, and scratch memory.
 // Feature and extension choices follow the probe of android/spike (results/honor-pnm-n49.md): placed memory maps, buffer device addresses, update-after-bind arrays, display timing
-#if defined(__ANDROID__)
 #include "vka.h"
 #include <dlfcn.h>
 #include <sys/mman.h>
@@ -378,9 +377,7 @@ static int init_once(void) {
     if (x_ph && fph.queuePerfHint) V.perf_hint = (void *)vk.vkGetDeviceProcAddr(V.dev, "vkQueueSetPerfHintQCOM");
     VLOG("GPU clock floor (VK_QCOM_queue_perf_hint): %s", V.perf_hint ? "available (DM_VK_GPU_FLOOR)" : x_ph ? "extension without the feature" : "not on this device");
     vka_kgsl_after(V.perf_hint != NULL);
-#if defined(__ANDROID__)
     { int vka_floor_adpf(void), vka_floor_kgsl(void); if (!V.perf_hint && !vka_floor_kgsl()) VLOG("GPU clock floor through ADPF: %s", vka_floor_adpf() ? "each frame's span and GPU time reported against the game's shortest period (DM_VK_GPU_FLOOR_VIA)" : "off (DM_VK_GPU_FLOOR=0 or DM_VK_GPU_FLOOR_VIA=kgsl or off)"); }
-#endif
 
     VkPhysicalDeviceMapMemoryPlacedPropertiesEXT pmp = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAP_MEMORY_PLACED_PROPERTIES_EXT};
     VkPhysicalDeviceVulkan13Properties p13 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_PROPERTIES, .pNext = placed ? &pmp : NULL};
@@ -1204,9 +1201,7 @@ void vka_up_throttle(void) {
     }
 }
 void vka_up_stats(uint64_t *batches, uint64_t *waits, double *wait_ms) { if (batches) *batches = g_n_ubatch; if (waits) *waits = g_n_uwait; if (wait_ms) *wait_ms = g_uwait_ns / 1e6; }
-#endif
 
-#if defined(__ANDROID__)
 // DM_VK_GPU_FLOOR=s (live; default 100): the queue's GPU clock floor through VK_QCOM_queue_perf_hint, s % of the highest clock (100: the highest; 0: the driver's default
 // governor). The GPU's governor follows its busy time, and the replay keeps the GPU idle while it records the start of a frame, so it clocks down: the same replayed level
 // frame took 21-28 ms of GPU time with the clock up and 93-99 ms after two seconds of idle GPU (Adreno 840), and in the live level the GPU finished 23-33 ms after the
@@ -1487,4 +1482,3 @@ void vka_gpu_floor(void) {
     floor_set_(s, 0, again);
     { extern void peanuts_gpu_floor_beat(int, int) __attribute__((weak)); if (g_kg_host && !V.perf_hint && peanuts_gpu_floor_beat && VKA_ENV("PN_GPU_FLOOR_BEAT", 1)) peanuts_gpu_floor_beat(s, VKA_ENV("PN_GPU_FLOOR_BEAT_MS", 8)); }   // PEANUTS: the floor reaches the clock on "highest only" kernels (engine/peanuts/peanuts_gpufloor.c)
 }
-#endif

@@ -10,7 +10,6 @@
 // level at once, and the kernel holds it until the owning command has retired and its interval (QCOM_KGSL_IDLE_TIMEOUT, 80 ms by default) has passed, re-armed by
 // every later submit. With no frames (paused, in the background) the beat stops and the floor lapses within that interval. The game's own commands are untouched.
 // PN_GPU_FLOOR_BEAT=0 turns it off (the old behaviour; live). It runs only where vka_dev.c found the "highest only" form of the constraint (g_kg_host) and DM_VK_GPU_FLOOR > 0.
-#if defined(__ANDROID__)
 #include <errno.h>
 #include <fcntl.h>
 #include <stdint.h>
@@ -96,5 +95,3 @@ void peanuts_gpu_floor_beat(int pct, int ms) {
     }
     pthread_mutex_unlock(&g_mu);
 }
-
-#endif

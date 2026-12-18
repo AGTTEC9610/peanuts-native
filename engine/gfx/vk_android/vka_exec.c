@@ -3,7 +3,6 @@
 // Vulkan command buffer (gpb_sub_begin → gpb_exec per handle → gpb_sub_commit). This milestone covers what a first frame needs: render targets,
 // colour / depth-stencil / texture clears, buffer and texture copies, inline updates and fills, barriers, events, counters and fences. Draws and dispatches log once and are skipped
 // until the shader side lands. Every transfer op is followed by a full memory barrier: correct, not fast
-#if defined(__ANDROID__)
 #include "vka.h"
 #include "../nvn/nvn_gpu.h"
 #include "../nvn/nvn_progsnap.h"   // BindProgram records' program copies
@@ -2105,4 +2104,3 @@ int vka_rp_resume(const qs_cont *c, uint64_t fence, qs_cont *out) {
     g_pk = NULL; g_nxret = 0;
     return r;
 }
-#endif

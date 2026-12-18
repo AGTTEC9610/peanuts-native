@@ -224,15 +224,11 @@ void hid_keys_init(void) {
 // On Android (the launcher sets DM_CTL=<app files>/ctl.txt, tools/nxctl.sh appends to it) the reader starts at the file's end, so a previous run's lines are not
 // replayed; "env" lines go to the replay (dm_gfx_ctl_env: applied at the next frame boundary, VKA_ENV switches read again), and the replay takes "capture <n>",
 // "screenshot [path]" and "stats" (dm_gfx_ctl, vka_ctl.c). A file that shrank (rewritten) is read again from its start
-#if defined(__ANDROID__)
 void dm_gfx_ctl_env(const char *key, const char *val); int dm_gfx_ctl(const char *line);
-#endif
 static void players_script(int p, char *keys);   // PEANUTS(upstream-candidate): DM_CTL p<n> lines
 static void *ctl_main(void *arg) {
     const char *path = arg; long off = 0; char line[1100];
-#if defined(__ANDROID__)
     { FILE *f = fopen(path, "r"); if (f) { if (!fseek(f, 0, SEEK_END)) off = ftell(f); fclose(f); } }
-#endif
     for (;;) {
         FILE *f = fopen(path, "r");
         if (f && !fseek(f, 0, SEEK_END) && ftell(f) < off) off = 0;
@@ -255,10 +251,8 @@ static void *ctl_main(void *arg) {
                 if (!strncmp(line, "env ", 4)) { const char *k = line + 4; while (*k == ' ') k++;
                     if (!strncmp(k, "PN_ONLINE", 9) || !strncmp(k, "PN_NEXTENDO_", 12)) {
                         LOG("[RED] DM_CTL: env %.*s: online play's keys are the launcher's, not taken", (int)strcspn(k, "= "), k); continue; } }   // the key alone: never its value
-#if defined(__ANDROID__)
                 if (!strncmp(line, "env ", 4)) { char *eq = strchr(line + 4, '='); if (eq) { *eq = 0; dm_gfx_ctl_env(line + 4, eq + 1); } continue; }
                 if (dm_gfx_ctl(line)) continue;
-#endif
                 if (!strncmp(line, "env ", 4)) { char *eq = strchr(line + 4, '='); if (eq) { *eq = 0; setenv(line + 4, eq + 1, 1); LOG("DM_CTL: env %s=%s", line + 4, eq + 1); } continue; }
                 if (!strncmp(line, "drag ", 5)) {   // one finger, a step every 8 ms
                     float x0, y0, x1, y1, s = 0.3f; if (sscanf(line + 5, "%f %f %f %f %f", &x0, &y0, &x1, &y1, &s) < 4) { LOG("[RED] DM_CTL drag wants x0 y0 x1 y1 [seconds]"); continue; }

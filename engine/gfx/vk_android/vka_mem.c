@@ -16,7 +16,6 @@
 // pools of 100-500 MiB; the replay thread stood 300-500 ms in one submission, the game waited that long on its GPU fences with 3-4 ms of GPU work, and its render thread
 // that long in its own NVN calls). A lookup misses no segment by this: a pool's range is not in the table until its placement ends, and no command can use the pool before
 // gpb_pool_need returns.
-#if defined(__ANDROID__)
 #include "vka.h"
 #include "../nvn/nvn_gpu.h"
 #include "../nvn/nvn_dirty.h"
@@ -2394,4 +2393,3 @@ static void fb_gone(uintptr_t lo, uintptr_t hi, int back) {
     else if (ng <= 8 || !(ng & 63) || lostn) VLOG("file-backed pools: %#lx-%#lx %s: %d piece%s, %.1f MiB read back (%.1f ms)%s; %s", (unsigned long)lo, (unsigned long)hi, back ? "finalized, back to anonymous memory" : "released (dropped)",
                                                   k, k == 1 ? "" : "s", rb / 1048576.0, (mono_ns() - t0) / 1e6, lostn ? " (a failed mremap took a range down: mapped again from the copy)" : "", st);
 }
-#endif

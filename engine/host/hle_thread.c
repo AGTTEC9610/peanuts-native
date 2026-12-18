@@ -496,14 +496,9 @@ static void wake(thr_t *t, int64_t res) {
 // PEANUTS begin: a guest wait's timeout runs on the monotonic clock on Android. pthread_cond_timedwait takes its deadline on the wall clock unless the condition
 // variable says otherwise, and Android's wall clock is set while a game runs (network time, the user): set back by an hour during a 2 ms TimedWait, the wait's
 // timeout came an hour late; to a game that polls with timed waits that is a thread that never wakes (t_peanuts_syncstress.c, part 1, case 5). The thread's wait
-// condition variable (cv) is made for CLOCK_MONOTONIC and block_wait takes its deadline there. Apple has no pthread_condattr_setclock: as it was there
-#ifdef __ANDROID__
+// condition variable (cv) is made for CLOCK_MONOTONIC and block_wait takes its deadline there
 #define WAIT_CLOCK CLOCK_MONOTONIC
 static void wait_cv_init(pthread_cond_t *cv) { pthread_condattr_t a; pthread_condattr_init(&a); pthread_condattr_setclock(&a, WAIT_CLOCK); pthread_cond_init(cv, &a); pthread_condattr_destroy(&a); }
-#else
-#define WAIT_CLOCK CLOCK_REALTIME
-static void wait_cv_init(pthread_cond_t *cv) { pthread_cond_init(cv, NULL); }
-#endif
 // Hold G so a departing peer cannot signal between the predicate check and the wait.
 static void main_handoff_wait(thr_t *self, thr_t *peer) {
     struct timespec deadline;
@@ -1052,11 +1047,7 @@ uint32_t svc_thread_main_init(void) {
     pthread_key_create(&g_keythr, NULL);
     qos_map_init();
     { int v = core_preempt_env(); g_core_preempt = v >= 0 ? v == 1 : DM_GAME_CORE_PREEMPT == 1; }   // PEANUTS: 2 (core_preempt lock) is the core lock, not core_preempt
-#ifdef __ANDROID__
     { const char *e = getenv("DM_MAIN_HANDOFF_NOTIFY"); g_main_handoff_notify = e ? atoi(e) != 0 : 1; }   // PEANUTS: default on Android (avoids 50 us nanosleep timer-slack stalls in dm_yield_to_core_peers)
-#else
-    { const char *e = getenv("DM_MAIN_HANDOFF_NOTIFY"); g_main_handoff_notify = e && atoi(e); }   // PEANUTS
-#endif
     if (g_main_handoff_notify) {
         wait_cv_init(&g_main_handoff_cv);
         LOG("guest threads: notified same-core handoffs (DM_MAIN_HANDOFF_NOTIFY=1)");
@@ -1355,10 +1346,8 @@ void svc_thread_dump(void) {
         for (unsigned i = 0; i < nth; i++) {
             int guest = 0; for (thr_t *t = g_all; t; t = t->all) if (t->mport == ths[i]) { guest = 1; break; }
             char tname[40] = "";
-#if defined(__ANDROID__)
             if (!guest) { char cp[64], nm[32] = ""; snprintf(cp, sizeof cp, "/proc/self/task/%u/comm", (unsigned)ths[i]); int cfd = open(cp, O_RDONLY);   // its name (vk-replay, vk-enc ...), read before it is suspended
               if (cfd >= 0) { ssize_t k = read(cfd, nm, sizeof nm - 1); close(cfd); if (k > 0) { nm[k] = 0; nm[strcspn(nm, "\n")] = 0; snprintf(tname, sizeof tname, " '%s'", nm); } } }
-#endif
             if (!guest && ths[i] != plat_thread_self() && !plat_thread_suspend(ths[i])) {
                 plat_regs_t st;
                 if (!plat_thread_get_regs(ths[i], &st)) {
@@ -1367,9 +1356,7 @@ void svc_thread_dump(void) {
                     uint64_t fp = st.fp, pc = st.pc;
                     for (int k = 0; k < 12 && p < (int)sizeof line - 80; k++) {
                         Dl_info di; module_t *m = module_of((void *)pc);
-#if defined(__ANDROID__)
                         if (!m && pc >> 39) pc &= (1ull << 39) - 1;   // a return address signed by pointer authentication: its high bits are the code, not the address (39-bit user addresses)
-#endif
                         if (m) p += snprintf(line + p, sizeof line - p, " %s+%#llx", m->name, pc - (uint64_t)m->base);
                         else if (dladdr((void *)pc, &di) && di.dli_sname) p += snprintf(line + p, sizeof line - p, " %s+%#lx", di.dli_sname, (unsigned long)(pc - (uint64_t)di.dli_saddr));
                         else if (dladdr((void *)pc, &di) && di.dli_fname && di.dli_fbase) { const char *b = strrchr(di.dli_fname, '/'); p += snprintf(line + p, sizeof line - p, " %s+%#lx", b ? b + 1 : di.dli_fname, (unsigned long)(pc - (uint64_t)di.dli_fbase)); }   // a stripped library: its offset, for addr2line on the unstripped one

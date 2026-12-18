@@ -24,9 +24,7 @@ static void guest_main(void) {
     ((fn0)req("_init_libc0"))();
     LOG(">>> nnosInitialize"); ((fn2)req("nnosInitialize"))(hmain, 0);
     // Redirect a legacy fixed stack range after Horizon initialization.
-#if defined(__ANDROID__)
     { void dm_legacy_stack_region(void); dm_legacy_stack_region(); }
-#endif
     ((fn0)req("_init_libc1"))();
     LOG(">>> nninitInitializeSdkModule"); ((fn0)req("nninitInitializeSdkModule"))();
     // The game arguments are in place before nninitStartup, as on hardware (nn::os takes them from the process argument area in nnosInitialize): Unreal Engine's nninitStartup

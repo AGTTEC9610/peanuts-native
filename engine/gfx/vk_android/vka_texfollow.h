@@ -9,7 +9,7 @@
 // gpu_owned) enters a set of guest ranges with the GPU-write epoch of its newest write (a counter of GPU writes, as the gw_t list's seq counts writes into guest memory).
 //   - a texture is taken into following (a flush mark, a first use tracked from its storage) only when no GPU-written image of a live pool lies over its storage;
 //   - a followed image is uploaded again after a CPU write only when no GPU-written image over its storage was written after its last upload (vka_tf_reupload_ok); else
-//     its following ends with no upload, as nvn_ft_poll (hle_nvn.c, Metal) drops a texture the GPU wrote.
+//     its following ends with no upload.
 // Modes (vka_tf_mode): 0 off (the profile keys as before), 1 (the default) follow for every game with a key in a profile forcing that key's old path (vka_tf_key), 2 follow
 // for every game and the profile keys ignored (the A/B arm that shows a key's users without it). Mode 1 became the default after A/B runs on the AYN Thor, and the release
 // profiles' rows of the two keys went with it; a profile that still sets a key keeps that key's path.

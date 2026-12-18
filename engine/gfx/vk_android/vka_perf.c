@@ -7,7 +7,6 @@
 // From API 35 the report also carries the frame's GPU time (APerformanceHint_reportActualWorkDuration2, AWorkDuration_setActualGpuDurationNanos): the GPU's governor sees
 // the frame's GPU work against the target instead of only its busy percentage (on the SM8850 phone the same replayed frame took 35 ms of GPU time right after a busy
 // stretch and 94-98 ms after 2.6 s of idle GPU: its clock follows load). DM_VK_ADPF_GPU=0 (live) reports CPU time only
-#if defined(__ANDROID__)
 #include "vka.h"
 #include <dlfcn.h>
 #include <stdlib.h>
@@ -427,4 +426,3 @@ void gpb_gpu_extra(uint64_t f, char *out, size_t n) {
     else if (g_tsq[q].f == f && g_tsq[q].state == 1 && o < n) snprintf(out + o, n - o, "; busiest threads: not read yet");
     pthread_mutex_unlock(&g_tsmu);
 }
-#endif

@@ -107,7 +107,6 @@ static void mem_init(void) {
 }
 
 // Older SDKs initialize fixed stack bounds before the stack-region GetInfo types existed.
-#if defined(__ANDROID__)
 void dm_legacy_stack_region(void) {
     for (int i = 0; i < g_nmod; i++) {
         module_t *sdk = &g_mod[i];
@@ -124,7 +123,6 @@ void dm_legacy_stack_region(void) {
         return;
     }
 }
-#endif
 
 // Application memory pool = the 3285 MB the Switch (4 GB model) gives applications. At startup (main+0x1b66160) the game sets the whole total reported by QueryMemoryInfo as the heap, retrying with 2 MB less on failure,
 // and hands the whole block to its own StandardAllocator (main+0x32137a0) -- so heap size = pool − image footprint, it has only as much as the host reports.

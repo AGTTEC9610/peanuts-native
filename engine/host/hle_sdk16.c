@@ -127,19 +127,12 @@ static font_t font_first(const char *env, const char *file, const char *fallback
     return (font_t){0};
 }
 // The standard font (types 0 and the fallback of every other): DM_SHARED_FONT, then $DM_FONT_DIR/standard.ttf (Android: the APK's Noto Sans Regular, third_party/fonts), then the system's own (SYSTEM_FONT), last
-// because it differs per phone: macOS's Arial Unicode; Android's RobotoStatic-Regular.ttf (Android 13 and later) before Roboto-Regular.ttf, which since Android 12 is a variable font (fvar, gvar, no kern)
-#ifdef __ANDROID__
+// because it differs per phone: Android's RobotoStatic-Regular.ttf (Android 13 and later) before Roboto-Regular.ttf, which since Android 12 is a variable font (fvar, gvar, no kern)
 #define SYSTEM_FONT "/system/fonts/RobotoStatic-Regular.ttf:/system/fonts/Roboto-Regular.ttf"
 // Types 1-4 (Chinese, Korean): a plain TrueType CJK font of the phone, if it has one (older Androids: DroidSansFallback; some ROMs: NotoSans<script>-Regular.ttf); the stock Noto Sans CJK is a CFF .ttc and is skipped
 #define SYSTEM_FONT_SC "/system/fonts/NotoSansSC-Regular.ttf:/system/fonts/NotoSansHans-Regular.ttf:/system/fonts/DroidSansFallbackFull.ttf:/system/fonts/DroidSansFallback.ttf"
 #define SYSTEM_FONT_TC "/system/fonts/NotoSansTC-Regular.ttf:/system/fonts/NotoSansHant-Regular.ttf:/system/fonts/DroidSansFallbackFull.ttf:/system/fonts/DroidSansFallback.ttf"
 #define SYSTEM_FONT_KR "/system/fonts/NotoSansKR-Regular.ttf:/system/fonts/NotoSansKorean-Regular.ttf:/system/fonts/DroidSansFallbackFull.ttf:/system/fonts/DroidSansFallback.ttf"
-#else
-#define SYSTEM_FONT "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"   // has the CJK characters itself
-#define SYSTEM_FONT_SC NULL
-#define SYSTEM_FONT_TC NULL
-#define SYSTEM_FONT_KR NULL
-#endif
 // Per shared-font type: its name for the log, the file in $DM_FONT_DIR (the downloaded or bundled CJK fonts, one TTF each), the phone's own plain-TTF CJK fonts. Types 1 and 2 share a file
 static const struct { const char *name, *file, *sys; } FONT_TYPE[6] = {
     {"standard", "standard.ttf", NULL}, {"ChineseSimplified", "cjk_sc.ttf", SYSTEM_FONT_SC}, {"ExtChineseSimplified", "cjk_sc.ttf", SYSTEM_FONT_SC},

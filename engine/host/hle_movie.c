@@ -242,12 +242,8 @@ void md_nv12(const vpx_image_t *im, uint8_t *dst, int w, int h) {
         for (; x < cw2 && 2 * x + 1 < w; x++) { o[2 * x] = u[x]; o[2 * x + 1] = v[x]; }
     }
 }
-#ifdef __ANDROID__   // the Vulkan replay's (vka_present.c), when it is linked in: 1 when the swapchain is BGRA
-__attribute__((weak)) int vka_swap_rb(void);
+__attribute__((weak)) int vka_swap_rb(void);   // the Vulkan replay's (vka_present.c), when it is linked in: 1 when the swapchain is BGRA
 #define MD_SWAP_RB() (&vka_swap_rb && vka_swap_rb())
-#else
-#define MD_SWAP_RB() 0
-#endif
 
 // I420 → RGBA (native texture mode): by the colour space and range the picture declares (VP9 colour config; when undeclared BT.709 from 720 lines up, else BT.601), 16-bit fixed point; a smaller picture is padded with black, a larger one cropped
 static int g_rgba_neon = -1;   // DM_MOVIE_RGBA_NEON=0: the scalar loop only (A/B)

@@ -8,7 +8,6 @@
 // --list: the textures the frame's records name, with their images; --dump: PNGs of those serials' level 0; --dump-rt: of every colour image the GPU wrote among them;
 // --dump-gpu: of every colour image the GPU wrote, named by the records or not (intermediate targets: a scene before its upscaler).
 // Exit status: 0 the frame equals the live one (within --max-pixels), 1 it differs, 2 the capture cannot be replayed by this build ([RED] line)
-#if defined(__ANDROID__)
 #include "vka_capture.h"
 #include "../nvn/nvn_gpu.h"
 #include "../nvn/nvn_dirty.h"
@@ -407,7 +406,7 @@ __attribute__((visibility("default"))) int nxhost_replay(int argc, char **argv) 
             }
             uint64_t t1 = mono();
             gpb_set_frame(fno); gpb_set_queue_origin_lower_left(qll);
-            gpb_sub_begin(); nvn_ft_poll(); gpb_sub_index(hs, (int)nh);
+            gpb_sub_begin(); gpb_sub_index(hs, (int)nh);
             for (uint32_t i = 0; i < nh; i++) { gpb_exec_rest(hs + i + 1, (int)(nh - i - 1)); gpb_exec((const uint8_t *)(uintptr_t)hs[i]); }
             gpb_exec_rest(NULL, 0); gpb_sub_commit();
             exec_ns += mono() - t1;
@@ -499,4 +498,3 @@ __attribute__((visibility("default"))) int nxhost_replay(int argc, char **argv) 
     fflush(stdout);
     _exit(ok_all ? 0 : 1);   // no destructors: the device and placed memory go with the process
 }
-#endif
