@@ -23,9 +23,11 @@ on a phone. Python 3 and its standard library only; every command exits non-zero
   kits.py install --serial <serial> [--only <title ID>...] [--app <package>] [<dir>]
       the kits, the manifest and the game index into a test app's cache over adb (dev.nxnative.android.test.peanuts, or another test app with --app, never
       the Peanuts Native app), for a test without GitHub.
-  kits.py next [--only <title ID>...] [<dir>] [--date YYYY-MM-DD]
-      a new version on top of the notes (kits/games/<title ID>.tsv) of each release game, or these, that changed since its newest one: a draft with the
-      authors and pull requests from the commits, and a changed row when its baseline rose. Put its sentences in better words before you commit it.
+  kits.py next [--only <title ID>...] [<dir>] [--date YYYY-MM-DD] [--check]
+      a new version on top of the notes (kits/games/<title ID>.tsv) of each release game, or these, whose kit changed since its newest one: the kit this
+      tree makes (no Gradle run) is not the one the newest version's digest stands for. A move of a folder is no change: the content counts. A draft with the
+      authors and pull requests from the commits that changed the kit, and a changed row when its baseline rose. Put its sentences in better words before
+      you commit it. --check (or --dry-run) writes nothing: the same lines, and exit 1 when a game needs a version, 0 when none does.
   kits.py stamp [<dir>] [--only <title ID>...] [--again]
       the digest of each game's kit into its newest version, so that verify sees a kit that changed without a new version.
   kits.py history [<file>]
@@ -212,11 +214,15 @@ def tools_files(repo, g, mode, r, files=None, apk=True):
     return out
 
 
+def carried(r, sub):
+    """Whether nxKits puts this file of a game's folder (its path below the folder) into the game's kit: build.gradle's skip rule (rules), and no code"""
+    return sub not in r['skip_top'] and not set(sub.split('/')) & r['skip_part'] and not sub.endswith('.py') and not sub.startswith('mod_ports/')
+
+
 def kit_files(repo, g, r, files=None):
     """What nxKits puts of games/<g>/ into the game's kit (under KIT_GAMES): its data, patches.tsv and the files its rows name too, and no code (patches.py comes with the
     APK's tools.zip)"""
-    return {f'{KIT_GAMES}{g}/{sub}': f for sub, f in (files if files is not None else walk(repo, g)).items()
-            if sub not in r['skip_top'] and not set(sub.split('/')) & r['skip_part'] and not sub.endswith('.py') and not sub.startswith('mod_ports/')}
+    return {f'{KIT_GAMES}{g}/{sub}': f for sub, f in (files if files is not None else walk(repo, g)).items() if carried(r, sub)}
 
 
 # the patches.tsv rows that name a file below the profile folder (games/README.md), by kind: the column of the file and of its SHA-256 (0 is the kind)
@@ -993,43 +999,133 @@ def git(repo, *args):
     return r.stdout
 
 
-def next_versions(repo, d, games, date=None):
-    """A version on top of the notes of each game whose folder changed since its newest version, or whose kit in d is not the one that version stands for: a draft
-    with the kind, the sentence, the authors and the pull requests from the commits, to be put in better words before it is committed"""
+# ----- next: a game's kit as this tree makes it, and what its folder held at a commit. A game changed when its kit's content did, wherever its files are
+
+GENERATOR = 'engine/peanuts/profile/gen_runtime_profile.py'   # nxGenericProfiles' generator of a game's profile.bin (build.gradle)
+SEED, PROGRAMS = 'vk_prewarm.bin', 'vk_programs.bin'   # the files of a profile that nxGenericProfiles makes its seed and programs play files of
+# every place the profiles and the notes have had in this repository, today's first (scripts/repo_move.py, the layout of 2026-12-17): a commit is read at the
+# place it has, and a file counts by its content there, so a move of the folder is no change
+GAME_PLACES = ('games', 'dm/games')
+NOTES_PLACES = (GAME_NOTES, 'peanuts/kits/games')
+
+
+def tree_kit(repo, g, r, files=None):
+    """The files of the kit nxKits makes of the game from this tree, {name: bytes}, without a Gradle run: its folder as kit_files takes it, and its play files as
+    build.gradle's nxGenericProfiles makes them: profile.bin from the generator, run as Gradle runs it, the seed (the profile's vk_prewarm.bin, empty without one;
+    for a game with a release seed kit_digest takes the release's SHA-256, whatever is here) and programs (its vk_programs.bin). files: the game's folder (walk),
+    so every byte is read from where walk finds it"""
+    repo = Path(repo)
+    files = walk(repo, g) if files is None else files
+    out = {n: f.read_bytes() for n, f in kit_files(repo, g, r, files).items()}
+    with tempfile.TemporaryDirectory() as t:
+        p = Path(t) / f'{g}.profile.bin'
+        made = subprocess.run([sys.executable, str(repo / GENERATOR), 'profile', g, str(p)], cwd=repo, capture_output=True, text=True, encoding='utf-8', errors='replace',
+                              env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'})   # no games/__pycache__: release-kits.sh wants games as committed, ignored files too
+        if made.returncode or not p.is_file():
+            why = ((made.stdout + made.stderr).strip().splitlines() or [f'exit {made.returncode}'])[-1]
+            raise Problem(f'{g}: no profile.bin from {GENERATOR}, so the kit this tree makes is not known: {why}')
+        out[f'profiles/{g}.profile.bin'] = p.read_bytes()
+    out[f'profiles/{g}.seed'] = files[SEED].read_bytes() if SEED in files else b''
+    if PROGRAMS in files:
+        out[f'profiles/{g}.programs'] = files[PROGRAMS].read_bytes()
+    return out
+
+
+def file_at(repo, rev, places, path):
+    """A file's bytes at a commit, from the first of these places that has it there; None when none has"""
+    for d in places:
+        r = subprocess.run(['git', 'show', f'{rev}:{d}/{path}'], cwd=repo, capture_output=True)
+        if not r.returncode:
+            return r.stdout
+    return None
+
+
+def inputs_at(repo, g, rev, r):
+    """What a commit gives the game's kit: {path below the game's folder: git's id of the file's content} of the files nxKits takes (carried), at the place the
+    profiles have in that commit; {} for a commit without the folder"""
+    for d in GAME_PLACES:
+        prefix = f'{d}/{g}/'
+        rows = [x.split('\t', 1) for x in git(repo, 'ls-tree', '-r', '-z', rev, '--', prefix).split('\0') if x]
+        if rows:
+            return {path[len(prefix):]: meta.split()[2] for meta, path in rows if carried(r, path[len(prefix):])}
+    return {}
+
+
+def inputs_now(repo, g, r, files):
+    """The same of the tree as it is: git's id of the content of each file nxKits takes (git hash-object, which reads a file wherever it is). files: walk's"""
+    subs = [sub for sub in files if carried(r, sub)]
+    ids = git(repo, 'hash-object', '--no-filters', '--', *[str(files[sub]) for sub in subs]).split() if subs else []
+    return dict(zip(subs, ids))
+
+
+def version_commit(repo, g):
+    """The commit a game's newest version is from: the first that has the version's row as the notes have it now (for a stamped version the commit of its
+    digest, so the tree its kit was built from), read at each place the notes have had. '' when no commit has the row"""
+    first = lambda b: next((x for x in (b or b'').decode('utf-8', 'replace').split('\n') if x.startswith('version\t')), None)
+    row, found = first((Path(repo) / GAME_NOTES / f'{g}.tsv').read_bytes()), ''
+    for c in git(repo, 'log', '--topo-order', '--format=%H', '--', *[f'{d}/{g}.tsv' for d in NOTES_PLACES]).split():
+        if first(file_at(repo, c, NOTES_PLACES, f'{g}.tsv')) != row:
+            break   # git names a commit before the commits it was made from: the commit before this one is the first that had the row
+        found = c
+    return found
+
+
+def kit_commits(repo, g, since, r):
+    """The commits after since (all of them without it) that changed what the game's kit carries, oldest first: who made a version is read from them (people).
+    A commit counts by content, what nxKits takes of the folder before and after it, so one that moved the folder is none. A merge is none: its commits are"""
+    out = []
+    for line in git(repo, 'log', '--no-merges', '--reverse', '--format=%H %P', f'{since}..HEAD' if since else 'HEAD', '--', *[f'{d}/{g}' for d in GAME_PLACES]).splitlines():
+        c, *parents = line.split()
+        if (inputs_at(repo, g, parents[0], r) if parents else {}) != inputs_at(repo, g, c, r):
+            out.append(c)
+    return out
+
+
+def next_versions(repo, d, games, date=None, write=True):
+    """A version on top of the notes of each game whose kit changed since its newest version: the kit this tree makes (tree_kit) is not the one the version's
+    digest stands for, or the kit in d is not. A version without a digest yet (written since the last publish) is compared by what its commit gave the kit. A
+    draft with the kind, the sentence, the authors and the pull requests from the commits, to be put in better words before it is committed. write=False: the
+    same lines, and no notes written"""
     out, date = [], date or datetime.date.today().isoformat()
-    kit_skip = rules(repo)['skip_top']   # build.gradle's nxKits skip list (README.md, the seeds, pc_build.tsv)
+    r = rules(repo)   # build.gradle's own rule of what a kit carries
     rows = read_manifest(one_manifest(d))[1] if Path(d).is_dir() and list(Path(d).glob('kits-[0-9]*.tsv')) else {}
     for g in games:
-        p, folder = repo / GAME_NOTES / f'{g}.tsv', f'games/{g}'
+        p = repo / GAME_NOTES / f'{g}.tsv'
         versions = game_notes(repo, g)
-        since = git(repo, 'log', '-1', '--format=%H', '--', f'{GAME_NOTES}/{g}.tsv').strip() if versions else ''
-        span = [f'{since}..HEAD'] if since else []
-        skip = lambda f: f.endswith(('README.md', '.py')) or f.startswith('mod_ports/') or f in kit_skip   # what no kit carries
-        commits, changed = [], set()
-        for c in git(repo, 'log', '--reverse', '--format=%H', *span, '--', folder).split():
-            files = [f[len(folder) + 1:] for f in git(repo, 'diff-tree', '--root', '-r', '--no-commit-id', '--name-only', c, '--', folder).split('\n') if f]
-            if [f for f in files if not skip(f)]:
-                commits.append(c)
-                changed |= {f for f in files if not skip(f)}
-        other = [x for x in stale(repo, d, {g: rows[g]} if g in rows else {}) if 'stands for' in x]
-        if versions and (not commits and not other or git(repo, 'status', '--porcelain', '--', f'{GAME_NOTES}/{g}.tsv').strip()):
-            continue   # nothing changed, or a version is being written already
-        show = lambda at: subprocess.run(['git', 'show', f'{at}:{folder}/game.tsv'], cwd=repo, capture_output=True).stdout
-        new = (repo / folder / 'game.tsv').read_bytes()
+        if versions and git(repo, 'status', '--porcelain', '--', f'{GAME_NOTES}/{g}.tsv').strip():
+            continue   # a version is being written already
+        files = walk(repo, g)
+        if 'game.tsv' not in files:
+            raise Problem(f'{g}: no profile (games/{g}/game.tsv)')
+        new = files['game.tsv'].read_bytes()
         if versions:
-            last = version_key(versions[0]['version'])
-            kind, text = change(changed, show(since), new)
+            newest = versions[0]
+            other = [x for x in stale(repo, d, {g: rows[g]} if g in rows else {}) if 'stands for' in x]
+            if newest['digest'] and not other and kit_digest(repo, g, tree_kit(repo, g, r, files)) == newest['digest']:
+                continue   # the kit this tree makes is the one its newest version stands for
+            # what changed, for the sentence: the files nxKits takes, by content, between the version's commit and the tree as it is
+            since, now = version_commit(repo, g), inputs_now(repo, g, r, files)
+            was = inputs_at(repo, g, since, r) if since else now
+            changed = sorted(sub for sub in was.keys() | now.keys() if was.get(sub) != now.get(sub))
+            if not newest['digest'] and not changed:
+                continue   # no digest to compare with yet, and the folder gives its kit what the version's commit gave it
+            old_game = (file_at(repo, since, GAME_PLACES, f'{g}/game.tsv') or b'') if since else new
+            last = version_key(newest['version'])
+            kind, text = change(changed, old_game, new)
             v = (last[0] + 1, 0, 0) if kind == 'not' else (last[0], last[1] + 1, 0) if kind == 'game' else (last[0], last[1], last[2] + 1)
-            notes = baseline_notes(g, changed, show(since), new, (kind, text))
+            notes = baseline_notes(g, changed, old_game, new, (kind, text))
+            commits = kit_commits(repo, g, since, r) if since else []
         else:
             names = list(builds(new).values())
             kind, text, v = 'new', f'Builds version{"s" if len(names) > 1 else ""} {" and ".join(names)}.', (1, 0, 0)
             notes = [(kind, text)]
+            commits = kit_commits(repo, g, '', r)
         authors, prs = people(repo, commits)
         head = ['\t'.join(['version', '.'.join(map(str, v)), date, version_of(repo)])] + ['\t'.join([k, t, ','.join(authors), ','.join(prs)]).rstrip('\t') for k, t in notes]
-        old = p.read_text(encoding='utf-8').split('\n', 1)[1] if versions else ''
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text('\n'.join([NOTES_HEAD, *head]) + '\n' + old, encoding='utf-8', newline='\n')
+        if write:
+            old = p.read_text(encoding='utf-8').split('\n', 1)[1] if versions else ''
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text('\n'.join([NOTES_HEAD, *head]) + '\n' + old, encoding='utf-8', newline='\n')
         out.append(f'{g} {head[0].split(chr(9))[1]}: {" ".join(t for _, t in notes)} ({", ".join(authors) or "no author found"})')
     return out
 
@@ -1673,6 +1769,7 @@ def main(argv=None):
     p = sub.add_parser('install'); p.add_argument('dir', nargs='?'); p.add_argument('--serial', required=True); p.add_argument('--only', **only)
     p.add_argument('--app', default=TEST_APP); p.add_argument('--unsigned', action='store_true')
     p = sub.add_parser('next'); p.add_argument('dir', nargs='?'); p.add_argument('--only', **only); p.add_argument('--date')
+    p.add_argument('--check', '--dry-run', action='store_true', dest='check')
     p = sub.add_parser('stamp'); p.add_argument('dir', nargs='?'); p.add_argument('--only', **only); p.add_argument('--again', action='store_true')
     p = sub.add_parser('history'); p.add_argument('file', nargs='?')
     p = sub.add_parser('published'); p.add_argument('new'); p.add_argument('old', nargs='*'); p.add_argument('--history')
@@ -1732,7 +1829,10 @@ def main(argv=None):
         elif a.cmd == 'install':
             print(install(repo, d, a.serial, a.only, a.app))
         elif a.cmd == 'next':
-            print('\n'.join(next_versions(repo, d, a.only or release_games(repo), a.date)) or 'no game changed since its newest version')
+            drafts = next_versions(repo, d, a.only or release_games(repo), a.date, write=not a.check)
+            print('\n'.join(drafts) or 'no game changed since its newest version')
+            if a.check and drafts:
+                raise Problem(f'{len(drafts)} game{"s" if len(drafts) > 1 else ""} changed since the newest version: kits.py next writes the draft{"s" if len(drafts) > 1 else ""} (nothing written)')
         elif a.cmd == 'stamp':
             n, left = stamp(repo, d, a.only, a.again)
             for x in left:

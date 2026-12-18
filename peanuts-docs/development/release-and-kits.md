@@ -46,7 +46,8 @@ PN_KITS_KEY=<the releases' private key file> scripts/release-kits.sh <version> [
 ```
 
 then the release APK with `-PnxKits=remote`. `next` and `stamp` write `kits/games/`: put the drafts in words for players and commit them before the
-release script, which wants them as committed. Set `PN_PREWARM_SEEDS` for `kits.py build` as for the APK (above). The script checks everything
+release script, which wants them as committed. `kits.py next --check` says which games need a version and writes nothing.
+Set `PN_PREWARM_SEEDS` for `kits.py build` as for the APK (above). The script checks everything
 and signs before it uploads anything, and a remote APK takes no manifest, index or history without the signature of the key in
 `kits/signing-key.pub`. A fix of a game's tables is the same commands from the release's tree with the fixed profile, the script with
 `--only <title ID>`; a fix that changes the tools or a `patches.py` needs an app release, and the script refuses it. The private key stays with whoever publishes the kits, never in the repository; a remote APK is not built without the public key
