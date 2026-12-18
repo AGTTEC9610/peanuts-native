@@ -43,7 +43,7 @@ The work folder's `run/route.sh <run> [secs]` boots on a fresh save and presses 
 - Not checked: 13 Sentinels and Catherine: Full Body's CPKs with the new reader (no files on the drives), and the clear fix in other games beyond the unit tests.
 - AGENTS.md still calls Mario Kart 8 Deluxe's SDK 4.4.0 "the oldest SDK so far"; this game's SDK 3.6.0 is older.
 
-<!-- PEANUTS begin: Bayonetta 2 Android support -->
+<!-- Bayonetta 2 Android support -->
 
 ## Android
 
@@ -118,4 +118,3 @@ Preliminary native Termux targeted shader split completed in 5.446 seconds.
   validation remain pending.
 - Extended memory measurements and later chapters remain untested.
 
-<!-- PEANUTS end -->

@@ -47,7 +47,7 @@ General host changes first needed here; each applies to every game:
 - **Oodle's streaming decoder in the Mac host's tool mode** (`hle_oodle.c`, `OodleLZDecoder_*`, `oodle_packs`) and the **PKZ / DAT readers**: [01, Compressed RomFS content](../../peanuts-docs/agents/01-extract.md#compressed-romfs-content).
 - **PlatinumGames shader objects** (`pg_shader`): [PlatinumGames' shader objects](../../peanuts-docs/reference/shaders.md#platinumgames-shader-objects).
 
-<!-- PEANUTS begin: Android results (#846) -->
+<!-- Android results (#846) -->
 ## Android (POCO Pad X1, 2026-11-27)
 
 On the release list from 0.1.10 (`release/release-titles.txt`, so in the default APK), with no readiness row. It is still little tested on Android: the run below is one phone, and the 60 fps mode is experimental.
@@ -56,7 +56,6 @@ On the release list from 0.1.10 (`release/release-titles.txt`, so in the default
 - The run used a patched Turnip build that is not part of the app ("Gen8 V39-patched"), RAM Saver and background pipelines on, frame generation off, and three switches in the game's environment: `DM_VK_ENC_BATCH=8192`, `DM_VK_ENC_TAIL=32768`, `DM_VK_ENC_SPIN=100`. With them the game stayed close to 30 fps; no frame-time numbers were recorded.
 - `fps_limit_present 1` with `fps_limit 30` and `fps_modes 30,60`: the game starts at 30 fps; 60 is offered as experimental.
 - Not checked: 60 fps, whether the game keeps its normal speed at 30 and at 60, Qualcomm's own driver, the app's own Turnip builds, a phone with 12 GB or more, and anything past the second chapter.
-<!-- PEANUTS end -->
 
 ## Open
 

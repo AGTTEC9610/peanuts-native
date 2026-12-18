@@ -1,4 +1,4 @@
-<!-- PEANUTS: profile added in Peanuts Native -->
+<!-- profile added in Peanuts Native -->
 
 # WarioWare: Get It Together! (`0100563010E0C000`)
 <!-- games table row: build=1.0.0 | sdk=10.4.1 | engine=NintendoWare Bezel Engine 1.50 | comment=PEANUTS: Peanuts-only profile; plays on an AYN Thor (Turnip) -->

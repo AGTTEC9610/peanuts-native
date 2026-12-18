@@ -1,4 +1,4 @@
-<!-- PEANUTS: new profile, provisional -->
+<!-- new profile, provisional -->
 # FINAL FANTASY (Pixel Remaster) (`01000EA014150000`)
 <!-- games table row: sdk=19.2.2 | engine=Unity 2022.3.30f1 | comment=PEANUTS: Peanuts-only profile, provisional -->
 

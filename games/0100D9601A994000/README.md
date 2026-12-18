@@ -1,13 +1,13 @@
 # One Piece Odyssey Deluxe Edition (`0100D9601A994000`)
 <!-- games table row: build=1.0.0 | sdk=15.3.0 | engine=Unreal Engine 4.25, CRIWARE | comment=PEANUTS: Peanuts-only profile -->
 
-<!-- PEANUTS: Peanuts-only profile (Banana Native has none for this title) -->
+<!-- Peanuts-only profile (Banana Native has none for this title) -->
 
 *One Piece Odyssey Deluxe Edition* (ILCA / Bandai Namco; Unreal Engine 4.25, project `Kizok`; SDK `15.3.0`, NVN, CRIWARE). It loads `main`, `subsdk0` (NintendoSDK movie) and `sdk`.
 
 ## Status
 
-Provisional (2026-11-30). Packed on the PC from the base game (`v0`, display version `1.0.0`): all three modules rewritten, all 36,338 shaders translated and valid for `spirv-val`. On the release list from 0.1.10 (`release/release-titles.txt`, so in the default APK), with no readiness row. Runs on the AYN Thor (Turnip 27.0.0-R2, 2026-11-30): language and brightness prompts, the opening movie, title, new adventure, the opening cutscenes and free control on South Beach (walking, camera, map, the first episode event), 59.3 fps almost throughout (GPU busy p50 5-8 ms), AAudio 48 kHz with 2 underruns at the start only, the autosave written and resumed after a relaunch. Background pipelines stay on: the first run drew the opening scenes right, without the green first-run lighting seen on some other Unreal games. No battle was reached. A relaunch reads the pipeline cache and starts without a prepare. The profile offers frame rate caps from 20 to 120 fps (see [Frame rate](#frame-rate)). <!-- PEANUTS: on the 0.1.10 release list -->
+Provisional (2026-11-30). Packed on the PC from the base game (`v0`, display version `1.0.0`): all three modules rewritten, all 36,338 shaders translated and valid for `spirv-val`. On the release list from 0.1.10 (`release/release-titles.txt`, so in the default APK), with no readiness row. Runs on the AYN Thor (Turnip 27.0.0-R2, 2026-11-30): language and brightness prompts, the opening movie, title, new adventure, the opening cutscenes and free control on South Beach (walking, camera, map, the first episode event), 59.3 fps almost throughout (GPU busy p50 5-8 ms), AAudio 48 kHz with 2 underruns at the start only, the autosave written and resumed after a relaunch. Background pipelines stay on: the first run drew the opening scenes right, without the green first-run lighting seen on some other Unreal games. No battle was reached. A relaunch reads the pipeline cache and starts without a prepare. The profile offers frame rate caps from 20 to 120 fps (see [Frame rate](#frame-rate)). <!-- on the 0.1.10 release list -->
 
 ## Frame rate
 

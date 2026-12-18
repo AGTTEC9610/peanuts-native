@@ -1,4 +1,4 @@
-<!-- PEANUTS: new profile (not in Banana Native), added 2026-12-14 -->
+<!-- new profile (not in Banana Native), added 2026-12-14 -->
 # Contra: Operation Galuga (`0100CF401A98E000`)
 <!-- games table row: build=1.0.2 (provisional) | sdk=16.2.4 | engine=Unity 2021.3.29f1 IL2CPP, FMOD | comment=PEANUTS: Peanuts-only profile, provisional -->
 

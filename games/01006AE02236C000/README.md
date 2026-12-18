@@ -1,4 +1,4 @@
-<!-- PEANUTS: exact-build host bring-up -->
+<!-- exact-build host bring-up -->
 # Double Dragon Revive
 <!-- games table row: build=1.0.0, N1.10 | sdk=18.3.1 | engine=Unreal Engine 5.4.3 | comment=PEANUTS: host bring-up; Android gameplay unverified -->
 

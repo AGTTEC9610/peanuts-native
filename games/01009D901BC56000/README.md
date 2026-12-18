@@ -5,7 +5,7 @@ Update 1.1.0 (v65536) over the base game, SDK 18.3.5. Unity 6000.0.28f1 IL2CPP w
 
 Plays on the Mac at 60 fps: the title, a new save, the opening movie, the island and Jungle maps, and the opening of 1-1 Jungle Hijinxs (running, jumping, damage, losing a life and restarting). An unsigned IPA is built; iOS is untested.
 
-<!-- PEANUTS: the Android sections below (Status, Tested on, Builds) and the Android items under Open -->
+<!-- the Android sections below (Status, Tested on, Builds) and the Android items under Open -->
 ## Status
 
 Plays on Android at the game's own 60 fps. The profile offers no frame-rate cap: the game paces itself (Game owned), and that pacing was measured.
@@ -65,14 +65,14 @@ The work folder is `<NSP folder>/01009D901BC56000-work`. `run/boot.py <log name>
 - FMOD opens one stereo 48 kHz AudioOut. The first ten seconds of PCM contain 592,464 nonzero samples of 960,000, peak 12,940 and RMS 1,239; real Core Audio output opens without an underrun or watchdog warning. Sound was not assessed by listening.
 - The unsigned IPA is about 11.6 GB (12,486,937,808 bytes), with 19,314 iOS libraries, the prewarm list and the fps counter. Archive inspection confirmed version 1.1.0, the correct bundle ID, an unsigned arm64 executable and no diagnostic environment file.
 
-On the release list from 0.1.10 (`release/release-titles.txt`, so in the default APK), with no readiness row. <!-- PEANUTS: on the 0.1.10 release list -->
+On the release list from 0.1.10 (`release/release-titles.txt`, so in the default APK), with no readiness row. <!-- on the 0.1.10 release list -->
 
 ## Open
 
 - iOS has not been tested on a device.
 - Only the opening portion of the first level was played; finishing it, later levels, bosses and multiplayer remain untested.
 - The other thirteen MP4 movies and non-English languages are untested.
-<!-- PEANUTS: Android -->
+<!-- Android -->
 - Android: the game speed against a clock in the game (10 game seconds in 10 s) was not measured.
 - Android: Qualcomm's own driver was not run; the opening movie was skipped after a few seconds on this run, not watched to its end; later worlds, bosses and multiplayer were not played.
 

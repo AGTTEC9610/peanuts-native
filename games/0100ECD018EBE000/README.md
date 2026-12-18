@@ -5,7 +5,7 @@ Update 1.0.1 (v65536), SDK 15.3.2. Intelligent Systems' engine on NintendoWare (
 
 ## Android on AYN Thor
 
-<!-- PEANUTS: Android gameplay, timing, and Fast Prepare evidence for 1.0.1. -->
+<!-- Android gameplay, timing, and Fast Prepare evidence for 1.0.1. -->
 
 On Turnip, a fresh file played through the storybook opening, the Rogueport docks battle, and Goombella's tutorial, then saved in Rogueport Plaza. The first run used host `d21554c14b63` and shader chain `64c452c06378`. It recorded about 11 min 49 s of selected prologue scenes after the docks, including movement, dialogue, and combat. Peak sampled process PSS was 3,644.8 MiB.
 
@@ -119,7 +119,7 @@ General host changes first needed here; each applies to every game:
 - **`nn::settings::GetAvailableLanguageCodes`** (`hle_sdk16.c`): [Available language codes and their count](../../peanuts-docs/reference/services.md#available-language-codes-and-their-count).
 - **The host's StandardAllocator cap** (`hle_svc.c`, the `stdalloc_cap` key): [StandardAllocators over 12 to 62 GB of address space](../../peanuts-docs/reference/memory.md#standardallocators-over-12-to-62-gb-of-address-space).
 
-On the release list from 0.1.10 (`release/release-titles.txt`, so in the default APK), with no readiness row. <!-- PEANUTS: on the 0.1.10 release list -->
+On the release list from 0.1.10 (`release/release-titles.txt`, so in the default APK), with no readiness row. <!-- on the 0.1.10 release list -->
 
 ## Open
 

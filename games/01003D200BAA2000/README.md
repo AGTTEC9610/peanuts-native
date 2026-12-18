@@ -1,4 +1,4 @@
-<!-- PEANUTS: new profile, provisional -->
+<!-- new profile, provisional -->
 # Pokémon Mystery Dungeon: Rescue Team DX (`01003D200BAA2000`)
 <!-- games table row: sdk=7.4.0 | engine=Unity 2018.3.12f1 IL2CPP, FMOD | comment=PEANUTS: Peanuts-only profile, provisional -->
 

@@ -73,7 +73,6 @@ Each item was found from a red line or a pass dump on the way through the langua
 
 ## Peanuts Native on Android
 
-<!-- PEANUTS begin -->
 The x86-64 Linux builder can pack update 2.0.2 with Mega Dimension (add-on 2). The Oodle worker decoded the Trinity packs and reproduced all 28,603 profile shader keys. The resulting Vulkan library passed SPIR-V validation for all 41,920 modules.
 
 The targeted split reads packs of the resource types recorded in the shader map. Some packs pair shaders whose first appearance was in another pack. Selecting only first appearances missed these pairs. On 2.0.2 the targeted scan read 2,472 of 13,181 packs and reproduced the full scan’s tables, including all 26,051 variation pairs, and all shader package hashes. With eight workers the full split took 19.7 seconds and the targeted split took 13.2 seconds. Fresh builds from the same NUP took 540.2 seconds with the full split and 528.9 seconds through the normal targeted PC route. An incremental rebuild took 1.85 seconds. Both fresh builds produced the same per-file hashes for the runtime pack, including the Vulkan library. Only the two rewriter progress logs differed.
@@ -100,7 +99,6 @@ Two wall-clock seconds of forward input from the same station autosave brought t
 A cold launch processed all 221 seed records in 7.0 seconds before guest entry. Turnip created all 221 pipelines. The preparation screen, title and controllable station all rendered. Entering the station still created one transform-feedback pipeline on the frame path (34.5 ms). Relaunching read 4,204,637 bytes of driver cache, skipped the blocking preparation screen and finished background prewarm in under 0.1 seconds.
 
 One shared 40-profile dev APK was used for all device runs. Its per-title test environment supplied the corrected first-frame timing value and the captured seed. The release asset merge reproduced the seed byte for byte, and the generated release catalog contained the corrected value and driver recommendation.
-<!-- PEANUTS end -->
 
 ## Build performance
 
@@ -132,7 +130,7 @@ One shared 40-profile dev APK was used for all device runs. Its per-title test e
 
 General host changes first needed here; each applies to every game:
 
-- **Pipelines made again while playing at every start** on Qualcomm's driver before 512.800 (Smoother next start, `vka_pso.c` `sw_*`; PEANUTS): [Pipelines made again while playing at every start](../../peanuts-docs/reference/rendering.md#pipelines-made-again-while-playing-at-every-start-android).
+- **Pipelines made again while playing at every start** on Qualcomm's driver before 512.800 (Smoother next start, `vka_pso.c` `sw_*`): [Pipelines made again while playing at every start](../../peanuts-docs/reference/rendering.md#pipelines-made-again-while-playing-at-every-start-android).
 - **Shader extraction reuse after translation-only updates:** [Shader extraction reruns after translation-only updates](../../peanuts-docs/reference/shaders.md#shader-extraction-reruns-after-translation-only-updates).
 - **Offline pipeline archive reuse across chains:** [Offline pipeline archive rebuilt after a chain-only update](../../peanuts-docs/reference/shaders.md#offline-pipeline-archive-rebuilt-after-a-chain-only-update).
 - **The pool enforced as on Horizon** (`mem_map_limit`, `hle_svc.c`): [the profile keys](../README.md#keys), [Maps past the application pool fail as on Horizon](../../peanuts-docs/reference/memory.md#maps-past-the-application-pool-fail-as-on-horizon).
@@ -153,4 +151,4 @@ General host changes first needed here; each applies to every game:
 - The development notes list "the render condition the host does not evaluate" among the Mac route's red lines; `render_cond` (now the default) changes nothing here.
 - `game.tsv`'s header says "Plays on the Mac"; AGENTS.md and the development notes say it is playable on the iPhone.
 
-- <!-- PEANUTS --> The [targeted shader split](../../peanuts-docs/development/android/SHADERS.md#targeted-split) uses [1 observed RomFS files](shader_files.tsv) out of 22 on 2.0.2. A full split took 15.8 s and the targeted one 9.7 s on a PC; the targeted tables match the full scan's and the profile's byte for byte.
+- The [targeted shader split](../../peanuts-docs/development/android/SHADERS.md#targeted-split) uses [1 observed RomFS files](shader_files.tsv) out of 22 on 2.0.2. A full split took 15.8 s and the targeted one 9.7 s on a PC; the targeted tables match the full scan's and the profile's byte for byte.

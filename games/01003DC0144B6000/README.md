@@ -109,4 +109,4 @@ For per-cap timings, discard the first timing report after each cap change. Cell
 - No full-process memory peak or memory-sampled soak. Qualcomm coverage of v327680 was short. The Odin 3 Turnip reference for v65536 used the original profile.
 - Verify the colour fix separately on v327680. This profile does not include #2699.
 
-On the release list from 0.2.0 (`release/release-titles.txt`, so in the default APK). <!-- PEANUTS: on the 0.2.0 release list -->
+On the release list from 0.2.0 (`release/release-titles.txt`, so in the default APK). <!-- on the 0.2.0 release list -->

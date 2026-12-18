@@ -1,4 +1,4 @@
-<!-- PEANUTS: new profile, provisional -->
+<!-- new profile, provisional -->
 # Prince of Persia: The Lost Crown (`0100210019428000`)
 <!-- games table row: sdk=16.2.4 | engine=Unity 2021.3.29f1 IL2CPP | comment=PEANUTS: Peanuts-only profile -->
 

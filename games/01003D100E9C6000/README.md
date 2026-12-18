@@ -1,4 +1,4 @@
-<!-- PEANUTS: Peanuts' profile of the EU edition, made from nxnative's profile of the RU edition (0100A0800E9C4000, commit a4c82979) -->
+<!-- Peanuts' profile of the EU edition, made from nxnative's profile of the RU edition (0100A0800E9C4000, commit a4c82979) -->
 # The Witcher 3: Wild Hunt — Complete Edition (`01003D100E9C6000`)
 <!-- games table row: sdk=15.3.0 | engine=REDengine 3 (Saber Interactive port), Havok, Wwise | comment=PEANUTS: from nxnative's RU profile, EU edition -->
 

@@ -38,7 +38,7 @@ Nothing new: the CPK reader and the two rendering fixes made for [Bayonetta 2](.
 
 - Nothing known.
 
-<!-- PEANUTS begin: Bayonetta Android support -->
+<!-- Bayonetta Android support -->
 ## Android
 
 On the release list from 0.1.10 (`release/release-titles.txt`, so in the default APK), with no readiness row. It is still little tested on Android: the runs below are short, on one 8 GB tablet.
@@ -110,4 +110,3 @@ DM_VK_CUBE_VIEW_FIX=1 through Extra Environment.
   remains outstanding.
 - Source-only contribution; release-list inclusion is
   left to the maintainers.
-<!-- PEANUTS end -->

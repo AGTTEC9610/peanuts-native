@@ -54,4 +54,4 @@ The base game (`v0`) is not listed: the update is the package build. The jump ta
 - Not tested: movie playback past the opening (`subsdk0`).
 - Companion: none.
 
-On the release list from 0.2.0 (`release/release-titles.txt`, so in the default APK). <!-- PEANUTS: on the 0.2.0 release list -->
+On the release list from 0.2.0 (`release/release-titles.txt`, so in the default APK). <!-- on the 0.2.0 release list -->
