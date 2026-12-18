@@ -165,8 +165,9 @@ CI runs the Peanuts checks on every pull request (`.github/workflows/peanuts.yml
 say in the PR which ran ([Checking a change for Android](peanuts-docs/agents/06-dev-loop.md#checking-a-change-for-android);
 by what the change touches: [Before you open a pull request](peanuts-docs/agents/06-dev-loop.md#7-before-you-open-a-pull-request)).
 
-1. **Unit tests**: `make -C engine/host/tests GAME=<id> run`, and `make -C engine/gfx/tests GAME=<id> run` when the change
-   reaches graphics or the shader chain. No `-no-pie`, no AddressSanitizer leak detection, no Linux-only flags such as
+1. **Unit tests**: `make -C engine/gfx/tests GAME=<id> run` when the change reaches graphics or the shader chain. For the host,
+   `make -C engine/host/tests GAME=<id> run` does not build every target on Linux: build and run the tests of the code you
+   changed by name (`make -C engine/host/tests GAME=<id> build/t_android_<name>`, then run that file). No `-no-pie`, no AddressSanitizer leak detection, no Linux-only flags such as
    `MAP_FIXED_NOREPLACE`.
 2. **Python tests**: `DM_GAME=<id> python3 -m unittest discover -s packer/tests`. They include the launcher's JVM
    tests (`test_android_*.py`) and the docs check (`test_docs.py`).
@@ -178,11 +179,11 @@ by what the change touches: [Before you open a pull request](peanuts-docs/agents
 
 Say what was not checked too.
 
-- **Host unit tests** live in `engine/host/tests/` (e.g. `t_nup_dump.c`, `t_android_gmem.c`, `t_android_pwlist.c`) — run
-  through the repository's own CMake/CTest build, not duplicated here.
+- **Host unit tests** live in `engine/host/tests/` (e.g. `t_nup_dump.c`, `t_android_gmem.c`, `t_android_pwlist.c`): build and
+  run them by name, as in step 1.
 - **Importer tests** live in `engine/peanuts/import/tests/` (`comp_test.c` + `comp_check.py`, checking the compression
   layer against the reference LZ4). Build the importer standalone for these:
-  `cmake -S engine/peanuts/import -B build && cmake --build build`, then run `./build/comp_test` and
+  `cmake -S engine/peanuts/import -B .build && cmake --build .build`, then run `./.build/comp_test` and
   `python3 engine/peanuts/import/tests/comp_check.py`.
 - **Importer under AddressSanitizer**: there is no built-in CMake ASan option in
   `engine/peanuts/import/CMakeLists.txt` today — add it yourself for the check

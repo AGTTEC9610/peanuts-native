@@ -70,8 +70,8 @@ The project lives at `github.com/igawa6/peanuts-native`. Pull requests go to `de
   never runs on a build it was not found in: carry it over with `tools/nso_fnmap.py` and check it by disassembly.
 - **The shader chain is one chain.** `DMSH_VK_CHAIN` (`engine/gfx/nvn/dmsh_chain_vk.h`) covers `DMSH_CHAIN`, so a change
   to any `packer/dmsh_*` or `vk_android_*` file makes every phone translate every game again. Never touch one
-  without the procedure in [shader-chain.md](peanuts-docs/development/shader-chain.md): regenerate,
-  compare the bytes, run `--header`. Check `python3 packer/vk_android_build.py --digest` before and after any
+  without the procedure in [shader-chain.md](peanuts-docs/development/shader-chain.md): regenerate
+  with `--header`, then byte-compare a known game's library. Check `python3 packer/vk_android_build.py --digest` before and after any
   change that could reach the chain.
 - **Some old names stay on purpose.** The application IDs `dev.nxnative.android[.<app>]` (updates, saves and
   permissions depend on them), the aliases `dev.nxnative.android.MainActivity` and `.FrontendLaunch` (the launcher
@@ -94,7 +94,7 @@ The project lives at `github.com/igawa6/peanuts-native`. Pull requests go to `de
 ## Checking a change
 
 - The tests: `python3 -m unittest discover -s tests`, `DM_GAME=<title ID> python3 -m unittest discover -s packer/tests`
-  (it runs the app's JVM tests and the docs check), and `make -C engine/host/tests GAME=<title ID> run` for host code.
+  (it runs the app's JVM tests and the docs check), and for host code `make -C engine/host/tests GAME=<title ID> build/t_<name>`, then run it.
 - Phone runs use a test app, never the release app `dev.nxnative.android.peanuts` and never a player's own install.
   About 20 s of play past the level load is enough ([Fast test runs](peanuts-docs/development/android/TESTING.md#fast-test-runs)).
   Run the system driver and a Turnip driver. Use a copied save, never the only one
