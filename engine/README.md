@@ -34,8 +34,8 @@ A fact about one game is never here: it goes in its profile, `games/<title ID>/`
 
 ## Tests
 
-`make -C engine/gfx/tests GAME=<title ID> run` when the change reaches graphics. For the host, `run` does not build every target
-on Linux: build and run the tests of the code you changed by name, such as
+`make -C engine/gfx/tests GAME=<title ID> run` when the change reaches graphics, `make -C engine/host/tests GAME=<title ID> run`
+for the host (on Linux it skips the tests that build on no machine today and says so), or one test by name, such as
 `make -C engine/host/tests GAME=<title ID> build/t_android_<name>` and then `engine/host/tests/build/t_android_<name>`
 ([host/README.md, Tests](host/README.md#tests)). No CI workflow runs these: run them yourself and say so in the pull request
 ([CONTRIBUTING.md, Testing](../CONTRIBUTING.md#testing)).

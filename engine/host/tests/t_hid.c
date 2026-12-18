@@ -4,6 +4,11 @@
 #include <unistd.h>
 #include <sched.h>
 #include <sys/mman.h>   // PEANUTS(upstream-candidate): guard-page test for short ControllerSupportArg in t_join
+#include "../hle.h"
+#if defined(__x86_64__)   // built on a PC as if for Android: the big-stack take-overs' trampolines are arm64 assembly (hle.h HLE_FORCE_BIG), registered as plain take-overs as t_audio_feed.c does
+#undef HLE_FORCE_BIG
+#define HLE_FORCE_BIG HLE_FORCE
+#endif
 static int hid_clock_gettime(clockid_t clock, struct timespec *ts);
 static int hid_usleep(useconds_t usec);
 #define clock_gettime hid_clock_gettime

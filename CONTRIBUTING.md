@@ -169,7 +169,7 @@ say in the PR which ran ([Checking a change for Android](peanuts-docs/agents/06-
 by what the change touches: [Before you open a pull request](peanuts-docs/agents/06-dev-loop.md#7-before-you-open-a-pull-request)).
 
 1. **Unit tests**: `make -C engine/gfx/tests GAME=<id> run` when the change reaches graphics or the shader chain. For the host,
-   `make -C engine/host/tests GAME=<id> run` does not build every target on Linux: build and run the tests of the code you
+   `make -C engine/host/tests GAME=<id> run` (on Linux it skips the tests that build on no machine today and says so), or the tests of the code you
    changed by name (`make -C engine/host/tests GAME=<id> build/t_android_<name>`, then run that file). No `-no-pie`, no AddressSanitizer leak detection, no Linux-only flags such as
    `MAP_FIXED_NOREPLACE`.
 2. **Python tests**: `DM_GAME=<id> python3 -m unittest discover -s packer/tests`. They include the launcher's JVM
