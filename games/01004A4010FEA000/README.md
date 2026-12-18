@@ -43,7 +43,7 @@ Update 1.2.0 (v131072) over the base game, SDK 13.3.2 (no other game's `sdk` bui
 
 General host changes first needed here; each applies to every game:
 
-- **The NVN layer advertises support for the game’s GPU-code versions** (`hle_nvn.c`), `nvnWindowGetCrop` and `nvnSamplerBuilderGetLodClamp`: [Newest GPU code version reported by the driver](../../peanuts-docs/reference/nvn-objects.md#newest-gpu-code-version-reported-by-the-driver), [NVN calls that were red stubs](../../peanuts-docs/reference/nvn-objects.md#nvn-calls-that-were-red-stubs).
+- **The NVN layer advertises support for the game’s GPU-code versions** (`nvn_device.c`), `nvnWindowGetCrop` and `nvnSamplerBuilderGetLodClamp`: [Newest GPU code version reported by the driver](../../peanuts-docs/reference/nvn-objects.md#newest-gpu-code-version-reported-by-the-driver), [NVN calls that were red stubs](../../peanuts-docs/reference/nvn-objects.md#nvn-calls-that-were-red-stubs).
 - **Oodle's streaming decoder in the Mac host's tool mode** (`hle_oodle.c`, `OodleLZDecoder_*`, `oodle_packs`) and the **PKZ / DAT readers**: [01, Compressed RomFS content](../../peanuts-docs/agents/01-extract.md#compressed-romfs-content).
 - **PlatinumGames shader objects** (`pg_shader`): [PlatinumGames' shader objects](../../peanuts-docs/reference/shaders.md#platinumgames-shader-objects).
 
