@@ -3794,6 +3794,16 @@ static void write_texels(const tex_t *t, const view_t *v, const NVNcopyRegion *r
         return;
     }
 #endif
+    uint32_t lw = t->d.width >> level ? t->d.width >> level : 1, lh = t->d.height >> level ? t->d.height >> level : 1, lz = is3d ? (t->d.depth >> level ? t->d.depth >> level : 1) : 1;
+    size_t lp = (size_t)((lw + bw - 1) / bw) * bpb, lr = (lh + bh - 1) / bh;
+    // The region in whole blocks (write_region_bl's rounding) must lie inside the level, and a 3D one inside its depth; summed in 64 bits, so a huge size cannot wrap
+    if (r->xoffset < 0 || r->yoffset < 0 || r->zoffset < 0 || r->width < 0 || r->height < 0 || r->depth < 0 ||
+        (uint64_t)r->xoffset / bw + ((uint64_t)r->width + bw - 1) / bw > lp / bpb || (uint64_t)r->yoffset / bh + ((uint64_t)r->height + bh - 1) / bh > lr ||
+        (is3d && (uint64_t)r->zoffset + nz > lz)) {
+        ONCE_LOG("[RED] WriteTexels: region %d,%d,%d %dx%dx%d is outside level %u (%ux%ux%u, format %#x), not written",
+                 r->xoffset, r->yoffset, r->zoffset, r->width, r->height, r->depth, level, lw, lh, lz, t->d.format);
+        return;
+    }
     if (!is3d) {
         size_t wb0 = (size_t)((r->width + bw - 1) / bw) * bpb, row0 = row ? row : wb0, img0 = img ? img : row0 * (size_t)((r->height + bh - 1) / bh);
         // PEANUTS(upstream-candidate): write_region_bl prepares only the touched block-linear byte span per layer
@@ -3804,8 +3814,6 @@ static void write_texels(const tex_t *t, const view_t *v, const NVNcopyRegion *r
         }
         if (ok) { gpb_tex_write_region(t, level, layer0, r, src, row0, img0); return; }
     }
-    uint32_t lw = t->d.width >> level ? t->d.width >> level : 1, lh = t->d.height >> level ? t->d.height >> level : 1, lz = is3d ? (t->d.depth >> level ? t->d.depth >> level : 1) : 1;
-    size_t lp = (size_t)((lw + bw - 1) / bw) * bpb, lr = (lh + bh - 1) / bh;
     size_t wb = (size_t)((r->width + bw - 1) / bw) * bpb, hb = (size_t)(r->height + bh - 1) / bh;
     if (!row) row = wb;
     if (!img) img = row * hb;
@@ -3869,6 +3877,12 @@ int nvn_host_write_texture(const void *nvntex, const void *src, int w, int h, si
     if (t->magic != MAGIC('T', 'E', 'X', 0)) return -1;
     if (tw) *tw = (int)t->d.width;
     if (th) *th = (int)t->d.height;
+    int bw, bh, bpb = nvn_fmt_bpb(t->d.format, &bw, &bh);
+    // src holds h rows of row bytes: a row of a format wider than the frame's 4 bytes a texel would read past its end
+    if (src && w > 0 && (size_t)((w + bw - 1) / bw) * bpb > row) {
+        ONCE_LOG("[RED] movie: client texture format %#x has %d bytes a block, the frame 4 a texel, not written", t->d.format, bpb);
+        return (int)t->d.format;
+    }
     if (src) { NVNcopyRegion r = {0, 0, 0, w, h, 1}; write_texels(t, NULL, &r, src, row, 0); }
     return (int)t->d.format;
 }
