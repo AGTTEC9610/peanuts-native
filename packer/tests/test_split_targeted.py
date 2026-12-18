@@ -16,6 +16,8 @@ from pathlib import Path
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / 'scripts'))
+import tables   # noqa: E402  the large tables of the games (scripts/tables.py): need() for a test that reads them
 sys.path.insert(0, str(REPO / 'packer'))
 _had = os.environ.get('DM_GAME'); os.environ['DM_GAME'] = '01007BB017812000'   # shader_split loads a profile at import; other tests expect no default game
 import shader_split as ss   # its magics and skey; the splits below run it as a program, on this test's own profile
@@ -325,6 +327,7 @@ class Targeted(unittest.TestCase):
         self.same(full2, t)
 
     def test_the_zip_probe_opens_only_wanted_files(self):   # a large RomFS (Mario Kart World: 206,326 files) is not opened file by file before the targeted scan
+        tables.need('01007BB017812000')   # its run reads this game's profile tables (DM_GAME)
         files = [(str(self.tmp / 'missing' / f'f{i}'), f'f{i}') for i in range(3)] + [(str(self.rom / 'Shader/a.bnsh'), 'Shader/a.bnsh')]
         big, todo = ss.scan_jobs(files, {'Shader/a.bnsh'})   # the missing files would raise if they were opened
         self.assertEqual((big, [f[1] for f in todo]), ([], ['Shader/a.bnsh']))

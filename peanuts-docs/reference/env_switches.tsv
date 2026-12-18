@@ -292,6 +292,7 @@ DM_STALL_DUMP	diagnostic	`=<s>`: when no frame has been presented for that many 
 DM_SVC	diagnostic	`=1` logs memory SVCs (`SetHeapSize`, `MapMemory`, `Map`/`UnmapPhysicalMemory`) with their addresses and sizes
 DM_SWKBD_INLINE_DELAY	switch	Calc ticks between nn::swkbd::InlineKeyboard::Appear and opening the host text box (1..120; overrides game.tsv ikb_appear_delay)
 DM_SYMCHECK	diagnostic	`=1` checks every hashed module symbol lookup against a linear search and logs a red line for each mismatch
+DM_TABLES_STORE	path	The folder of the large profile tables kept outside `games` (`<git blob id>/<table name>`, `scripts/tables.py`); unset: `peanuts-tables` in the clone's git folder, or a folder of the user's cache for a tree that is no git checkout
 DM_TEAM_ID	switch	Apple team ID for the per-game Xcode project, used when `--team-id` / `TEAM_ID` is not given; `build_ipa.sh` uses the placeholder `0000000000` (unsigned) when unset
 DM_TEMP	path	Temporary storage folder (default `$DM_ROOT/run/platform/temp`); stand-in system data goes in `<DM_TEMP>_sysdata`; the Mac launcher, the iOS app and the NSP script set it
 DM_TEST_BUILD	test	Build folder of `engine/host/tests` whose `t_svc_memory` `test_memory_profile.py` runs (default `build`; `make asan` sets `build/asan`)

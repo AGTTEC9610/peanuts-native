@@ -13,6 +13,8 @@ assert spec is not None and spec.loader is not None   # PEANUTS(upstream-candida
 pa: Any = importlib.util.module_from_spec(spec); spec.loader.exec_module(pa)
 sys.path.insert(0, str(REPO / 'packer'))
 import nso_match   # noqa: E402
+sys.path.insert(0, str(REPO / 'scripts'))
+import tables   # noqa: E402  the large tables of the games (scripts/tables.py): the lookup, and need() for a test that reads them
 
 A, B, C, D = ('%032x' % n for n in (1, 2, 3, 4))   # build IDs
 
@@ -156,18 +158,20 @@ class SplitAbsent(unittest.TestCase):
         self.assertEqual(pa.other_version_keys(g2, 100), set())
 
     def test_mario_kart_8_deluxe_is_two_versions(self):   # the profile as it is: 135 of 29,785 rows are 4.0.1's own
+        tables.need('0100152000022000')
         g = pa.game.load('0100152000022000')
         self.assertEqual(pa.shader_versions(g), ['v1441792', 'v1507328'])
         self.assertEqual(len(pa.other_version_keys(g, 1441792)), 135)
-        self.assertEqual(len(pa.map_keys(g.dir / 'shader_map.tsv')), 29785)
+        self.assertEqual(len(pa.map_keys(g.table('shader_map.tsv'))), 29785)
         self.assertEqual(pa.other_version_keys(g, 1507328), set(), 'what 4.0.1 dropped of 4.0.0 is not in the tags')
         # ... so shader_optional.tsv names it: 134 effect shaders of 4.0.0's common.ptcl that 4.0.1's rebuilt file no longer has (a 4.0.1 dump packs)
         named = {l.split('\t')[0] for l in (g.dir / 'shader_optional.tsv').read_text().splitlines() if l and not l.startswith('#')}
         self.assertEqual(len(named), 134)
-        self.assertTrue(named <= pa.map_keys(g.dir / 'shader_map.tsv'))
+        self.assertTrue(named <= pa.map_keys(g.table('shader_map.tsv')))
         self.assertFalse(named & pa.other_version_keys(g, 1441792), 'none of them is one of 4.0.1\'s own')
 
     def test_super_mario_bros_wonder_names_both_sides(self):   # its shader_optional.tsv already names each version's own keys: the tags agree with it
+        tables.need('010015100B514000')
         g = pa.game.load('010015100B514000')
         tagged = pa.other_version_keys(g, 0)
         named = {l.split('\t')[0] for l in (g.dir / 'shader_optional.tsv').read_text().splitlines() if '(v327680) only' in l}
@@ -236,7 +240,8 @@ class SplitAbsent(unittest.TestCase):
             self.assertTrue(pkg.is_dir(), kw)
 
     def test_the_profiles_say_which_games_have_no_nvn_shaders(self):   # the profiles as they are: every map without rows, and what its profile says
-        none = sorted(d.name for d in (REPO / 'games').iterdir() if (d / 'shader_map.tsv').is_file() and not pa.map_keys(d / 'shader_map.tsv'))
+        tables.need()
+        none = sorted(d.name for d, f in tables.every('shader_map.tsv') if not pa.map_keys(f))
         said = [t for t in none if pa.no_nvn_shaders(pa.game.load(t))]
         self.assertEqual([t for t in none if t not in said], [], 'a profile with an empty map says why')
         self.assertIn('0100535012974000', said, 'Hades')
@@ -267,9 +272,10 @@ class MarioKartWorldOptional(unittest.TestCase):
 
     def test_profile(self):   # PEANUTS begin: Mario Kart World is a Switch 2 profile Peanuts Native does not carry; Mario Kart 8 Deluxe's optional keys
         d = REPO / 'games/0100152000022000'   # (4.0.0 / 4.0.1, Peanuts' own list) are checked the same way
+        tables.need(d.name)
         g = Profile('main', {}); g.dir = d
         self.assertTrue(pa.optional_keys(g))
-        self.assertLessEqual(pa.optional_keys(g), pa.map_keys(d / 'shader_map.tsv'))   # PEANUTS end
+        self.assertLessEqual(pa.optional_keys(g), pa.map_keys(tables.table(d.name, 'shader_map.tsv')))   # PEANUTS end
 
 
 # PEANUTS begin: the Sparking! ZERO profile combines two observed shader sets and gates its cuts on the base build.
@@ -289,6 +295,7 @@ class SparkingZeroBuilds(unittest.TestCase):
         self.assertEqual(set(nso_match.read_patch_table(str(g.table('patches.tsv')))['CUTS']), {builds['v0']['main']})   # its cuts, as data rows
 
     def test_each_version_only_omits_the_other_versions_keys(self):
+        tables.need('010035F022078000')
         g = pa.game.load('010035F022078000')
         keys = pa.map_keys(g.table('shader_map.tsv'))
         omitted_on_base = pa.may_lack(g, 0)

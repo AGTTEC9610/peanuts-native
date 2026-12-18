@@ -19,6 +19,8 @@ from typing import Any   # PEANUTS(upstream-candidate): exec populates this fixt
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / 'packer'))
 import vk_android_delta as delta   # noqa: E402
+sys.path.insert(0, str(REPO / 'scripts'))
+import tables   # noqa: E402  the large tables of the games (scripts/tables.py): the lookup, and need() for a test that reads them
 
 try: from compression import zstd
 except ImportError:
@@ -72,10 +74,11 @@ class VertexAB(unittest.TestCase):
 def profile_keys(prof):
     """The keys a phone builds for a profile folder: delta.phone_keys with the profile's map, selected set and pairs"""
     load_pairs, build_keys = borrowed('load_pairs', 'build_keys')
-    mapk = {c[3] for c in (l.rstrip('\n').split('\t') for l in (prof / 'shader_map.tsv').read_text().splitlines()) if len(c) > 4 and c[0].endswith('.bin')}
+    table = lambda t: tables.game.table_path(prof, t)   # a fixture's own file; a game of this tree's as the tools read it
+    mapk = {c[3] for c in (l.rstrip('\n').split('\t') for l in table('shader_map.tsv').read_text().splitlines()) if len(c) > 4 and c[0].endswith('.bin')}
     seen = prof / delta.SELECTED
-    g = type('G', (), {'table': lambda self, t: prof / t})()
-    return delta.phone_keys(mapk, seen.read_text() if seen.exists() else None, load_pairs(g, str(prof / 'shader_map.tsv')), build_keys)
+    g = type('G', (), {'table': lambda self, t: table(t)})()
+    return delta.phone_keys(mapk, seen.read_text() if seen.exists() else None, load_pairs(g, str(table('shader_map.tsv'))), build_keys)
 
 
 def write_lib(path, version, game=GAME, abi='', shaders=(), codec=1):
@@ -322,18 +325,19 @@ class KeyList(unittest.TestCase):
         cases = (('010015100B514000', 'v327680', 12817),
                  ('0100152000022000', 'v1441792', 29650),
                  ('0100152000022000', 'v1507328', 29651))
+        tables.need(*{c[0] for c in cases})
         for title, version, count in cases:
             with self.subTest(title=title, version=version):
                 profile = REPO / 'games' / title
-                rows = (profile / 'shader_map.tsv').read_text().splitlines()
+                rows = tables.table(title, 'shader_map.tsv').read_text().splitlines()
                 locations = {c[3]: c[4] for c in (r.split('\t') for r in rows) if c[0].endswith('.bin')}
                 if version == 'v1441792':
                     absent = {k for k, src in locations.items() if src.startswith('/v1507328/')}
                 else:
                     optional = (profile / 'shader_optional.tsv').read_text().splitlines()
                     absent = {r.split('\t')[0] for r in optional if r and not r.startswith('#') and version not in r}
-                game = type('Game', (), {'table': lambda self, t: profile / t})()
-                pairs = load_pairs(game, str(profile / 'shader_map.tsv'))
+                game = type('Game', (), {'table': lambda self, t: tables.table(title, t)})()
+                pairs = load_pairs(game, str(tables.table(title, 'shader_map.tsv')))
                 wanted = locations.keys() - absent
                 self.assertEqual(len(wanted), count)
                 self.assertTrue(set(build_keys(wanted, locations, pairs)) & absent)
@@ -374,9 +378,10 @@ class KeyList(unittest.TestCase):
 
     def test_selected_profiles(self):
         """Every profile with a selected set: its phone keys are the selection with the pixel shaders its pairs name (Pokopia: 8,161)"""
+        tables.need()
         for seen in sorted((REPO / 'games').glob('*/' + delta.SELECTED)):
             k = profile_keys(seen.parent)
-            self.assertTrue(k and k <= {c[3] for c in (l.split('\t') for l in (seen.parent / 'shader_map.tsv').read_text().splitlines()) if len(c) > 4 and c[0].endswith('.bin')}, seen.parent.name)
+            self.assertTrue(k and k <= {c[3] for c in (l.split('\t') for l in tables.table(seen.parent.name, 'shader_map.tsv').read_text().splitlines()) if len(c) > 4 and c[0].endswith('.bin')}, seen.parent.name)
 
 
 class Abi(unittest.TestCase):
@@ -540,7 +545,8 @@ class Launcher(unittest.TestCase):
         selected = pack_android.selected_keys(d)
         assert selected is not None   # PEANUTS(upstream-candidate): the fixture has shader_seen.tsv.
         self.assertEqual(','.join(selected), self.java('selection', d))
-        seen = sorted(p.parent for p in (REPO / 'games').glob('*/shader_seen.tsv') if (p.parent / 'shader_map.tsv').is_file())
+        tables.need()
+        seen = sorted(p.parent for p in (REPO / 'games').glob('*/shader_seen.tsv') if tables.table(p.parent.name, 'shader_map.tsv').is_file())
         # PEANUTS: upstream asserts Pokopia (0400A3A01EE4C000) has a selected set; that Switch 2 profile is not carried and no Switch 1 profile has one yet: the
         # fixture above is the check then, and any profile with a shader_seen.tsv is checked below
         for p in seen:
@@ -608,7 +614,8 @@ class Launcher(unittest.TestCase):
         self.assertEqual(self.java('versions', d, split, 100), 'none | v2000 |  | none')
 
     def test_mario_kart_8_deluxe_is_two_versions(self):   # PEANUTS: the profile as it is: 135 rows are 4.0.1's own, which a dump of 4.0.0 alone may lack
-        prof = REPO / 'games/0100152000022000'
+        tables.need('0100152000022000')
+        prof = tables.profile_copy('0100152000022000', self.tmp / 'mk8' / '0100152000022000')   # the app reads the folder: one with the tables in it
         split = self.tmp / 'mk8_split.tsv'
         split.write_text(''.join(l + '\n' for l in (prof / 'shader_map.tsv').read_text().splitlines() if '\t/v1507328/' not in l and '@v1507328' not in l))
         out = self.java('versions', prof, split, 1441792).split(' | ')
@@ -631,8 +638,9 @@ class Launcher(unittest.TestCase):
 
     def test_selection_of_profiles(self):
         """Every profile with a selected set: the Java selection is what the Mac's selected build passes (shader_seen.tsv keys in shader_map.tsv)"""
+        tables.need()
         for seen in sorted((REPO / 'games').glob('*/shader_seen.tsv')):
-            mp = seen.parent / 'shader_map.tsv'
+            mp = tables.table(seen.parent.name, 'shader_map.tsv')
             keys = {c[3] for c in (l.rstrip('\n').split('\t') for l in mp.read_text().splitlines()) if len(c) > 3 and not c[0].startswith('#') and c[0] != 'package'}
             want = sorted({l[:16] for l in seen.read_text().splitlines() if re.match(r'[0-9a-f]{16}', l)} & keys)
             self.assertEqual(self.java('selection', seen.parent), ','.join(want), seen.parent.name)

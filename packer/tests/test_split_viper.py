@@ -14,6 +14,8 @@ from pathlib import Path
 import lz4.block
 
 from packer.tests.test_split_gzip import REPO, ss
+sys.path.insert(0, str(REPO / 'scripts'))
+import tables   # noqa: E402  the large tables of the games (scripts/tables.py): need() for a test that reads them
 
 CHUNK = 0x10000
 
@@ -92,6 +94,7 @@ class ViperZip(unittest.TestCase):
         self.assertEqual([(s, len(c), len(k)) for _, s, c, k in ss.viper_shader(viper(ctl, code), 'x')], [('ps', len(ctl), len(code))])
 
     def test_cli_counts_the_members(self):
+        tables.need('01007EF00011E000')   # its run reads this game's profile tables (DM_GAME)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory); rom = root / 'RomFS'; rom.mkdir(); main = root / 'main'; main.write_bytes(b'NSO0' + bytes(0xfc))
             (rom / 'data.zip').write_bytes(vzip([member('8a2c93ccb633872a', viper(*nvn2_stage(0x0461))), member('aa31b510cc6cebaa', viper(*nvn2_stage(0x1462)))]))

@@ -4,14 +4,19 @@
 #   game.py seed <id> <out.h> (the Android host's vk_prewarm_seed.h: the profile's vk_prewarm.bin, the pipeline keys a first start makes ahead, as bytes; engine/gfx/vk_android/vka_pwlist.h);
 #   game.py dir <id> (print the profile folder); game.py link <id> <link> (point a symlink at the profile folder: make cannot take paths with spaces)
 #   From Python: import game; g = game.load() (takes DM_GAME; there is no default game: unset is an error that lists the profiles); game.by_title(title ID); g.get / g.words / g.int / g.builds() / g.table(file name)
+# The three large generated tables (LARGE_TABLES) of a game of this repository may be kept outside its folder: kits/tables/<title ID>.tsv then names each one
+#   (name, git blob id, bytes) and its bytes are in the store (tables_store; python3 scripts/tables.py get fills it, peanuts-docs/development/tables.md).
+#   g.table(name) is the one lookup: the folder's own file wins; a table the manifest names must be in the store with its bytes, or the tool stops; without a manifest
+#   (the phone, a build kit, any older tree) the path is the folder's, as before. DM_TABLES_STORE names another store folder
 # DM_GAMES_DIR (folders separated by ':') adds profile folders outside the repository, searched after games: the NSP script writes a provisional profile for a game without one into
 #   <NSP folder>/<id>_build/profile/<id>/ and points DM_GAMES_DIR at <id>_build/profile, so the shader tools, the host build and build_ipa.sh all find it.
 #   DM_GAMES_FIRST=1 searches DM_GAMES_DIR before games (the NSP script's --provisional: a provisional profile for a game that has one in games, to test the guesses)
-import os, re, sys
+import hashlib, os, re, sys
 from pathlib import Path
 from typing import cast   # PEANUTS(upstream-candidate): regex results validated below before use
 
 HERE = Path(__file__).resolve().parent
+LARGE_TABLES = ('shader_map.tsv', 'shader_pairs.tsv', 'pso_manifest.tsv')   # the generated tables the store may hold (table_path); the list is here only
 
 
 # Memory keys almost every profile repeats (mem_stack in 214 of 218, app_pool in 200 when this was written): a profile states them only when it
@@ -41,7 +46,7 @@ class Game:
 
     def words(self, key, default=None): return self.get(key, default).split()
     def int(self, key): return int(self.get(key), 0)
-    def table(self, name): return self.dir / name
+    def table(self, name): return table_path(self.dir, name)
 
     @property
     def title_id(self): return int(self.get('title_id'), 16)
@@ -71,6 +76,74 @@ class Game:
             if not p.is_file(): raise ValueError(f'{self.id}: cheats {rel}: no such file')
             out.append(p)
         return out
+
+
+def tables_store(repo=None):
+    """The folder of the large tables' bytes, <git blob id>/<table name> each: DM_TABLES_STORE, else peanuts-tables in the clone's git folder (one store for
+    every linked worktree of the clone), else, for a tree that is no git checkout, a folder of the user's cache"""
+    if os.environ.get('DM_TABLES_STORE'): return Path(os.environ['DM_TABLES_STORE'])
+    repo = Path(repo) if repo else HERE.parent
+    dot = repo / '.git'
+    if dot.is_dir(): return dot / 'peanuts-tables'
+    if dot.is_file():   # a linked worktree: .git names its own folder, whose commondir names the clone's
+        try:
+            own = (repo / dot.read_text(encoding='utf-8').split('gitdir:', 1)[1].strip()).resolve()
+            common = own / 'commondir'
+            return ((own / common.read_text(encoding='utf-8').strip()).resolve() if common.is_file() else own) / 'peanuts-tables'
+        except (OSError, IndexError): pass
+    cache = os.environ.get('XDG_CACHE_HOME') or (os.environ.get('LOCALAPPDATA') if os.name == 'nt' else '') or Path.home() / '.cache'
+    return Path(cache) / 'peanuts-native' / 'tables'
+
+
+def table_rows(title_id, repo=None):
+    """{table name: (git blob id, bytes)} of kits/tables/<title ID>.tsv: the large tables of the game that are not in its folder. {} without the file"""
+    f = (Path(repo) if repo else HERE.parent) / 'kits' / 'tables' / f'{title_id}.tsv'
+    try: text = f.read_text(encoding='utf-8')
+    except (FileNotFoundError, NotADirectoryError): return {}
+    out = {}
+    for l in text.splitlines():
+        if not l or l.startswith('#'): continue
+        c = l.split('\t')
+        if len(c) != 3 or c[0] not in LARGE_TABLES or not re.fullmatch('[0-9a-f]{40}', c[1]) or not c[2].isdigit() or c[0] in out:
+            raise SystemExit(f'[RED] {f}: not a row of a large table (name, git blob id, bytes), or a second one of its name: {l!r}')
+        out[c[0]] = (c[1], int(c[2]))
+    return out
+
+
+_HASHED = set()   # the store files whose bytes this process has checked (stored_table)
+
+
+def stored_table(title_id, name, repo=None):
+    """The store's file of a table kits/tables/<title ID>.tsv names, None when it names none. A named table that is not in the store with the manifest's size
+    stops the tool: read as missing it would change every digest of the game without a word. So does a stored file with other bytes than the manifest's blob
+    id. The size is read on every call; the bytes are hashed once a process, the first time it returns the file"""
+    row = table_rows(title_id, repo).get(name)
+    if row is None: return None
+    p = tables_store(repo) / row[0] / name
+    try: size = p.stat().st_size
+    except OSError: size = None
+    if size != row[1]:
+        why = '' if size is None else f'; the stored file has {size} bytes, not {row[1]}'
+        raise SystemExit(f'[RED] {title_id}/{name} is not here (kits/tables/{title_id}.tsv names it{why}): run python3 scripts/tables.py get')
+    if str(p) not in _HASHED:
+        h = hashlib.sha1(b'blob %d\0' % size)   # git's blob id of the bytes
+        with open(p, 'rb') as f:
+            for part in iter(lambda: f.read(1 << 20), b''): h.update(part)
+        if h.hexdigest() != row[0]:
+            raise SystemExit(f'[RED] {title_id}/{name}: the stored file {p} has other bytes than kits/tables/{title_id}.tsv names (blob {row[0][:12]}):'
+                             ' delete it and run python3 scripts/tables.py get')
+        _HASHED.add(str(p))
+    return p
+
+
+def table_path(d, name):
+    """A file of the profile folder d. One of LARGE_TABLES of a profile of this repository's games folder that is not in the folder: the store's, when the
+    manifest names it (stored_table). Everything else is the folder's own path, there or not: a file of the folder, another table, a profile from
+    elsewhere (DM_GAMES_DIR, a copy), a table the game never had, and every tree without manifests"""
+    p = Path(d) / name
+    if name not in LARGE_TABLES or p.exists(): return p
+    real = p.parent.resolve()
+    return stored_table(real.name, name) or p if real.parent == HERE else p
 
 
 def extra_dirs():   # profile folders outside the repository (DM_GAMES_DIR), searched after games

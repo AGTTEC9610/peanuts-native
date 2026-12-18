@@ -540,7 +540,7 @@ def other_versions(g, ver):
 
 def other_version_keys(g, ver):
     """The keys of the profile's shader_map.tsv whose source is tagged with a listed version other than the dump's: shaders only those versions have"""
-    others, keys, f = other_versions(g, ver), set(), g.dir / 'shader_map.tsv'
+    others, keys, f = other_versions(g, ver), set(), game.table_path(g.dir, 'shader_map.tsv')
     if not others or not f.is_file(): return keys
     tagged = lambda s: any(s.startswith(f'/{v}/') or (i := s.find(f'@{v}')) >= 0 and not s[i + len(v) + 1:i + len(v) + 2].isdigit() for v in others)
     with open(f, encoding='utf-8') as h:
@@ -1103,7 +1103,7 @@ def selected_keys(profile_dir):
     seen = Path(profile_dir) / 'shader_seen.tsv'
     if not seen.is_file(): return None
     import vk_android_delta
-    with open(Path(profile_dir) / 'shader_map.tsv', encoding='utf-8') as f:
+    with open(game.table_path(profile_dir, 'shader_map.tsv'), encoding='utf-8') as f:
         keys = {c[3] for c in (l.rstrip('\n').split('\t', 4) for l in f if l.strip() and not l.startswith('#') and not l.startswith('package\t')) if len(c) > 3}
     return vk_android_delta.selection(seen.read_text(encoding='utf-8'), keys)
 
@@ -1113,7 +1113,7 @@ def ooz_split_checked(ooz, g, tmp, ver=None):
     """An Oodle stream carries no checksum, and the ooz decoder is not the game's own: a shader's key (the hash of its bytes, shader_split.py skey) is the only
     check there is. So the split in <tmp> counts only when its keys are exactly the profile's, but for the keys shader_optional.tsv gives to another build; one
     key missing or one key more stops the pack, and nothing of that split is used. (vk_android_build.py then hashes every record against its key again.)"""
-    want, have = map_keys(g.dir / 'shader_map.tsv'), map_keys(tmp / 'shader_map.tsv')
+    want, have = map_keys(game.table_path(g.dir, 'shader_map.tsv')), map_keys(tmp / 'shader_map.tsv')
     lost, more = sorted((want - have) - may_lack(g, ver)), sorted(have - want)   # PEANUTS: load the optional-key tables once per split
     if lost or more:
         eg = lambda ks: f' (e.g. {", ".join(ks[:3])})' if ks else ''
@@ -1137,7 +1137,7 @@ def lacking_shaders(g, rd, hard, total, dlc, tmp, multi=False):
     """The message for a split without the keys hard (sorted) of the profile's total: rd is the RomFS the split read, dlc how many add-on contents the dump has
     (None: not known). A source is a RomFS path up to its first '#', and may go on into a container: its longest part that exists decides whether the file is there"""
     src = {}
-    with open(g.dir / 'shader_map.tsv', encoding='utf-8') as f:
+    with open(game.table_path(g.dir, 'shader_map.tsv'), encoding='utf-8') as f:
         for c in (l.rstrip('\n').split('\t') for l in f):
             if len(c) > 4 and c[0].endswith('.bin') and c[3] not in src: src[c[3]] = c[4].split('#')[0]
     there = {}
@@ -1183,7 +1183,7 @@ def empty_split(g, rd, tmp):
 def require_shaders(g):
     """Stops a pack of a profile whose shader_map.tsv has no rows and that does not say the game has no NVN shaders, before a shader package or a library left by
     an earlier run (both empty, and current by every check) is packed"""
-    f = g.dir / 'shader_map.tsv'
+    f = game.table_path(g.dir, 'shader_map.tsv')
     if f.is_file() and not map_keys(f) and not no_nvn_shaders(g):
         raise Error(f'the profile {g.id} has no shader in its shader_map.tsv, and does not say that the game has none: its shader library would be empty, and the game '
                     f'could not draw. The game keeps its shaders in a form shader_split.py does not read yet (the profile\'s README.md says where, when that is known). '
@@ -1217,7 +1217,7 @@ def split_shaders(a, g, vdir, pkg, parts=None, aoc=(), nros=None):   # parts: th
     env.update(peanuts_env('split'))   # PEANUTS: as the phone's split (PackService): the direct scan
     # PEANUTS: DM_OODLE_OOZ (the PC builder's worker from the open-source ooz decoder, third_party/ooz) decodes in place of the game's own decoder, so its
     # split counts only against a profile's map (ooz_split_checked below); a game without one is not split with it at all
-    if (ooz := env.get('DM_OODLE_OOZ')) and not (g.dir / 'shader_map.tsv').is_file():
+    if (ooz := env.get('DM_OODLE_OOZ')) and not game.table_path(g.dir, 'shader_map.tsv').is_file():
         raise Error(f'DM_OODLE_OOZ is set ({ooz}), and the profile {g.id} has no shader_map.tsv to check the ooz decoder\'s output against: this game\'s shaders are not decoded with it')
     # a program n > 0 (--program) keeps its shaders in the application's add-ons: a Switch 2 Edition's NVN2 archives are in its add-on (Wonder's 010015100B515001)
     # each add-on as <index>=<root>, joined by shader_split.py's LIST_SEP: every root here ends in romfs (<file>.nup:addon/<title ID>/romfs, dlc/<title ID>/0/romfs),
@@ -1229,8 +1229,8 @@ def split_shaders(a, g, vdir, pkg, parts=None, aoc=(), nros=None):   # parts: th
     ver = getattr(a, 'pack_ver', None)   # PEANUTS: the dump's version (main), for the shaders only another listed version has (may_lack)
     if ooz: ooz_split_checked(ooz, g, tmp, ver)   # PEANUTS: the ooz decoder's output is taken only when the split's keys are the profile's
     want: set[str] = set(); have: set[str] = set()   # PEANUTS(upstream-candidate): no profile table means no absent keys.
-    if (g.dir / 'shader_map.tsv').is_file():
-        want, have = map_keys(g.dir / 'shader_map.tsv'), map_keys(tmp / 'shader_map.tsv')
+    if game.table_path(g.dir, 'shader_map.tsv').is_file():
+        want, have = map_keys(game.table_path(g.dir, 'shader_map.tsv')), map_keys(tmp / 'shader_map.tsv')
         missing = sorted(want - have)
         other = other_version_keys(g, ver)   # PEANUTS: read the profile's version table once, even when thousands of keys differ
         if hard := sorted(set(missing) - may_lack(g, ver, other)):   # PEANUTS: keys from other listed versions may be absent
@@ -1239,10 +1239,10 @@ def split_shaders(a, g, vdir, pkg, parts=None, aoc=(), nros=None):   # parts: th
         if theirs := set(missing) & other:   # PEANUTS: reuse the same version table
             print(f'shaders: {len(theirs):,} of {len(want):,} shaders in this app\'s table belong to other versions of the game ({", ".join(other_versions(g, ver))}): not needed for v{ver}', flush=True)
         for f in ('shader_map.tsv', 'shader_facts.tsv', 'shader_pairs.tsv'):
-            if (g.dir / f).is_file() and table_lines(g.dir / f) != table_lines(tmp / f):   # the comment lines name the game and the split's wording at the time
+            if game.table_path(g.dir, f).is_file() and table_lines(game.table_path(g.dir, f)) != table_lines(tmp / f):   # the comment lines name the game and the split's wording at the time
                 print(f'shaders: the dump\'s {f} differs from the profile\'s ({len(have - want)} shaders more); the library is the profile\'s, its shaders found in the package by key')
     shutil.rmtree(pkg, ignore_errors=True); (tmp / 'pkg').rename(pkg)
-    absent = sorted(want - have) if (g.dir / 'shader_map.tsv').is_file() else []   # the keys only another registered build has (shader_optional.tsv): listed for a library build to leave out
+    absent = sorted(want - have) if game.table_path(g.dir, 'shader_map.tsv').is_file() else []   # the keys only another registered build has (shader_optional.tsv): listed for a library build to leave out
     if absent:
         (pkg / '_absent.tsv').write_text(''.join(k + '\n' for k in absent))
         print(f'shaders: {len(absent)} of the profile\'s {len(want)} shaders are not in this dump (they belong to another registered build of the game, shader_optional.tsv): listed in {pkg.name}/_absent.tsv')
