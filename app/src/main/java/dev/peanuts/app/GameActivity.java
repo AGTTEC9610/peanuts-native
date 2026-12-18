@@ -132,7 +132,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         controls = new TouchControls(this, Native.hasInput());
         controls.setGame(titleId());   // a layout of its own where the game has one (GameLayouts)
         root.addView(controls, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        dev.peanuts.CompanionBeside.attach(this, root, surface, controls);   // PEANUTS: the companion beside the game on one screen, with a controller (#1013)
+        dev.peanuts.companion.CompanionBeside.attach(this, root, surface, controls);   // PEANUTS: the companion beside the game on one screen, with a controller (#1013)
         // The build tag: an overlay item, on by default (fpsTick follows the switches); bold, flush in the top-left corner
         tag = overlayText(Gravity.TOP | Gravity.START, 1f);
         tag.setText(dev.peanuts.update.Shown.version(Prefs.buildTag(this)));
@@ -206,10 +206,10 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         dev.peanuts.build.ShaderCapture.cover(this, root);   // PEANUTS: internal shader preparation stays behind a progress screen
         root.setOnApplyWindowInsetsListener((v, in) -> { insetOverlay(in); return in; });   // again whenever the insets change (a turn, a fold)
         setContentView(root);
-        dev.peanuts.TvPicture.fit(this);   // PEANUTS: on a TV or monitor, a picture of at most 1080 lines and the TV's game mode (#358)
+        dev.peanuts.screens.TvPicture.fit(this);   // PEANUTS: on a TV or monitor, a picture of at most 1080 lines and the TV's game mode (#358)
         immersive();
         if (!dev.peanuts.build.ShaderCapture.active(this)) {   // PEANUTS: preparation is not a play session
-            dev.peanuts.Companion.start(this, getIntent().getStringExtra("name"));   // PEANUTS: the companion on the second display
+            dev.peanuts.companion.Companion.start(this, getIntent().getStringExtra("name"));   // PEANUTS: the companion on the second display
             dev.peanuts.launch.RecentGames.touch(this, getIntent().getStringExtra("peanuts_list_id") != null ? getIntent().getStringExtra("peanuts_list_id") : id, getIntent().getStringExtra("name"));   // PEANUTS: last-3-played dynamic shortcuts (LAUNCHERS.md), by the title ID the list holds (an edition's start: MainActivity.start)
         }   // PEANUTS
         TextInput.screen(this);
@@ -280,7 +280,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     private void prewarmTick() {
         ui.removeCallbacks(prewarmPoll);
         long progress = Native.prewarmProgress();
-        dev.peanuts.Companion.preparing(progress != 0);   // PEANUTS: the second screen's start page stays up meanwhile
+        dev.peanuts.companion.Companion.preparing(progress != 0);   // PEANUTS: the second screen's start page stays up meanwhile
         if (progress == 0) {
             if (prewarmCover != null) {
                 rootView.removeView(prewarmCover);
@@ -353,7 +353,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     }
 
     /**
-     * A four-finger tap on the game's screen hides or shows the companion or Peanuts' page on the second display (dev.peanuts.Companion.toggleScreen): four
+     * A four-finger tap on the game's screen hides or shows the companion or Peanuts' page on the second display (dev.peanuts.companion.Companion.toggleScreen): four
      * fingers down within FOUR_DOWN_MS of the first, lifted within FOUR_UP_MS, none moving more than FOUR_SLOP_DP. From the fourth finger on the game gets a cancel
      * for every touch and nothing more until the last finger is up, so the gesture never reaches it as fingers (a game's own four-finger touch has to start slower)
      */
@@ -388,7 +388,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         return true;
     }
     private void fourFingerTap() {
-        Boolean shown = dev.peanuts.Companion.toggleScreen(this);
+        Boolean shown = dev.peanuts.companion.Companion.toggleScreen(this);
         if (shown == null) return;
         if (rootView != null) rootView.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
         dev.peanuts.ui.Popups.info(this, shown ? "Second screen back. Four-finger tap to hide it." : "Second screen hidden. Four-finger tap to show it.", "second-screen");   // PEANUTS: a pop-up over the game, not a toast
@@ -701,7 +701,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         Profile prof = Profile.of(id);
         ScreenMode.env(this, id, env);   // PEANUTS: Console mode (DM_OPMODE) for a game whose Resolution does not set it
         ResScale.env(this, id, env);   // PEANUTS: Resolution scale (DM_RES_SCALE) when it is not 1x
-        dev.peanuts.Companion.env(this, id, env);   // PEANUTS: companions off (PN_COMPANION=off) when the title's Second screen is Off
+        dev.peanuts.companion.Companion.env(this, id, env);   // PEANUTS: companions off (PN_COMPANION=off) when the title's Second screen is Off
         dev.peanuts.amiibo.AmiiboSwitch.env(this, id, env);   // PEANUTS: amiibo (PN_AMIIBO=1) only for a game the player turned it on for (#582); any other keeps hle_sdk16.c's nfc and nfp
         dev.peanuts.shaders.HostWatch.env(this, id, env);   // PEANUTS: Smoother next start: the Peanuts tab's backend (ShaderWatch) in the game's process
         if (prof != null) env.addAll(prof.resolutionEnv(Prefs.startWindow(this, id)));   // a Resolution preset's window, else Game resolution's (Prefs.startWindow, ResPresets)
@@ -1376,7 +1376,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         peanutsCtl = null;
         runningDisplayMode.clear(this);   // PEANUTS: release this game window's display request
         rotationWatch.pause();   // PEANUTS: #811 (onPause did it already; a destroy without one keeps no listener)
-        dev.peanuts.Companion.stop();   // PEANUTS
+        dev.peanuts.companion.Companion.stop();   // PEANUTS
         dev.peanuts.launch.PlayTime.flush(this);   // PEANUTS: total play time, what is still in memory
         if (isFinishing()) dev.peanuts.online.OnlineBeat.end(this);   // PEANUTS: the online start's end to Nextendo
         TextInput.gone(this);
@@ -1439,7 +1439,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                 if (!step.compareAndSet(0, 1) || activeInstance != a || a.isFinishing()) return;
                 ExitWatch.stopped();
                 dev.peanuts.launch.PlayTime.flush(a);
-                dev.peanuts.Companion.stop();
+                dev.peanuts.companion.Companion.stop();
                 synchronized (GameActivity.class) {
                     if (saveLock != null) { try { saveLock.close(); } catch (Exception ignored) { /* the process ends: the lock goes with it */ } saveLock = null; saveLocked = null; }
                 }
@@ -1457,7 +1457,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                 for (String k : new String[] {"no_pause", "show_when_locked"}) if (cur.getBooleanExtra(k, false)) sw.putExtra(k, true);
                 String who = cur.getStringExtra(dev.peanuts.users.WhoPlays.EXTRA);
                 if (who != null) sw.putExtra(dev.peanuts.users.WhoPlays.EXTRA, who);   // the same player: the next program opens the same user's save
-                if (display == android.view.Display.DEFAULT_DISPLAY || !dev.peanuts.Screens.startOn(a, sw, display)) a.startActivity(sw);
+                if (display == android.view.Display.DEFAULT_DISPLAY || !dev.peanuts.screens.Screens.startOn(a, sw, display)) a.startActivity(sw);
                 a.finish();
                 a.overridePendingTransition(0, 0);
                 step.set(3);
@@ -1933,7 +1933,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (hasFocus) getWindow().getDecorView().requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_JOYSTICK);
     }
 
-    @Override public void onTopResumedActivityChanged(boolean top) { super.onTopResumedActivityChanged(top); topResumed = top; if (top) dev.peanuts.Companion.gameOnTop(this); else if (started) pinStart(); }   // PEANUTS: back in front (Recents may have moved it to another display): the game goes back to its display, the companion where it belongs (#183)
+    @Override public void onTopResumedActivityChanged(boolean top) { super.onTopResumedActivityChanged(top); topResumed = top; if (top) dev.peanuts.companion.Companion.gameOnTop(this); else if (started) pinStart(); }   // PEANUTS: back in front (Recents may have moved it to another display): the game goes back to its display, the companion where it belongs (#183)
     @Override protected void onStart() {
         super.onStart();
         if (!started) return;
@@ -1947,7 +1947,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         stopped = false;
         hostInBackground = false;
         pinStart();   // PEANUTS: the thread placement loop ended at the stop (pinTick)
-        dev.peanuts.Companion.back(this);   // PEANUTS: the companion returns to the second display with the game (it left at onStop)
+        dev.peanuts.companion.Companion.back(this);   // PEANUTS: the companion returns to the second display with the game (it left at onStop)
         // Another app took the audio focus for good while the game was away (AudioFocus): no gain would come, and the game stayed silent. Asked for again here
         if (audio != null && focus != null && focusState.askAgain()) {
             if (requestFocus()) { Native.note("audio focus asked for again on the return: granted"); Native.audioInterrupt(false); }
@@ -1996,13 +1996,13 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     }
     @Override protected void onStop() {
         if (started) { stopped = true; if (!isChangingConfigurations()) hostInBackground = true; Native.lifecycle(1); }
-        if (!isChangingConfigurations()) dev.peanuts.Companion.away();   // PEANUTS: Home or another app is in front: the companion's window leaves the second display (a Presentation outlives its activity's stop)
+        if (!isChangingConfigurations()) dev.peanuts.companion.Companion.away();   // PEANUTS: Home or another app is in front: the companion's window leaves the second display (a Presentation outlives its activity's stop)
         super.onStop();
     }
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
         fitOrientation();   // a fold or an unfold changes the display: the other screen may want the other answer
-        dev.peanuts.TvPicture.fit(this);   // PEANUTS: the game moved to a TV or back to the device's screen (#358)
+        dev.peanuts.screens.TvPicture.fit(this);   // PEANUTS: the game moved to a TV or back to the device's screen (#358)
         if (started) rotationWatch.now();   // PEANUTS: through RotationWatch, which tells the host only a change (#811)
     }
 
@@ -2061,11 +2061,11 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             if (pads.isEmpty()) controls.setGamepad(false);   // the last one gone: Auto shows the on-screen controls again
             if (rumble != null) rumble.reroute(pads);
         }
-        if (pads.isEmpty()) dev.peanuts.CompanionBeside.gamepad(this, false);   // PEANUTS: the last controller gone: the game full screen for the touch controls
+        if (pads.isEmpty()) dev.peanuts.companion.CompanionBeside.gamepad(this, false);   // PEANUTS: the last controller gone: the game full screen for the touch controls
     }
     private void padConnected(int id) {
         if (!pads.add(id)) return;   // the on-screen controls hide at its first input (Auto), not here
-        dev.peanuts.CompanionBeside.gamepad(this, true);   // PEANUTS: a controller: the companion may share the screen
+        dev.peanuts.companion.CompanionBeside.gamepad(this, true);   // PEANUTS: a controller: the companion may share the screen
         if (rumble != null) rumble.route(id);
         if (padMotion != null) padMotion.attach(id);
     }
@@ -2165,5 +2165,5 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     }
     void touchPlays(boolean on) { controls.setTouchPlays(on); }
     /** A TV or monitor: the game is on one, or one is connected (the controllers are the players there, PadOrder.tv) */
-    private boolean onTv() { return dev.peanuts.Screens.onTv(this) || dev.peanuts.Screens.tvConnected(this); }
+    private boolean onTv() { return dev.peanuts.screens.Screens.onTv(this) || dev.peanuts.screens.Screens.tvConnected(this); }
 }

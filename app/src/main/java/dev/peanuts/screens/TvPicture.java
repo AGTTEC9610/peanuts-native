@@ -1,4 +1,4 @@
-package dev.peanuts;
+package dev.peanuts.screens;
 
 import android.app.Activity;
 import android.graphics.Rect;
@@ -6,6 +6,7 @@ import android.util.Log;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
+import dev.peanuts.companion.Companion;
 
 /**
  * The game's picture on a TV or monitor (Play on the TV, GitHub issue #358). GameActivity asks at its start and whenever its display changes (a TV came or

@@ -1,10 +1,11 @@
-package dev.peanuts;
+package dev.peanuts.companion;
 
 import android.app.Activity;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
+import dev.peanuts.PeanutsPrefs;
 
 /**
  * The companion beside the game on a device with one screen (#1013): while a controller is connected, the game's surface and its touch layer take the game's
@@ -41,10 +42,10 @@ public final class CompanionBeside {
         apply();
     }
 
-    /** dev.peanuts.Companion: the companion loaded, moved to another screen or came back from there */
+    /** dev.peanuts.companion.Companion: the companion loaded, moved to another screen or came back from there */
     static void update() { apply(); }
 
-    /** dev.peanuts.Companion.stop: the game ends */
+    /** dev.peanuts.companion.Companion.stop: the game ends */
     static void stop() {
         full();
         game = null; root = null; surface = null; controls = null; box = null; page = null;

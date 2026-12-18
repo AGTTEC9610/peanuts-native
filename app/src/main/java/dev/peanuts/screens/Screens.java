@@ -1,4 +1,4 @@
-package dev.peanuts;
+package dev.peanuts.screens;
 
 import android.app.Activity;
 import android.app.ActivityManager;
@@ -17,6 +17,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import dev.peanuts.GameReturn;
+import dev.peanuts.PeanutsPrefs;
+import dev.peanuts.companion.Companion;
 
 /**
  * Which display is which, and where a game starts.
@@ -31,7 +34,7 @@ import java.util.Map;
  */
 public final class Screens {
     /** The game's intent: Play on the TV started it on a TV or monitor (Companion makes the screen it left black) */
-    static final String TV = "peanuts_tv";
+    public static final String TV = "peanuts_tv";
 
     private Screens() {}
 
@@ -106,7 +109,7 @@ public final class Screens {
     }
 
     /** The first valid TV or monitor besides display {@code not}; null when there is none */
-    static Display tv(Context c, int not) {
+    public static Display tv(Context c, int not) {
         try {
             DisplayManager dm = (DisplayManager) c.getSystemService(Context.DISPLAY_SERVICE);
             if (dm == null) return null;
@@ -131,7 +134,7 @@ public final class Screens {
     public static boolean ownScreen(Context c, Display d) { return role(c, d) == ScreenRole.DEVICE; }
 
     /** ScreenRole of a display; the default display is always the device's own */
-    static int role(Context c, Display d) {
+    public static int role(Context c, Display d) {
         if (d == null) return ScreenRole.NONE;
         if (d.getDisplayId() == Display.DEFAULT_DISPLAY) return ScreenRole.DEVICE;
         int type = type(d);
@@ -192,7 +195,7 @@ public final class Screens {
 
     /** One line for the log: what Android tells about a display and what Peanuts makes of it (a report of a TV problem needs it) */
     @SuppressWarnings("deprecation")
-    static String describe(Context c, Display d) {
+    public static String describe(Context c, Display d) {
         if (d == null) return "none";
         DisplayMetrics m = new DisplayMetrics();
         d.getRealMetrics(m);

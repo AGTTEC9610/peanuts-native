@@ -1,5 +1,5 @@
 // PEANUTS: a test of the fork's own classes (which display is a screen of the device and which a TV, GitHub issue #358)
-package dev.peanuts;
+package dev.peanuts.screens;
 
 /** ScreenRole on the JVM (no argument; prints "ok" or throws) */
 public final class ScreenRoleJvmTest {

@@ -73,29 +73,29 @@ public final class InGamePanel {
         int w = menuWidth(a, a.getResources().getDisplayMetrics().widthPixels);
         menu = new GameMenu(a, w, Math.round(PanelLook.rowPx(size, a.getResources().getDisplayMetrics().density) * 0.92f), scale);   // a little under the panel's rows: all six and Stop fit 411 dp (the Thor)
         String id = String.valueOf(a.getIntent().getStringExtra("title_id")), name = a.getIntent().getStringExtra("name");
-        menu.game(name, null, dev.peanuts.Companion::startedAt);   // read when the menu opens: Companion.start comes after attach
+        menu.game(name, null, dev.peanuts.companion.Companion::startedAt);   // read when the menu opens: Companion.start comes after attach
         List<GameMenu.Item> rows = new ArrayList<>();
         rows.add(new GameMenu.Item("play", "Back to the game", false, () -> menu.close(null)));
         rows.add(new GameMenu.Item("pause", "Pause the game", false, () -> menu.close(() -> { if (a instanceof GameActivity) ((GameActivity) a).pause(); })));
-        // PEANUTS: the game's companion over the game, on a device with one screen (dev.peanuts.Companion.inMenu, #1013). The row says why when it cannot open
-        if (dev.peanuts.Companion.inMenu(a)) {
+        // PEANUTS: the game's companion over the game, on a device with one screen (dev.peanuts.companion.Companion.inMenu, #1013). The row says why when it cannot open
+        if (dev.peanuts.companion.Companion.inMenu(a)) {
             companionRow = new GameMenu.Item("display", "Companion", false, () -> {
-                String why = dev.peanuts.Companion.notHere(a);
+                String why = dev.peanuts.companion.Companion.notHere(a);
                 companionRow.value(why, "Did not load".equals(why));   // on the TV or still loading is no fault
                 if (why != null) return;
                 SidePanel open = one();
                 if (open != null) open.close();   // one menu at the right: Game's rows show this row as it is
-                menu.close(() -> dev.peanuts.Companion.openHere(a));
+                menu.close(() -> dev.peanuts.companion.Companion.openHere(a));
             });
             rows.add(companionRow);
-            // PEANUTS: Arrange screens, where the game and the companion sit while they share the screen (dev.peanuts.CompanionBeside, with a controller)
+            // PEANUTS: Arrange screens, where the game and the companion sit while they share the screen (dev.peanuts.companion.CompanionBeside, with a controller)
             arrangeRow = new GameMenu.Item("panel", "Arrange screens", false, () -> {
-                String why = dev.peanuts.CompanionBeside.notArrangeable(a);
+                String why = dev.peanuts.companion.CompanionBeside.notArrangeable(a);
                 arrangeRow.value(why, false);
                 if (why != null) return;
                 SidePanel open = one();
                 if (open != null) open.close();
-                menu.close(() -> dev.peanuts.ArrangeScreens.open(a));
+                menu.close(() -> dev.peanuts.companion.ArrangeScreens.open(a));
             });
             rows.add(arrangeRow);
         }
@@ -796,7 +796,7 @@ public final class InGamePanel {
     static boolean bottomMode(Activity a) {
         if (dev.peanuts.PeanutsPrefs.menuLayout(a) != dev.peanuts.PeanutsPrefs.LAYOUT_BOTTOM) return false;
         android.hardware.display.DisplayManager dm = (android.hardware.display.DisplayManager) a.getSystemService(android.content.Context.DISPLAY_SERVICE);
-        return dm != null && dev.peanuts.Companion.second(a, dm) != null;
+        return dm != null && dev.peanuts.companion.Companion.second(a, dm) != null;
     }
 
     /** Whether the one menu is at the right (that layout, or the bottom screen's without a second display now) */
@@ -818,7 +818,7 @@ public final class InGamePanel {
     /** Game's rows for one menu (host): the game menu's without Quick menu (the rail is there), Back to the game and Pause closing that menu */
     private static GameRows gameRows(Activity a, java.util.function.Supplier<SidePanel> host) {
         GameRows g = new GameRows(a, PanelLook.rowPx(Prefs.panelSize(a), a.getResources().getDisplayMetrics().density));
-        g.game(a.getIntent().getStringExtra("name"), version, dev.peanuts.Companion.startedAt());
+        g.game(a.getIntent().getStringExtra("name"), version, dev.peanuts.companion.Companion.startedAt());
         if (cover != null) g.cover(cover);
         List<GameMenu.Item> some = new ArrayList<>();
         for (GameMenu.Item it : menuRows) {
@@ -879,7 +879,7 @@ public final class InGamePanel {
      */
     static void openBottom(Activity a, boolean onGame, boolean pad) {
         android.hardware.display.DisplayManager dm = (android.hardware.display.DisplayManager) a.getSystemService(android.content.Context.DISPLAY_SERVICE);
-        android.view.Display d = dm == null ? null : dev.peanuts.Companion.second(a, dm);
+        android.view.Display d = dm == null ? null : dev.peanuts.companion.Companion.second(a, dm);
         if (d == null || panelOf == null || menuRows == null) { openRight(a, onGame, pad); return; }
         if (bottomPanel == null) {
             gameRows = gameRows(a, () -> bottomPanel);
@@ -976,7 +976,7 @@ public final class InGamePanel {
     private static void layoutSetting(SidePanel p, LinearLayout box) {
         Activity a = (Activity) p.getContext();
         box.addView(head(p, "Layout"));
-        boolean second = dev.peanuts.Companion.hasSecondDisplay(a);
+        boolean second = dev.peanuts.companion.Companion.hasSecondDisplay(a);
         String[] names = {"Two menus", "One menu at the right", "Bottom screen"};   // the launcher's question's names (LayoutChoice); the line under them says more
         String[] notes = {
                 "Home or Back opens the game menu at the left, held the quick menu at the right.",

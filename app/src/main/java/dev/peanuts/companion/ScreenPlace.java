@@ -1,4 +1,4 @@
-package dev.peanuts;
+package dev.peanuts.companion;
 
 /**
  * Where the game and its companion belong while a game runs on a phone with two displays (GitHub issue #183). Companion asks each time the game comes to the
@@ -7,7 +7,7 @@ package dev.peanuts;
  * The game stays on the display it was started on (its home: the clip-on screen with Swap screens on, the built-in one without). Android moves a game away from
  * it without asking: a phone's Recents starts the task it is given on the display Recents runs on (the Retroid Pocket 5's bottom screen), and so does the
  * AYN Thor's "move to screen" in its Recents. The game then goes back home once, when its activity is the root of a task of its own (Swap screens starts it
- * so, dev.peanuts.Screens): a start of it on another display moves that task. Started from Home without Swap screens it shares Home's task, and such a start
+ * so, dev.peanuts.screens.Screens): a start of it on another display moves that task. Started from Home without Swap screens it shares Home's task, and such a start
  * made a second game activity there (seen on the AYN Thor, 2026-11-20), so it is not moved. If it is not moved, or does not get there (Android refused, or the
  * display is gone), the companion follows the game: it takes the display the game is not on.
  * <p>

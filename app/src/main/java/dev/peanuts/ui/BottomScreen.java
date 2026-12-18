@@ -21,7 +21,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import dev.peanuts.app.R;
-import dev.peanuts.Companion;
+import dev.peanuts.companion.Companion;
 import dev.peanuts.PeanutsPrefs;
 
 /**
@@ -486,12 +486,12 @@ public final class BottomScreen {
         screensChanged();
     }
 
-    /** The device's own second screen (the Thor's Screen-2), never a TV, a monitor or a cast (dev.peanuts.Screens, #358: a phone mirroring to a TV showed this page there) */
+    /** The device's own second screen (the Thor's Screen-2), never a TV, a monitor or a cast (dev.peanuts.screens.Screens, #358: a phone mirroring to a TV showed this page there) */
     static Display secondDisplay(Activity a) {
         DisplayManager m = (DisplayManager) a.getSystemService(Context.DISPLAY_SERVICE);
         if (m == null) return null;
         int own = a.getDisplay() != null ? a.getDisplay().getDisplayId() : Display.DEFAULT_DISPLAY;
-        return dev.peanuts.Screens.deviceScreen(a, m, own);
+        return dev.peanuts.screens.Screens.deviceScreen(a, m, own);
     }
 
     // ---- Lifecycle ----
@@ -553,9 +553,9 @@ public final class BottomScreen {
         if (displays != null) return;
         dm = (DisplayManager) a.getSystemService(Context.DISPLAY_SERVICE);
         if (dm == null) return;
-        dev.peanuts.Screens.log(a, "the launcher starts");   // which display is which, for a report
+        dev.peanuts.screens.Screens.log(a, "the launcher starts");   // which display is which, for a report
         displays = new DisplayManager.DisplayListener() {
-            @Override public void onDisplayAdded(int id) { if (owner != null) dev.peanuts.Screens.log(owner, "display " + id + " came"); show(); screensChanged(); }
+            @Override public void onDisplayAdded(int id) { if (owner != null) dev.peanuts.screens.Screens.log(owner, "display " + id + " came"); show(); screensChanged(); }
             @Override public void onDisplayRemoved(int id) { if (panel != null && panel.getDisplay() != null && panel.getDisplay().getDisplayId() == id) dismiss(); show(); screensChanged(); }
             @Override public void onDisplayChanged(int id) {
                 BackgroundFlow.stale();

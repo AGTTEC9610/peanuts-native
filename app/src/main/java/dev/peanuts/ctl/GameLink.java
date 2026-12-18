@@ -14,7 +14,7 @@ import android.util.Log;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import dev.peanuts.Companion;
+import dev.peanuts.companion.Companion;
 import dev.peanuts.ui.GameControls;
 
 /**

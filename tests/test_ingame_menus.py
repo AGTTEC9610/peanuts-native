@@ -103,7 +103,7 @@ class Menus(unittest.TestCase):
         rows = re.findall(r'new GameMenu\.Item\("([\w-]+)", "([^"]+)"', b)
         # Companion only on a device without a second screen of its own, for a game with one (#1013)
         self.assertEqual([t for _, t in rows], ['Back to the game', 'Pause the game', 'Companion', 'Arrange screens', 'Quick menu', 'Back up the save', 'Controllers', 'Share log', 'Stop the game'])
-        self.assertIn('if (dev.peanuts.Companion.inMenu(a)) {', b)
+        self.assertIn('if (dev.peanuts.companion.Companion.inMenu(a)) {', b)
         for icon, _ in rows:
             self.assertTrue((RES / 'drawable' / f'pis_{icon.replace("-", "_")}.xml').is_file(), f'the solid icon {icon}')
         gm = (INGAME / 'GameMenu.java').read_text(encoding='utf-8')

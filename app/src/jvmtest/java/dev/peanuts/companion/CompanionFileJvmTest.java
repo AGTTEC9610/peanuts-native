@@ -1,5 +1,5 @@
 // PEANUTS: CompanionFile on the JVM (tests/test_companion_file.py): what a picked .dsmod.zip is, and whether it may go in
-package dev.peanuts;
+package dev.peanuts.companion;
 
 import java.io.File;
 import java.io.FileOutputStream;

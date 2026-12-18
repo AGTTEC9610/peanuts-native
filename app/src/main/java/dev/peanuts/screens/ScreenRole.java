@@ -1,4 +1,4 @@
-package dev.peanuts;
+package dev.peanuts.screens;
 
 /**
  * What a display is to Peanuts (GitHub issue #358): one of the device's own screens, a TV or monitor, or one to leave alone.
@@ -15,8 +15,8 @@ package dev.peanuts;
  * </ul>
  * Plain Java, so the rule is tested on the JVM (ScreenRoleJvmTest); Screens reads the facts from android.view.Display.
  */
-final class ScreenRole {
-    static final int DEVICE = 0, TV = 1, NONE = 2;
+public final class ScreenRole {
+    public static final int DEVICE = 0, TV = 1, NONE = 2;
 
     /** android.view.Display.TYPE_* (hidden constants, the same since Android 4.2); UNKNOWN: the type could not be read */
     static final int UNKNOWN = 0, INTERNAL = 1, EXTERNAL = 2, WIFI = 3, OVERLAY = 4, VIRTUAL = 5;

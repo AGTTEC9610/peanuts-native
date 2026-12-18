@@ -1,4 +1,4 @@
-package dev.peanuts;
+package dev.peanuts.companion;
 
 import android.app.Presentation;
 import android.content.Context;

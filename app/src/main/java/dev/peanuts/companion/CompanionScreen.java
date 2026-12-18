@@ -1,4 +1,4 @@
-package dev.peanuts;
+package dev.peanuts.companion;
 
 import android.app.Activity;
 import android.app.Dialog;
@@ -14,7 +14,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 
 /**
- * The companion page (CompanionPage) on the built-in, default display while the game runs on another one (Swap screens, dev.peanuts.Screens, or the app
+ * The companion page (CompanionPage) on the built-in, default display while the game runs on another one (Swap screens, dev.peanuts.screens.Screens, or the app
  * started there; #131). While the game is on a TV (Play on the TV, #358) and no companion takes this screen, the panel is only black (Companion.cover).
  * Android takes no Presentation on the default display, so the page gets an activity of its own there, in the game's process. Companion starts and finishes it.
  * <p>

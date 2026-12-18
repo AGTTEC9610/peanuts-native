@@ -1,4 +1,4 @@
-package dev.peanuts;
+package dev.peanuts.companion;
 
 /**
  * Where a game and its companion sit on one screen (CompanionBeside, #1013). Plain Java, so the rules are tested on the JVM (BesideLayoutJvmTest).

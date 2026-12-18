@@ -1,4 +1,4 @@
-package dev.peanuts;
+package dev.peanuts.companion;
 
 /**
  * What a key that reaches CompanionScreen's window does (GitHub issue #183). That window holds the built-in display's focus, so Android hands it Back from that

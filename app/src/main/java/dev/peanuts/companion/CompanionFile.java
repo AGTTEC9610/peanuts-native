@@ -1,5 +1,5 @@
 // PEANUTS: a dual-screen companion picked as a file (Install from file, the companion command's path): what the .dsmod.zip holds and whether it may go in
-package dev.peanuts;
+package dev.peanuts.companion;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;

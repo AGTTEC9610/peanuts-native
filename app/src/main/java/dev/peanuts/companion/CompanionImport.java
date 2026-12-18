@@ -1,5 +1,5 @@
 // PEANUTS: Install from file (Settings › Library › Dual-screen companions, a game's Companion section) and the companion command's path: a .dsmod.zip on the device, no web
-package dev.peanuts;
+package dev.peanuts.companion;
 
 import android.content.Context;
 import android.database.Cursor;

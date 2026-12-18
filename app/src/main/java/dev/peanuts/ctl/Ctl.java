@@ -336,7 +336,7 @@ public final class Ctl {
             res.put("label", Up.displayLabel(app, id));
             if (fill && Up.fillUntested(id)) res.ok("Fill is untested on this game. It may look wrong or not start. Set display to fit to go back.").put("untested", true);
         }
-        if (ch.key.equals("menu_layout") && Integer.valueOf(PeanutsPrefs.LAYOUT_BOTTOM).equals(ch.value) && !dev.peanuts.Companion.hasSecondDisplay(app))
+        if (ch.key.equals("menu_layout") && Integer.valueOf(PeanutsPrefs.LAYOUT_BOTTOM).equals(ch.value) && !dev.peanuts.companion.Companion.hasSecondDisplay(app))
             res.ok("Stored, but this device has no second screen now, so the in-game menu shows at the right until it has one.");
         if (ch.key.equals("bottom_screen_games") && !PeanutsPrefs.bottomScreen(app)) res.ok("Stored, but the bottom screen is off in Settings › Library, so games do not use it until it is on.");
     }

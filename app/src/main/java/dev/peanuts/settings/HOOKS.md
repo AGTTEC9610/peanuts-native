@@ -11,7 +11,7 @@ after the Advanced section's Extra environment row and before the `Section[] all
         options.rows.addView(dev.peanuts.settings.CompanionSection.view(a, id, dev.peanuts.settings.CompanionSection.root(g.packDir)));   // PEANUTS: the Companion section (install/update/remove, second screen)
 ```
 
-`CompanionSection.root(g.packDir)` computes the companion root the way `dev.peanuts.Games.Entry.companionRoot` does: `<packDir>/../peanuts`
+`CompanionSection.root(g.packDir)` computes the companion root the way `dev.peanuts.companion.Games.Entry.companionRoot` does: `<packDir>/../peanuts`
 (`<game>/<title ID>-work/peanuts`), or null without a pack (then the section says "build the game first" and Install is off).
 
 ## 1b. GameSettings.java: the Mods section (one line)

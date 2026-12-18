@@ -1,4 +1,4 @@
-package dev.peanuts;
+package dev.peanuts.companion;
 
 import android.app.ActivityManager;
 import android.content.Context;
@@ -233,7 +233,7 @@ public final class Installer {
 
     /** True when this app's own ":game" process is alive. ActivityManager.getRunningAppProcesses() has only ever returned the calling app's own processes
      * since API 21 (no permission needed, and it cannot see another app's processes), so this is reliable and cheap. There is no per-title "which game is
-     * running" marker in the files this round is scoped to (dev.peanuts.Companion/GameHold/GameActivity aren't Installer's to edit, and Android only ever
+     * running" marker in the files this round is scoped to (dev.peanuts.companion.Companion/GameHold/GameActivity aren't Installer's to edit, and Android only ever
      * runs one game at a time in the single ":game" process this app declares), so this cannot tell two different titles apart - "a game is running" and
      * "the title being switched is the one running" are the same question in practice on this app, and refusing either way is the safe default. */
     public static boolean gameRunning(Context ctx) {

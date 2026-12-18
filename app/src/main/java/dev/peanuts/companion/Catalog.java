@@ -1,4 +1,4 @@
-package dev.peanuts;
+package dev.peanuts.companion;
 
 import org.json.JSONArray;
 import org.json.JSONObject;

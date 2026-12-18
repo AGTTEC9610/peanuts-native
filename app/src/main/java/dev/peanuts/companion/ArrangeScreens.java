@@ -1,4 +1,4 @@
-package dev.peanuts;
+package dev.peanuts.companion;
 
 import android.app.Activity;
 import android.app.Dialog;
@@ -20,6 +20,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import dev.peanuts.ingame.Look;
+import dev.peanuts.PeanutsPrefs;
 
 /**
  * Arrange screens (the in-game menu, #1013): where the game and its companion sit while they share the screen (CompanionBeside). Two boxes over the game,

@@ -1,5 +1,5 @@
 // PEANUTS: a test of the fork's own classes (the game and its companion on one screen, #1013); upstream has no dev.peanuts tests
-package dev.peanuts;
+package dev.peanuts.companion;
 
 import java.util.Arrays;
 

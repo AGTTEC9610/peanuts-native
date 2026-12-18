@@ -1,4 +1,4 @@
-package dev.peanuts;
+package dev.peanuts.companion;
 
 import android.app.Activity;
 import android.hardware.display.DisplayManager;
@@ -10,6 +10,13 @@ import android.view.Display;
 
 import dev.peanuts.settings.CompanionSection;
 import dev.peanuts.ui.GameScreen;
+import dev.peanuts.Bridge;
+import dev.peanuts.GameHold;
+import dev.peanuts.GameReturn;
+import dev.peanuts.PeanutsPrefs;
+import dev.peanuts.screens.ScreenRole;
+import dev.peanuts.screens.Screens;
+import dev.peanuts.screens.TvPicture;
 
 /**
  * Peanuts Native: the companion screen of a running game, shown on a second display (the AYN Thor's "Screen-2") as a Presentation owned by the
@@ -22,7 +29,7 @@ import dev.peanuts.ui.GameScreen;
  * game's main module has not loaded) is polled until it resolves or the game ends.
  */
 public final class Companion {
-    static final String TAG = "peanuts";
+    public static final String TAG = "peanuts";
     private static final int DECIDE_POLL_MS = 200;
     private static CompanionPresentation shown;
     private static DisplayManager.DisplayListener listener;
@@ -566,7 +573,7 @@ public final class Companion {
         }
     }
 
-    /** The companion's display: one of the device's own screens that the game is not on, never a TV (dev.peanuts.Screens, #358). With the game on the built-in,
+    /** The companion's display: one of the device's own screens that the game is not on, never a TV (dev.peanuts.screens.Screens, #358). With the game on the built-in,
      *  default display: the device's second screen (the Thor's Screen-2). With the game elsewhere (on the TV, or the other screen with Swap screens): the device's
      *  second screen when the game is not on it, else the built-in, default display */
     static Display secondDisplay(Activity game, DisplayManager dm) {
@@ -630,7 +637,7 @@ public final class Companion {
         here = null;
     }
 
-    /** Whether the device has a second screen of its own now (dev.peanuts.Screens; a TV or a cast does not count): the in-game menu's Companion row is for a
+    /** Whether the device has a second screen of its own now (dev.peanuts.screens.Screens; a TV or a cast does not count): the in-game menu's Companion row is for a
      * device without one (inMenu), and Settings show their second-screen rows only with one. True when the displays cannot be read: the old default */
     public static boolean hasSecondDisplay(android.content.Context c) {
         try {

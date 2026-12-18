@@ -1,5 +1,5 @@
 // PEANUTS: a test of the fork's own classes (what a key on CompanionScreen's window does, GitHub issue #183); upstream has no dev.peanuts tests
-package dev.peanuts;
+package dev.peanuts.companion;
 
 /** ScreenKeys.route on the JVM (no argument; prints "ok" or throws): Back from the navigation bar is the game's Back on its release only, a controller's key
  *  (Back included) is the game's, the rest stays with the activity. */

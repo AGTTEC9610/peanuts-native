@@ -1,5 +1,5 @@
 // PEANUTS: a test of the fork's own classes (where the game and its companion go on a phone with two displays, GitHub issue #183); upstream has no dev.peanuts tests
-package dev.peanuts;
+package dev.peanuts.companion;
 
 /** ScreenPlace.decide on the JVM (no argument; prints "ok" or throws). Display 0 is the built-in one, 4 the clip-on (or the AYN Thor's Screen-2). */
 public final class ScreenPlaceJvmTest {

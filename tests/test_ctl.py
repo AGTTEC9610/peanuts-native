@@ -266,7 +266,7 @@ class CtlTest(unittest.TestCase):
         self.assertIn('-e cmd companion -e do install -e path ', doc)
         for code in ('no_file', 'not_companion', 'damaged', 'wrong_title', 'needs_newer_app'):   # CompanionFile.Refused's codes and the file's own
             self.assertIn(f'| `{code}` |', doc, code)
-        refused = (REPO / 'app/src/main/java/dev/peanuts/CompanionFile.java').read_text(encoding='utf-8')
+        refused = (REPO / 'app/src/main/java/dev/peanuts/companion/CompanionFile.java').read_text(encoding='utf-8')
         for code in ('not_companion', 'damaged', 'wrong_title', 'needs_newer_app'):
             self.assertIn(f'"{code}"', refused, code)
 
