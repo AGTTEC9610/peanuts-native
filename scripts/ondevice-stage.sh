@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Linux equivalent of packer/android/build.sh (android/ONDEVICE.md): produces the same <work dir>/stage/ the Mac script makes, so the Peanuts Native APK can
+# Linux equivalent of packer/android/build.sh (app/README.md, "Build the APK"): produces the same <work dir>/stage/ the Mac script makes, so the Peanuts Native APK can
 # carry the real on-device Prepare engine (-PnxPackStage=<stage>, NX_PACK_STAGE) instead of -PnxPackEngine=fake.
 #
 # This is a thin wrapper, not a reimplementation: packer/android/build.sh and the scripts it calls (packer/dmsh_xlate_android/build.sh,

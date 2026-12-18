@@ -65,7 +65,7 @@ def peanutsVersion = providers.gradleProperty('nxVersion').getOrElse(peanutsVers
 def nxPeanutsId = nxApp == 'peanuts' ? "peanuts-native-${peanutsVersion}" + (nxRelease ? '' : '-dev') : ''
 // Lossless Scaling frame generation (GPL-3.0-or-later, engine/gfx/vk_android/lsfg): in by default, which makes the APK GPL-3.0-or-later; -PnxLsfg=false builds without it (the packer's libdmsh_xlate.so is GPL-3.0-or-later too: app/NOTICE.md)
 def nxLsfg = providers.gradleProperty('nxLsfg').getOrElse('true') != 'false'
-// Preparing the game on the phone (android/ONDEVICE.md): "+ Add game" on a dump without a usable pack offers Prepare, which runs PackService (a foreground service
+// Preparing the game on the phone (app/README.md, "Build the APK"): "+ Add game" on a dump without a usable pack offers Prepare, which runs PackService (a foreground service
 // in :pack) with the embedded packer: CPython 3.14 with the repository's tools, the translator (libdmsh_xlate.so) and SPIRV-Tools (libSPIRV-Tools-shared.so). Part of
 // every APK (test and play). -PnxPackStage=<packer/android/build.sh work dir>/stage (or NX_PACK_STAGE) names the native side's stage; -PnxPackEngine=fake builds a
 // simulated engine instead (FakeEngine: the flow without the tools, for UI work; no stage needed, the pack it makes is a placeholder that is never started)
@@ -99,7 +99,7 @@ if (nxKits == 'remote' || nxModKits) {
     if (keyFile.isFile()) nxKitsKey = keyFile.getText('US-ASCII').replaceAll(/-----[A-Z ]+-----/, '').replaceAll(/\s/, '')
 }
 // What the on-device job checks a dump against and stamps its outputs with: the profile's builds (game.tsv build rows: version, then module=NSO build ID) and the
-// shader chain versions (a job translated with other versions starts its translation over, ONDEVICE.md "Versions")
+// shader chain versions (a job translated with other versions starts its translation over; the versions: peanuts-docs/development/android/SHADERS.md "Versions")
 def repo = file('..')
 nxGames.each { g -> if (!new File(repo, "games/$g/game.tsv").isFile()) throw new GradleException("nxGames: $g has no profile (games/$g/game.tsv)") }
 def tsvRows = { String game, String key -> def t = new File(repo, "games/$game/game.tsv"); t.isFile() ? t.readLines().findAll { it.startsWith(key + '\t') }.collect { it.split('\t') } : [] }
@@ -157,7 +157,7 @@ def shaderInputsOf = { String game ->
             throw new GradleException("$game: guest_vulkan requires one main build ID")
         return 'vulkan:' + vk[0][1]
     }
-    try { def r = providers.exec { commandLine('python3', new File(repo, 'packer/dmsh_chain.py').path, '--inputs'); environment('DM_GAME', game); ignoreExitValue = true }.standardOutput.asText.get().trim(); r ==~ /[0-9a-f]{12}/ ? r : 'unknown' } catch (Exception e) { 'unknown' }
+    try { def r = providers.exec { commandLine('python3', new File(repo, 'packer/dmsh_chain.py').path, '--inputs'); environment('DM_GAME', game); environment('PYTHONDONTWRITEBYTECODE', '1'); ignoreExitValue = true }.standardOutput.asText.get().trim(); r ==~ /[0-9a-f]{12}/ ? r : 'unknown' } catch (Exception e) { 'unknown' }
 }
 // The games' profiles as the launcher reads them (Profile.java): one line per game, tab-separated: title ID, name, the shader count Prepare translates (shaderTotalOf:
 // vk_android_build.py's total), the shader inputs digest (dmsh_chain.py --inputs: a pack's library is current only when its stamp
@@ -639,7 +639,7 @@ tasks.register('apk', Copy) {
     rename { nxRelease ? "peanuts-native-${nxVersion}.apk" :   /* PEANUTS: nxRelease */ nxApp ? "nxnative-android-${nxApp}.apk" : 'nxnative-android.apk' }
 }
 
-// The on-device packer's native side (android/ONDEVICE.md "In the APK"; not with -PnxPackEngine=fake). packer/android/build.sh makes its stage on the Mac;
+// The on-device packer's native side (app/README.md, "Build the APK"; not with -PnxPackEngine=fake). packer/android/build.sh makes its stage on the Mac;
 // -PnxPackStage=<that stage> (or the environment's NX_PACK_STAGE) names it. Into the APK go:
 //   lib/arm64-v8a/libpython3.14.so, libnxpack.so      (jniLibs: loaded by PackNative in the :pack process only)
 //   lib/arm64-v8a/libdmsh_xlate.so, libSPIRV-Tools-shared.so   the translator and the validator, which vk_android_build.py loads through ctypes in that process
@@ -852,7 +852,9 @@ if (nxGenericHost) {
         outputs.dir(genDir)
         doLast {
             def run = { List<String> args ->
-                def p = new ProcessBuilder(['python3', script.path] + args).directory(repo).redirectErrorStream(true).start()
+                def pb = new ProcessBuilder(['python3', script.path] + args).directory(repo).redirectErrorStream(true)
+                pb.environment().put('PYTHONDONTWRITEBYTECODE', '1')   // no games/__pycache__ from its import of game.py: release-kits.sh wants games as committed, ignored files too
+                def p = pb.start()
                 def text = p.inputStream.text
                 if (p.waitFor() != 0) throw new GradleException("gen_runtime_profile.py ${args.join(' ')} failed:\n$text")
                 text

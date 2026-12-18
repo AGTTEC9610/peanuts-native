@@ -484,7 +484,8 @@ def kit_delta(repo, g, files):
     header = repo / VK_HEADER
     if header.is_file():
         version = re.search(r'#define DMSH_VK_CHAIN "([0-9a-f]{12})"', header.read_text(encoding='utf-8'))
-        r = subprocess.run([sys.executable, str(repo / 'packer/dmsh_chain.py'), '--inputs'], env={**os.environ, 'DM_GAME': g}, capture_output=True, text=True)
+        r = subprocess.run([sys.executable, str(repo / 'packer/dmsh_chain.py'), '--inputs'], env={**os.environ, 'DM_GAME': g, 'PYTHONDONTWRITEBYTECODE': '1'},
+                           capture_output=True, text=True)   # no games/__pycache__ from its import of game.py: release-kits.sh wants games as committed, ignored files too
         now = (version and version[1], r.stdout.strip())
         if r.returncode:   # no inputs digest: say why, rather than call the manifest stale
             print(f'kits.py: {g}: dmsh_chain.py --inputs failed, its {DELTA} is not compared: {(r.stderr.strip().splitlines() or ["exit " + str(r.returncode)])[-1]}', file=sys.stderr)

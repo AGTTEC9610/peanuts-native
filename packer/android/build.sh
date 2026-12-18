@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds the on-device packer's native side (android/ONDEVICE.md) on the Mac, the stage the APK takes (build.gradle -PnxPackStage=<work dir>/stage):
+# Builds the on-device packer's native side (app/README.md, "Build the APK") on the Mac, the stage the APK takes (build.gradle -PnxPackStage=<work dir>/stage):
 #   python: the official CPython 3.14 Android build, Capstone 5 and python-lz4 built with the NDK, libnxpack.so (dm_pack.c), libzbicdec.so (third_party/zstd-zbic)
 #           and libcra.so (packer/cra_unscramble.c)
 #   tools:  the translator (packer/dmsh_xlate_android/build.sh lib: libdmsh_xlate.so, NativeAOT, .NET 10 SDK) and SPIRV-Tools' validator
