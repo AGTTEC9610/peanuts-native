@@ -97,6 +97,11 @@ PLAY = ('profile.bin', 'seed', 'programs')
 KINDS = ('about', 'new', 'game', 'fixed', 'changed', 'shaders', 'not')   # KitNotes: where it comes from, new, a game version, fixed, another default, shaders, no longer (or not) in it
 KNOWN = 'known'   # a build kit's known issue: a row above its versions for as long as it is true (KitNotes.KNOWN, the game's page in About › Games)
 SHADER_TABLES = ('shader_map.tsv', 'shader_pairs.tsv', 'pso_pairs.tsv')
+# build.gradle's two lines for a game's large tables that are kept outside its folder (kits/tables/<title ID>.tsv, scripts/tables.py): into a bundled
+# tools.zip under games/<title ID>/, and into the game's kit. rules() wants both or neither
+TABLE_MANIFESTS = 'kits/tables'   # a game's large tables that are kept outside its folder: kits/tables/<title ID>.tsv (scripts/tables.py)
+STORED_TOOLS = 'if (nxKits != \'remote\') nxGames.each { g -> from(storedTablesOf(g)) { into "games/$g"; include \'*\'; filePermissions { unix(\'rw-r--r--\') } } }'
+STORED_KIT = 'storedTablesOf(g).each { f -> files["${kitGames}${g}/${f.name}".toString()] = f.bytes }'
 ID = re.compile('[0-9A-F]{16}')
 UNSIGNED_DIR = 'app/build/nxkits-unsigned'   # kits.py build --unsigned: kits no manifest names, for a test of Allow unsigned build kits
 UNSIGNED_SOURCE = 'kits.py build --unsigned, a test kit not checked by the project'
@@ -156,12 +161,17 @@ def rules(repo):
         tools, kits = block(g, "tasks.register('nxPackTools', Zip)"), block(g, "tasks.register('nxKits')")
     except ValueError as e:
         raise Problem(f'app/build.gradle: {e}')
-    if re.findall(r'\bfrom\(([^)]*)\)', tools) != ['repo']:
-        raise Problem("build.gradle's nxPackTools takes files from more than the repository root (from(repo)): kits.py's tools_files models that one")
+    froms = [code for code in (line.split('//')[0].strip() for line in tools.splitlines()) if re.search(r'\bfrom\(', code)]
+    if froms not in (['from(repo) {'], ['from(repo) {', STORED_TOOLS]):
+        raise Problem("build.gradle's nxPackTools takes files from more than the repository root (from(repo)) and the stored large tables of the APK's games "
+                      f"({STORED_TOOLS}): kits.py's tools_files models those two")
+    stored = STORED_TOOLS in froms
+    if stored != (STORED_KIT in kits):
+        raise Problem("build.gradle: nxPackTools and nxKits do not both take a game's stored large tables (storedTablesOf): a bundled tools.zip and the kit must hold the same")
     includes, excludes = [], []
     for line in tools.splitlines():
         code = line.split('//')[0].strip()
-        if not re.search(r'\b(include|exclude)\b', code):
+        if code == STORED_TOOLS or not re.search(r'\b(include|exclude)\b', code):   # the stored tables' own line: its include takes every file it is given
             continue
         m = re.fullmatch(r"""nxGames\.each \{ include nxKits == 'remote' \? "(games/\$it/[^"]*)" : "(games/\$it/[^"]*)" \}""", code)
         if m:
@@ -185,7 +195,7 @@ def rules(repo):
         raise Problem("build.gradle: nxKits no longer leaves code (.py) out of a kit: kit_files models that it does")
     names = lambda s: set(re.findall(r"'([^']+)'", s))
     r = {'include': [(mode, scope, p) for mode, scope, p in includes], 'exclude': [ant(p) for p in excludes + list(DEFAULT_EXCLUDES)],
-         'skip_top': names(m[1]), 'skip_part': names(m[2])}
+         'skip_top': names(m[1]), 'skip_part': names(m[2]), 'stored': stored}
     # a game's patch tables (patches.tsv) are kit data: a remote tools.zip must not carry them, or the launcher's key (PackCheck) and the packer's could read two copies
     if any(ant(p.replace('$it', '*')).match('games/0100000000000000/patches.tsv') for mode, _, p in includes if mode == 'remote'):
         raise Problem("build.gradle's nxPackTools takes games/*/patches.tsv into a remote tools.zip too: only its kit carries a game's patch tables")
@@ -195,9 +205,34 @@ def rules(repo):
     return r
 
 
+def profile_module():
+    """games/game.py of this checkout, which has the lookup of a game's large tables (table_path, stored_table)"""
+    if str(REPO / 'games') not in sys.path:
+        sys.path.insert(0, str(REPO / 'games'))
+    before, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # no games/__pycache__: release-kits.sh wants games as committed, ignored files too
+    try:
+        import game as profile
+    finally:
+        sys.dont_write_bytecode = before
+    return profile
+
+
 def walk(repo, g):
+    """The files of a game's profile by their path below games/<g>/: the folder's, and each large table kept outside it that kits/tables/<g>.tsv names,
+    from the store (games/game.py stored_table: it stops when a named table is not there, so a kit or a tools.zip is never modelled or checked without
+    it). In the folder's own order, as if the table were in it"""
     d = repo / 'games' / g
-    return {f.relative_to(d).as_posix(): f for f in sorted(d.rglob('*')) if f.is_file()}
+    out = {f.relative_to(d).as_posix(): f for f in sorted(d.rglob('*')) if f.is_file()}
+    profile = profile_module()
+    stored = {n: f for n in profile.LARGE_TABLES if n not in out and (f := profile.stored_table(g, n, repo))}
+    if stored:
+        out = {n: f for n, f in sorted({**out, **stored}.items(), key=lambda x: Path(x[0]).parts)}
+    return out
+
+
+def is_stored(repo, g, sub, f):
+    """A file of walk() that is a large table from the store, not the folder's own"""
+    return f is not None and Path(f) != repo / 'games' / g / sub
 
 
 def tools_files(repo, g, mode, r, files=None, apk=True):
@@ -209,7 +244,10 @@ def tools_files(repo, g, mode, r, files=None, apk=True):
     out = {}
     for sub, f in (files if files is not None else walk(repo, g)).items():
         path = f'{TOOLS_GAMES}{g}/{sub}'
-        if any(x.match(path) for x in inc) and not any(x.match(path) for x in r['exclude']):
+        if is_stored(repo, g, sub, f):   # a large table kept outside the folder: build.gradle's own line (STORED_TOOLS), for the APK's games in a bundled one
+            if r['stored'] and mode == 'bundled' and apk:
+                out[path] = f
+        elif any(x.match(path) for x in inc) and not any(x.match(path) for x in r['exclude']):
             out[path] = f
     return out
 
@@ -222,7 +260,8 @@ def carried(r, sub):
 def kit_files(repo, g, r, files=None):
     """What nxKits puts of games/<g>/ into the game's kit (under KIT_GAMES): its data, patches.tsv and the files its rows name too, and no code (patches.py comes with the
     APK's tools.zip)"""
-    return {f'{KIT_GAMES}{g}/{sub}': f for sub, f in (files if files is not None else walk(repo, g)).items() if carried(r, sub)}
+    return {f'{KIT_GAMES}{g}/{sub}': f for sub, f in (files if files is not None else walk(repo, g)).items()
+            if carried(r, sub) and (r['stored'] or not is_stored(repo, g, sub, f))}
 
 
 # the patches.tsv rows that name a file below the profile folder (games/README.md), by kind: the column of the file and of its SHA-256 (0 is the kind)
@@ -1042,12 +1081,18 @@ def file_at(repo, rev, places, path):
 
 def inputs_at(repo, g, rev, r):
     """What a commit gives the game's kit: {path below the game's folder: git's id of the file's content} of the files nxKits takes (carried), at the place the
-    profiles have in that commit; {} for a commit without the folder"""
+    profiles have in that commit, with the large tables that commit's kits/tables/<g>.tsv names and the folder lacks (the folder's own file wins, as in the
+    lookup, games/game.py table_path; the row's id is the git blob id, as inputs_now's hash-object of the store's file); {} for a commit without the folder"""
     for d in GAME_PLACES:
         prefix = f'{d}/{g}/'
         rows = [x.split('\t', 1) for x in git(repo, 'ls-tree', '-r', '-z', rev, '--', prefix).split('\0') if x]
         if rows:
-            return {path[len(prefix):]: meta.split()[2] for meta, path in rows if carried(r, path[len(prefix):])}
+            out = {path[len(prefix):]: meta.split()[2] for meta, path in rows if carried(r, path[len(prefix):])}
+            large = profile_module().LARGE_TABLES
+            for line in (file_at(repo, rev, (TABLE_MANIFESTS,), f'{g}.tsv') or b'').decode('utf-8', 'replace').split('\n'):
+                c = line.split('\t')
+                if len(c) == 3 and c[0] in large and c[0] not in out and carried(r, c[0]): out[c[0]] = c[1]
+            return out
     return {}
 
 
@@ -1074,7 +1119,7 @@ def kit_commits(repo, g, since, r):
     """The commits after since (all of them without it) that changed what the game's kit carries, oldest first: who made a version is read from them (people).
     A commit counts by content, what nxKits takes of the folder before and after it, so one that moved the folder is none. A merge is none: its commits are"""
     out = []
-    for line in git(repo, 'log', '--no-merges', '--reverse', '--format=%H %P', f'{since}..HEAD' if since else 'HEAD', '--', *[f'{d}/{g}' for d in GAME_PLACES]).splitlines():
+    for line in git(repo, 'log', '--no-merges', '--reverse', '--format=%H %P', f'{since}..HEAD' if since else 'HEAD', '--', *[f'{d}/{g}' for d in GAME_PLACES], f'{TABLE_MANIFESTS}/{g}.tsv').splitlines():
         c, *parents = line.split()
         if (inputs_at(repo, g, parents[0], r) if parents else {}) != inputs_at(repo, g, c, r):
             out.append(c)

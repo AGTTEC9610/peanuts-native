@@ -115,15 +115,30 @@ def androidBuildsOf = { String game ->
 def buildsOf = { String game -> def only = androidBuildsOf(game); tsvRows(game, 'build').findAll { c -> only.isEmpty() || only.contains(c[1].trim()) /* PEANUTS: android_builds */ }.collect { c -> def m = (c[1] =~ /\d+/); (m.find() ? m.group() : c[1]) + (c.size() > 2 && c[2] ==~ /\d+(\.\d+)+/ ? ' @' + c[2] : '') + ' ' + c.drop(3).join(' ') }.join(';') }   // "<version> [@<display version>] <module>=<build ID> ..."
 def nameOf = { String game -> tsvRows(game, 'name').collect { it[1] }.find() ?: game }
 def defineOf = { String path, String name -> def f = new File(repo, path); def m = f.isFile() ? (f.text =~ /#define\s+${name}\s+"([^"]*)"/) : null; (m != null && m.find()) ? m.group(1) : 'unknown' }
+// PEANUTS begin: a game's three large generated tables (games/game.py LARGE_TABLES) may be kept outside games/<title ID>/: kits/tables/<title ID>.tsv then names
+// each one and its bytes are in the store (peanuts-docs/development/tables.md). tableOf is where this build reads a table: the folder's own file, else the
+// store's file as scripts/tables.py paths prints it, which asks games/game.py's lookup, the one every Python tool reads through (the child of shaderInputsOf
+// too). It exits 1 when a named table of nxGames is not in the store, and the build stops here, at configuration: read as missing, a table would only
+// change the shader count and the inputs digest (shaderInputsOf turns its tool's failure into "unknown"). Without a manifest of nxGames nothing is run
+def nxStoredTables = { ->
+    if (!nxGames.any { new File(repo, "kits/tables/${it}.tsv").isFile() }) return [:]
+    def run = providers.exec { commandLine(['python3', new File(repo, 'scripts/tables.py').path, 'paths'] + nxGames); ignoreExitValue = true }
+    if (run.result.get().exitValue != 0) throw new GradleException("the large tables kits/tables names are not all in the store (python3 scripts/tables.py get):\n${run.standardError.asText.get().trim()}")
+    run.standardOutput.asText.get().readLines().findAll { it }.collectEntries { def c = it.split('\t'); [("${c[0]}/${c[1]}".toString()): new File(c[2])] }
+}()
+def tableOf = { String game, String name -> def own = new File(repo, "games/$game/$name"); own.isFile() ? own : (nxStoredTables["$game/$name".toString()] ?: own) }
+// the ones read from the store, by name (tables.py paths leaves out a table the folder has): tools.zip and the kit take them under the folder's name
+def storedTablesOf = { String game -> nxStoredTables.findAll { k, f -> k.startsWith("$game/") }.sort { it.key }.values() as List }
+// PEANUTS end
 // The shaders Prepare builds: every key of the profile's shader_map.tsv, or for a profile with a selected set (shader_seen.tsv; ShaderLibs.selection, peanuts-docs/development/android/SHADERS.md
 // "Selected shaders") the set's keys that the map has, with the pixel shaders paired with them (shader_pairs.tsv, pso_pairs.tsv: dmsh_build.py build_keys, the tool's total)
 def shaderKeysOf = { String game ->
-    def f = new File(repo, "games/$game/shader_map.tsv"); if (!f.isFile()) return [] as Set
+    def f = tableOf(game, 'shader_map.tsv'); if (!f.isFile()) return [] as Set
     def map = f.readLines().findAll { it && !it.startsWith('#') && !it.startsWith('package\t') }.collect { it.split('\t') }.findAll { it.size() > 3 }.collect { it[3] } as Set
     def seen = new File(repo, "games/$game/shader_seen.tsv"); if (!seen.isFile()) return map
     def sel = seen.readLines().findAll { it ==~ /(?s)[0-9a-f]{16}.*/ }.collect { it.substring(0, 16) }.findAll { it in map } as Set
     def keys = new HashSet(sel)
-    ['shader_pairs.tsv', 'pso_pairs.tsv'].each { t -> def pf = new File(repo, "games/$game/$t"); if (pf.isFile()) pf.eachLine { l -> if (l.trim() && !l.startsWith('#')) { def c = l.trim().split(/\s+/); if (c.size() == 2 && c[0] in sel && c[1] in map) keys << c[1] } } }
+    ['shader_pairs.tsv', 'pso_pairs.tsv'].each { t -> def pf = tableOf(game, t); if (pf.isFile()) pf.eachLine { l -> if (l.trim() && !l.startsWith('#')) { def c = l.trim().split(/\s+/); if (c.size() == 2 && c[0] in sel && c[1] in map) keys << c[1] } } }
     keys
 }
 def shaderTotalOf = { String game -> shaderKeysOf(game).size() }
@@ -748,6 +763,7 @@ if (nxPackEngine == 'native') {
             exclude '**/bin/**', '**/obj/**'
             exclude '**/__pycache__/**', '**/.DS_Store'
         }
+        if (nxKits != 'remote') nxGames.each { g -> from(storedTablesOf(g)) { into "games/$g"; include '*'; filePermissions { unix('rw-r--r--') } } }   // PEANUTS: a game's large tables that are kept outside its folder (tableOf), at the paths and with the mode games/$g/** gave them (the store's files are read-only); remote: its build kit carries them. include '*': the includes of the nxGames.each line above land on the task's own spec, which every from() inherits, and they match no bare file name
         archiveFileName = 'tools.zip'
         destinationDirectory = nxPack.map { it.dir('zips') }
         preserveFileTimestamps = false
@@ -898,6 +914,7 @@ if (nxGenericHost) {
     def kits = tasks.register('nxKits') {
         dependsOn genProfiles
         inputs.files(nxGames.collect { new File(repo, "games/$it") })
+        inputs.files(nxGames.collectMany { storedTablesOf(it) })   // PEANUTS: the large tables kept outside the folders
         inputs.files(genProfiles)
         inputs.property('version', nxVersion)
         inputs.property('commit', commit ?: 'unknown')
@@ -921,6 +938,7 @@ if (nxGenericHost) {
                     def rel = dir.toPath().relativize(f.toPath()).toString().replace('\\', '/')
                     if (!skip(rel)) files["${kitGames}${g}/$rel".toString()] = f.bytes
                 }
+                storedTablesOf(g).each { f -> files["${kitGames}${g}/${f.name}".toString()] = f.bytes }   // PEANUTS: its large tables that are kept outside the folder, under the folder's name (the map is sorted: the kit's bytes are the same)
                 ['profile.bin', 'seed', 'programs'].each { x -> def f = new File(genDir.get().asFile, "${g}.$x"); if (f.isFile()) files["profiles/${g}.$x".toString()] = f.bytes }
                 def profile = files["profiles/${g}.profile.bin".toString()]
                 // two digests over the files' SHA-256: what a build reads (games/ kit format) and what play reads (profiles/). A fix that changes only the second needs no rebuild.

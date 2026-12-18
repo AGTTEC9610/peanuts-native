@@ -20,6 +20,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / 'scripts'))
 import kits  # noqa: E402
+import tables  # noqa: E402  the large tables of the games (scripts/tables.py): the lookup, and need() for a test that reads them
 sys.path.insert(0, str(REPO / 'packer'))
 import env_switches  # noqa: E402
 
@@ -185,10 +186,12 @@ class ShaderInputs(unittest.TestCase):
     dmsh_chain.py --inputs on the tree (a guest Vulkan game's lock for one)"""
 
     def test_real_games(self):
-        for g in ('0100000000010000', '010008301AA96000', '010056B015FE8000', '0100535012974000'):   # facts and conflicts, pso_pairs and dual_want, geo_mesh, guest_vulkan
+        real = ('0100000000010000', '010008301AA96000', '010056B015FE8000', '0100535012974000')   # facts and conflicts, pso_pairs and dual_want, geo_mesh, guest_vulkan
+        tables.need(*real)
+        for g in real:
             with self.subTest(g=g):
                 d = REPO / 'games' / g
-                files = {f'{kits.KIT_GAMES}{g}/{p.name}': p.read_bytes() for p in d.iterdir() if p.is_file()}
+                files = {f'{kits.KIT_GAMES}{g}/{sub}': p.read_bytes() for sub, p in kits.walk(REPO, g).items() if '/' not in sub}   # the folder's files and its stored tables
                 lock = [line.split('\t')[1] for line in (d / 'game.tsv').read_text(encoding='utf-8').splitlines() if line.startswith('guest_vulkan\t')]
                 want = f'vulkan:{lock[0]}' if lock else subprocess.run([sys.executable, str(REPO / 'packer/dmsh_chain.py'), '--inputs'], env={**os.environ, 'DM_GAME': g},
                                                                         capture_output=True, text=True, check=True).stdout.strip()
@@ -680,6 +683,7 @@ class MinApp(unittest.TestCase):
 class Equivalence(unittest.TestCase):
     def test_every_profile(self):
         """Every profile in games, not only the release's: a remote tools.zip with the game's kit placed holds what a bundled tools.zip holds"""
+        tables.need()
         games = sorted(p.name for p in (REPO / 'games').iterdir() if (p / 'game.tsv').is_file())
         self.assertGreater(len(games), 100)
         self.assertEqual(kits.equivalence(REPO, games), [])
@@ -819,6 +823,7 @@ class ToolsZipModel(unittest.TestCase):
     release game (nxGames.each) and as any other profile (the games/*/ lines only). A tools.zip Gradle made for both modes matched it file for file"""
 
     def test_every_profile(self):
+        tables.need()
         r = kits.rules(REPO)
         tools = kits.block((REPO / 'app/build.gradle').read_text(encoding='utf-8'), "tasks.register('nxPackTools', Zip)")
         for line in ('nxGames.each { include nxKits == \'remote\' ? "games/$it/game.tsv" : "games/$it/**" }', "include 'games/*/patches.py'",
@@ -999,6 +1004,7 @@ class ReleaseProfiles(unittest.TestCase):
         (pack_android.py no_nvn_shaders: a shader_note saying so, or a vk_capture.tsv or gl_capture.tsv)"""
         games = kits.release_games(REPO)
         self.assertEqual(sorted(games), sorted((REPO / 'release/release-titles.txt').read_text(encoding='utf-8').split()))
+        tables.need(*games)
         for g in games:
             d = REPO / 'games' / g
             with self.subTest(game=g):
@@ -1008,7 +1014,7 @@ class ReleaseProfiles(unittest.TestCase):
                 self.assertTrue(any(c[0] == 'build' for c in rows), f'{g}: game.tsv has no build row')
                 note = ' '.join(c[1] for c in rows if c[0] == 'shader_note' and len(c) > 1).lower()
                 if 'no nvn shaders' not in note and not any((d / f).is_file() for f in ('vk_capture.tsv', 'gl_capture.tsv')):
-                    self.assertTrue((d / 'shader_map.tsv').is_file(), f'{g}: no shader_map.tsv')
+                    self.assertTrue(tables.table(g, 'shader_map.tsv').is_file(), f'{g}: no shader_map.tsv')
 
     def test_notes_in_the_tree(self):
         """Every release game has versions, by the rule, with a digest at the newest; the history made of them reads as the app reads it"""
@@ -1284,6 +1290,44 @@ class Versions(unittest.TestCase):
         self.change({f'{kits.KIT_GAMES}{A}/game.tsv': self.t.files[A][f'{kits.KIT_GAMES}{A}/game.tsv'] + b'option\tX\n'}, 'An option (#13)', author='7+someone-else@users.noreply.github.com')
         self.assertEqual(self.next(), [f'{A} 1.0.2: Updated build files. (someone-else)'])
         self.assertEqual(kits.game_notes(self.t.root, A)[0]['notes'], [('fixed', 'Updated build files.', 'someone-else', '13')])
+
+    def sweep(self):
+        """scripts/tables.py sweep on the small tree: its large tables into the store (its own .git/peanuts-tables) and kits/tables, out of games/"""
+        with unittest.mock.patch.dict(os.environ, {'DM_TABLES_STORE': ''}):
+            os.environ.pop('DM_TABLES_STORE')
+            self.assertEqual(tables.sweep(self.t.root, base='HEAD', say=lambda *a: None), 0)
+
+    def test_a_sweep_credits_nobody(self):
+        """stage B: the sweep takes a game's large tables out of its folder and names them in kits/tables/<title ID>.tsv; its kit carries the same bytes, so
+        the sweep is no change, and a later change credits only its own author"""
+        self.sweep()
+        self.commit('Tables: out of the tree', author='9+sweeper@users.noreply.github.com')
+        self.assertFalse((self.t.root / 'games' / A / 'shader_map.tsv').exists())
+        with unittest.mock.patch.dict(os.environ):
+            os.environ.pop('DM_TABLES_STORE', None)
+            self.assertEqual(kits.kit_commits(self.t.root, A, None, kits.rules(self.t.root))[-1:], [self.commit_of('release')], 'the sweep is no kit change')
+            self.assertEqual(self.next(), [])
+            self.change({f'{kits.KIT_GAMES}{A}/patches.tsv': b'format\t1\n'}, 'A fix (#13)', author='7+fixer@users.noreply.github.com')
+            self.assertEqual(self.next(), [f'{A} 1.0.1: Updated build files. (fixer)'], 'the fixer alone, not who swept')
+
+    def test_a_manifest_row_change_credits_its_author(self):
+        """a table that changes in the store: its manifest row is the commit's change, by its author and pull request"""
+        self.sweep()
+        self.commit('Tables: out of the tree', author='9+sweeper@users.noreply.github.com')
+        with unittest.mock.patch.dict(os.environ):
+            os.environ.pop('DM_TABLES_STORE', None)
+            data = b'k1\nk2\nk3\n'
+            b = hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
+            store = self.t.root / '.git' / 'peanuts-tables'
+            tables.put(store, b, 'shader_map.tsv', len(data), lambda f: f.write(data))
+            rows = dict(tables.game.table_rows(A, self.t.root)); rows['shader_map.tsv'] = (b, len(data))
+            tables.write_manifest(self.t.root, A, rows)
+            self.commit('Its shaders (#14)', author='7+tabler@users.noreply.github.com')
+            self.assertEqual(self.next(), [f'{A} 1.0.1: New shader list. (tabler)'])
+            self.assertEqual(kits.game_notes(self.t.root, A)[0]['notes'], [('shaders', 'New shader list.', 'tabler', '14')])
+
+    def commit_of(self, text):
+        return subprocess.run(['git', 'log', '--format=%H', f'--grep={text}', '-1'], cwd=self.t.root, capture_output=True, text=True).stdout.strip()
 
     def check(self, *args):
         """kits.py next --check on the small tree: its exit code, what it printed, and whether any file of the tree or git's view of it changed"""
