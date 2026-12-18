@@ -131,7 +131,7 @@ void dm_legacy_stack_region(void) {
 #define APP_POOL DM_GAME_APP_POOL   // game profile app_pool (Mario 0xCD500000)
 // The total GetInfo TotalMemorySize / TotalNonSystemMemorySize report: the pool, or a smaller value where DM_APP_POOL_MB=<MiB> is set (a test value, any device). The SDK sizes its cache of freed pages from the total it reads at startup, so a smaller
 // total keeps that cache small. Only the report changes: SetHeapSize and the map limit keep the pool, so no map is refused below it, and used memory is reported as is.
-// A memory read whose used memory comes within 64 MiB of the reported total lifts it to the pool for the session (one line). hle_nvn.c's sparse-pool rule keeps app_pool
+// A memory read whose used memory comes within 64 MiB of the reported total lifts it to the pool for the session (one line). nvn_vpool.c's sparse-pool rule keeps app_pool
 #define REP_LIFT_MARGIN (UINT64_C(64) << 20)
 static _Atomic uint64_t g_rep_total;   // 0 until the first read
 static uint64_t reported_total(void) {

@@ -51,7 +51,7 @@ static inline uint64_t cap_addr(uint32_t region, uint64_t off) { return CAP_ADDR
 static inline int cap_is_addr(uint64_t v) { return v >> 56 == CAP_ADDR_TAG; }
 static inline uint32_t cap_addr_region(uint64_t v) { return (uint32_t)(v >> CAP_OFF_BITS) & ((1u << CAP_REGION_BITS) - 1); }
 static inline uint64_t cap_addr_off(uint64_t v) { return v & ((1ull << CAP_OFF_BITS) - 1); }
-enum { CAP_K_TEX = 1, CAP_K_TEXIN, CAP_K_PROG, CAP_K_DPOOL, CAP_K_SYNC, CAP_K_SEG, CAP_K_POOL, CAP_K_N };   // CAP_K_TEXIN: a tex_t snapshot inside the record (hle_nvn.c tex_snap); index = byte offset from the payload
+enum { CAP_K_TEX = 1, CAP_K_TEXIN, CAP_K_PROG, CAP_K_DPOOL, CAP_K_SYNC, CAP_K_SEG, CAP_K_POOL, CAP_K_N };   // CAP_K_TEXIN: a tex_t snapshot inside the record (nvn_record.c tex_snap); index = byte offset from the payload
 static inline uint64_t cap_obj(int kind, uint64_t index) { return (0xC0ull + (uint64_t)kind) << 56 | index; }
 static inline int cap_obj_kind(uint64_t v) { uint64_t t = v >> 56; return t > 0xC0 && t < 0xC0 + CAP_K_N ? (int)(t - 0xC0) : 0; }
 static inline uint64_t cap_obj_index(uint64_t v) { return v & ((1ull << 56) - 1); }
@@ -104,6 +104,6 @@ typedef struct { uint8_t *p; size_t n, cap; } cap_buf;
 void cap_buf_put(cap_buf *b, const void *data, size_t n);
 static inline void cap_buf_free(cap_buf *b) { free(b->p); b->p = NULL; b->n = b->cap = 0; }
 
-// Host hooks (vka_capture.c): hle_nvn.c calls them at each submit (under the submit lock, before the replay) and each present (before it is queued)
+// Host hooks (vka_capture.c): nvn_present.c calls them at each submit (under the submit lock, before the replay) and each present (before it is queued)
 void nvn_cap_submit(int n, const uint64_t *handles);
 void nvn_cap_present(const tex_t *t, const int crop[4]);

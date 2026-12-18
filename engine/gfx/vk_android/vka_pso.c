@@ -415,7 +415,7 @@ void gpb_pso_line(char *out, size_t n) {
     { static char last[1024]; char b[1024]; vka_pso_prefetch_line(b, sizeof b); if (b[0] && strcmp(b, last)) { memcpy(last, b, sizeof last); VLOG("%s", b); } }
 }
 
-// The long-frame log's counters (hle_nvn.c): pipelines made on the frame path and the time it took, cumulative (it takes each frame's difference). Background and prewarm
+// The long-frame log's counters (nvn_present.c): pipelines made on the frame path and the time it took, cumulative (it takes each frame's difference). Background and prewarm
 // pipelines are not the frame's. Shader modules are made with the shader (vka_shader_make), not counted here
 void gpb_create_stats(uint64_t *lib, uint64_t *pso) { pthread_mutex_lock(&g_mu); if (lib) *lib = 0; if (pso) *pso = g_frame_made; pthread_mutex_unlock(&g_mu); }
 void gpb_create_ns(uint64_t *lib_ns, uint64_t *pso_ns) { pthread_mutex_lock(&g_mu); if (lib_ns) *lib_ns = 0; if (pso_ns) *pso_ns = g_create_ns; pthread_mutex_unlock(&g_mu); }

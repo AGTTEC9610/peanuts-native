@@ -74,7 +74,7 @@ run: $(B)/t_motion $(B)/t_hid $(B)/t_touch $(B)/t_gesture $(B)/t_sf $(B)/t_vorbi
 	$(B)/t_android_dynsrc
 	$(B)/t_android_tbstatic   # static texel buffers (vka_tbuf.h vktb_static_step)
 	$(B)/t_android_spanix   # the address index over the pending GPU writes (vka_spanix.h)
-	$(B)/t_nvn_ftix   # the registered textures' address index (hle_nvn.c ft_flush)
+	$(B)/t_nvn_ftix   # the registered textures' address index (nvn_texture.c ft_flush)
 	$(B)/t_android_imgfam   # image families (vka_imgfam.h)
 	$(B)/t_nvn_dpool
 	$(B)/t_nvn_shpcache
@@ -580,19 +580,19 @@ run: $(B)/t_android_pwquiesce
 # The preparing step's pairs without the pixel-input cover pairs (vka_ppcover.h; vka_pso.c pcl_open)
 $(B)/t_android_ppcover: t_android_ppcover.c $(VKA)/vka_ppcover.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_ppcover.c
-# The descriptor pools' ranges: a finalized pool's range is used again (nvn_dpool.h; hle_nvn.c "Descriptor pools")
+# The descriptor pools' ranges: a finalized pool's range is used again (nvn_dpool.h; nvn_dpool.c "Descriptor pools")
 $(B)/t_nvn_dpool: t_nvn_dpool.c ../../gfx/nvn/nvn_dpool.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_nvn_dpool.c
 run: $(B)/t_nvn_dpool
-# The shader-code pool lookup's remembered answers against a plain search (nvn_shpcache.h; hle_nvn.c shp_find)
+# The shader-code pool lookup's remembered answers against a plain search (nvn_shpcache.h; nvn_shpool.c shp_find)
 $(B)/t_nvn_shpcache: t_nvn_shpcache.c ../../gfx/nvn/nvn_shpcache.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_nvn_shpcache.c
 run: $(B)/t_nvn_shpcache
-# empty-pool command memory grants share a chunk per command buffer, each after the last recording (nvn_cmdarena.h; hle_nvn.c cmdarena_grant, #807)
+# empty-pool command memory grants share a chunk per command buffer, each after the last recording (nvn_cmdarena.h; nvn_cmdmem.c cmdarena_grant, #807)
 $(B)/t_nvn_cmdarena: t_nvn_cmdarena.c ../../gfx/nvn/nvn_cmdarena.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_nvn_cmdarena.c
 run: $(B)/t_nvn_cmdarena
-# a program's stage keys found by its serial, so a copy of the program object finds them (nvn_progkeys.h; hle_nvn.c "Programs")
+# a program's stage keys found by its serial, so a copy of the program object finds them (nvn_progkeys.h; nvn_program.c "Programs")
 $(B)/t_nvn_progkeys: t_nvn_progkeys.c ../../gfx/nvn/nvn_progkeys.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_nvn_progkeys.c
 run: $(B)/t_nvn_progkeys
@@ -781,7 +781,7 @@ $(B)/t_android_spanix: t_android_spanix.c $(VKA)/vka_spanix.h $(VKA)/vka_tbuf.h 
 .PHONY: android-spanix
 android-spanix: $(B)/t_android_spanix
 	$(B)/t_android_spanix
-# The registered textures' address index (hle_nvn.c g_ft, g_ftix through vka_spanix.h): its flushes against the linear one they replace, over random adds,
+# The registered textures' address index (nvn_texture.c g_ft, g_ftix through vka_spanix.h): its flushes against the linear one they replace, over random adds,
 # deletes and removals. Built with run; nvn-ftix builds and runs it
 run: $(B)/t_nvn_ftix
 $(B)/t_nvn_ftix: t_nvn_ftix.c $(VKA)/vka_spanix.h | $(B)

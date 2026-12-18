@@ -6,7 +6,7 @@
 // shows the image as it is instead of rotating every frame; a change of rotation (the phone turned over) recreates the swapchain. DM_VK_PRETRANSFORM=0 leaves the rotation to
 // the compositor. Pacing: FIFO, and with VK_GOOGLE_display_timing each image is shown for at least its present period (a 30 fps game on a 60 Hz panel, a 60 fps game on a
 // 120 Hz one); the window also gets the game's frame rate (ANativeWindow_setFrameRate), so the system may run the panel at it. The same extension gives the presented times
-// hle_nvn.c's frame statistics read (gpb_presented_time)
+// nvn_present.c's frame statistics read (gpb_presented_time)
 #include "vka.h"
 #include <stdio.h>
 #include "vk_android.h"
@@ -29,7 +29,7 @@
 #include <string.h>
 #include <time.h>
 
-__attribute__((weak)) void dm_guest_frame_tick(void) {}   // hle_nvn.c's present calls it; the host's is in hle_os.c
+__attribute__((weak)) void dm_guest_frame_tick(void) {}   // nvn_present.c's present calls it; the host's is in hle_os.c
 __attribute__((weak)) void peanuts_tick(void);   // absent in a build without engine/peanuts
 __attribute__((weak)) int peanuts_ovl_corner(int slot, int dflt);   // the stats block's corner chosen in the launcher (engine/peanuts/peanuts_graph.c); absent in a build without engine/peanuts
 
@@ -1189,7 +1189,7 @@ static void *present_main(void *arg) {
         int shown = present_one(&it);
         vka_tex_drop(it.pin);   // the game's present's hold (vka_present_fill)
         prev_acq_ns = g_fg_acq_ns; prev_gpu_ns = g_fg_gpu_ns;
-        // The game's present already counted this frame (hle_nvn.c dump_frame calls dm_guest_frame_tick, the `[nvn] frame` count): a second tick here ran the
+        // The game's present already counted this frame (nvn_present.c dump_frame calls dm_guest_frame_tick, the `[nvn] frame` count): a second tick here ran the
         // DM_KEYS / DM_REC frame count and the DM_DETCLOCK clock at twice that count on Android (GitHub issue #2462)
         if (shown && peanuts_tick) peanuts_tick();   // the companion's per-frame tick (engine/peanuts)
         if (!shown || !V.display_timing) pres_note(it.ticket, shown ? now_ns() / 1e9 : -1);
@@ -1240,7 +1240,7 @@ void vka_present_fill(uint64_t tk, const tex_t *t, double period_s, const int cr
 uint64_t vka_present_inline(const tex_t *t, double period_s, const int crop[4]) { uint64_t tk = vka_present_reserve(); vka_present_fill(tk, t, period_s, crop, VKA_ENV("DM_VK_PRESENT_BY_STORAGE", 1) ? vka_tex_acquire_tex(t) : NULL); return tk; }   // the pin
 void gpb_present_wait(uint64_t tk) { pthread_mutex_lock(&g_pmu); while (g_pq_done < tk) pthread_cond_wait(&g_pcv, &g_pmu); pthread_mutex_unlock(&g_pmu); }
 void gpb_present_flush(void) { pthread_mutex_lock(&g_pmu); uint64_t h = g_pq_in; pthread_mutex_unlock(&g_pmu); gpb_present_wait(h); }
-// The acquire sync of a window image (hle_nvn.c WindowAcquireTexture): the fence of the commits that drew it when it was last presented, not every commit so far. By the time
+// The acquire sync of a window image (nvn_present.c WindowAcquireTexture): the fence of the commits that drew it when it was last presented, not every commit so far. By the time
 // the acquire returns, the present of that image has been handed to the queue (gpb_present_wait of its ticket), its copy waiting for that fence; the game's later
 // submissions come after it on the one queue and begin with a full barrier, so they cannot write the image before the copy has read it. Waiting for every commit made the
 // game wait for its own last frame at each acquire: Donkey Kong Bananza's level blocked ~64 ms a frame in SyncWait, recording (~45 ms) and GPU (~30 ms) one after the other
@@ -1254,7 +1254,7 @@ uint64_t vka_refresh_ns(void) { return g_refresh_ns; }   // the panel's refresh 
 int gpb_fps_target(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_FPS"); v = e && (atoi(e) == 30 || atoi(e) == 60) ? atoi(e) : 60; } return v; }
 uint64_t gpb_drawable_ns_take(void) { uint64_t v = g_drawable_ns; g_drawable_ns = 0; return v; }
 // the panel's measured refresh for the host's pacing clocks, and the statistics line (vka_panel.h)
-// A pacing period in whole refreshes of the panel (DM_VK_PACE_PANEL, live, default 1): the acquire pacer's slot period (hle_nvn.c), the frame limiter's (hle_fpslock.c)
+// A pacing period in whole refreshes of the panel (DM_VK_PACE_PANEL, live, default 1): the acquire pacer's slot period (nvn_present.c), the frame limiter's (hle_fpslock.c)
 // and the vi vsync event's (hle_sdk16.c). The period as given when the switch is off, nothing is measured yet, it is no whole number of refreshes within 2 %,
 // or local play is on (vkpanel_tick). Any thread
 struct coop_node *dm_coop_node_made(void) __attribute__((weak));   // engine/host/hle_coop.c: absent in a build without the co-op module
@@ -1262,7 +1262,7 @@ static int local_play(void) { return &dm_coop_node_made && dm_coop_node_made(); 
 uint64_t vka_panel_tick(uint64_t period_ns) {
     return vkpanel_tick(period_ns, atomic_load_explicit(&g_panel_ns, memory_order_relaxed), VKA_ENV("DM_VK_PACE_PANEL", 1), local_play());
 }
-// One line per statistics window of the game's thread (hle_nvn.c tsummary, after its on-screen line): the panel's period, what the acquire pacer ticks on, and how
+// One line per statistics window of the game's thread (nvn_present.c tsummary, after its on-screen line): the panel's period, what the acquire pacer ticks on, and how
 // many refreshes each game frame stayed on screen. iv_ms: the window's on-screen intervals (-1 discarded, 0 no reading); nominal_ns / tick_ns: the pacer's period on
 // the host's clock and the one it used at the last present
 int nxhost_peanuts_rt_state(void) __attribute__((weak)); unsigned peanuts_frame_polls(void) __attribute__((weak));

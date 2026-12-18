@@ -127,7 +127,7 @@ static int swap_fault(void *addr, int is_write, void *uc) {
 static void swap_prep(void *addr, size_t len) { uintptr_t a = (uintptr_t)addr; if (atomic_load(&g_sw_owner) == (long)gettid()) return; while (len && in_swap(a, a + len)) sched_yield(); }
 static uint64_t g_sw_reads;   // g_snap_reads at the swap's start (under g_swmu)
 static void swap_nomark_begin(void);
-// The swap's hooks go in before nvn_dirty's (hooks run in the order they were registered): gpb_pool_add registers them, and hle_nvn.c tracks a pool only after gpb_pool_add.
+// The swap's hooks go in before nvn_dirty's (hooks run in the order they were registered): gpb_pool_add registers them, and nvn_pool.c tracks a pool only after gpb_pool_add.
 // A pool is no longer placed at gpb_pool_add, so the first swap can come long after the tracker's hooks
 // The last swaps for the crash report (fault_explain): range, end time and the function that ran it (under g_swmu; read without a lock by the crash report only)
 enum { NHIST = 64 };
@@ -1541,7 +1541,7 @@ static void join_placed(const pool_ent *p, uintptr_t a, uintptr_t e, const char 
 }
 // placed for the GPU, joined only for one that needs the range in one piece. A texture's own storage is never looked up in one piece
 // (vka_tex.c reads it on the CPU through staging; raw global memory finds each address's segment on its own; a linear texture's write-back and a buffer texture ask for
-// themselves, hle_nvn.c), so its ask places the parts and queues no join: Kirby and the Forgotten Land's 1.4 GiB shader-code pool grew one segment to 352 MiB by
+// themselves, nvn_texture.c), so its ask places the parts and queues no join: Kirby and the Forgotten Land's 1.4 GiB shader-code pool grew one segment to 352 MiB by
 // joins for textures, each join longer than the last (17 to 84 ms of a frame), until one more was past DM_VK_PLACE_JOIN_MB and refused ([RED] … which are not joined).
 // A command that names an address in the range still asks with join (gpb_pool_need), and joins its own range then
 static void pool_need(const void *addr, uint64_t len, const char *why, int join);
@@ -2218,7 +2218,7 @@ int vka_mod_off(uint64_t addr, const char **name, uint64_t *off) {
 // From Anka Native (EddizEge's MIT fork, v0.2.2; NOTICE.md). DM_MEM_FILEBACK (read once; default 1 with the shader kind, every game; 0 turns it off; the launcher's
 // per-game "RAM saver (uses storage)" sets DM_MEM_FILEBACK_KINDS=shader,texture): a memory pool of the kinds DM_MEM_FILEBACK_KINDS names (default "shader";
 // "shader,texture" adds the large ones) becomes, at
-// nvnMemoryPoolInitialize (hle_nvn.c, after gpb_pool_add), a MAP_SHARED mapping of an unlinked sparse file in TMPDIR (the app's cache folder) instead of private anonymous
+// nvnMemoryPoolInitialize (nvn_pool.c, after gpb_pool_add), a MAP_SHARED mapping of an unlinked sparse file in TMPDIR (the app's cache folder) instead of private anonymous
 // memory, by the swap the placements use: the range read-only (writers wait in the fault hook and the pre-write hook), the pages that hold data copied into the file's
 // mapping elsewhere, that mapping moved over the range with mremap, the protections put back. Why: a pool the GPU is not given is written once and read rarely on the CPU
 // (the host hashes shader code, vka_tex.c reads texture storage to make its images), and as anonymous memory under pressure it sits in zram, which keeps ~0.6-0.7 of each
@@ -2227,7 +2227,7 @@ int vka_mod_off(uint64_t addr, const char **name, uint64_t *off) {
 // (gpb_pool_del) what is still the file's goes back to anonymous memory with its bytes (the file's data extents) and the file range is punched; a release of guest memory
 // under it (vka_mem_release) drops it (the host maps fresh pages there next). Kinds: shader = NVN_MEMORY_POOL_FLAGS_SHADER_CODE; texture = any other pool of
 // 64 MiB or more that is neither virtual, physical nor compressible (a game's large texture pools: each area load writes what it streams into them to
-// flash, so only when chosen). The shader kind needs a shader-code pool that stays unplaced: hle_nvn.c "Shader-code pools" (DM_VK_PLACE_SHADER_POOLS=0, the default)
+// flash, so only when chosen). The shader kind needs a shader-code pool that stays unplaced: nvn_shpool.c "Shader-code pools" (DM_VK_PLACE_SHADER_POOLS=0, the default)
 // places one only for a command that hands the GPU data in it, not for the program addresses the game takes; with DM_VK_PLACE_SHADER_POOLS=1 its address places it and
 // punches it out of the file at once, so the kind is off then (the copy and the flash writes would be for nothing). Shader code is written once per load and read on the
 // CPU only (keys_hash), so its flash writes are about the game's shader code a boot. A failure
@@ -2275,7 +2275,7 @@ static void fb_line(char *b, size_t n) {   // (caller holds g_fbmu) the state fo
              g_fb.n, vkfb_tab_bytes(&g_fb) / 1048576.0, g_fbs.moved / 1048576.0, (unsigned long long)g_fbs.pools, g_fbs.back / 1048576.0, g_fbs.cut / 1048576.0, d >= 0 ? d / 1048576.0 : -1.0,
              wb >= 0 && g_fbs.wb0 >= 0 ? (wb - g_fbs.wb0) / 1048576.0 : -1.0, (unsigned long long)(g_fbs.fails + g_fbs.back_fails));
 }
-int dm_gfx_fileback_line(char *b, size_t n) {   // hle_nvn.c shp_report: the totals line (0: no pool was moved and none failed)
+int dm_gfx_fileback_line(char *b, size_t n) {   // nvn_shpool.c shp_report: the totals line (0: no pool was moved and none failed)
     pthread_mutex_lock(&g_fbmu);
     int any = g_fbs.pools || g_fbs.fails; if (any) fb_line(b, n);
     pthread_mutex_unlock(&g_fbmu);
@@ -2288,7 +2288,7 @@ static int fb_runs(uintptr_t lo, uintptr_t hi, prun *pr, int *npr, vkfb_run *rr,
     for (int i = 0; i < *npr; i++) if (pr[i].prot & PROT_READ) rr[(*nrr)++] = (vkfb_run){pr[i].lo, pr[i].hi};
     return 1;
 }
-void dm_gfx_pool_fileback(const void *mem, uint64_t size, int kind) {   // hle_nvn.c nvnMemoryPoolInitialize, after gpb_pool_add; kind 1 shader code, 2 other
+void dm_gfx_pool_fileback(const void *mem, uint64_t size, int kind) {   // nvn_pool.c nvnMemoryPoolInitialize, after gpb_pool_add; kind 1 shader code, 2 other
     int k = fb_kinds(); if (!(k & kind) || !size) return;
     if (kind == 2 && size < (64ull << 20)) return;
     uintptr_t lo = (uintptr_t)mem, hi = lo + size; const char *what = kind == 1 ? "shader code" : "texture";

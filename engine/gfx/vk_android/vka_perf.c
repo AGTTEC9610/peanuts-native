@@ -1,4 +1,4 @@
-// CPU scheduling for the replay on Android: what Apple's time-constraint policy does for nvn_mtl.m's present thread (hle_nvn.c set_time_constraint), here an ADPF
+// CPU scheduling for the replay on Android: what Apple's time-constraint policy does for nvn_mtl.m's present thread (nvn_present.c set_time_constraint), here an ADPF
 // performance hint session (APerformanceHint_*, Android 13): the threads that carry a frame (the game's submitting and presenting threads, the replay's present and completion
 // threads) are in one session whose target is the present period, and each frame reports how long the submitting thread worked on it (its CPU time between two presents).
 // The system then keeps the clocks those threads need, and moves them to faster cores, instead of ramping down between frames and back up late (the frame-to-frame swings on the
@@ -183,7 +183,7 @@ static int pace_thermal(float *headroom) {   // the thermal status (-1: not avai
     *headroom = th_mgr && th_hr ? th_hr(th_mgr, 0) : __builtin_nanf("");
     return s;
 }
-// the thermal state on iOS's scale (0 nominal, 1 fair, 2 serious, 3 critical) for hle_nvn.c's thermal cap (frame rates above 30 hold 30 while serious or worse) and
+// the thermal state on iOS's scale (0 nominal, 1 fair, 2 serious, 3 critical) for nvn_present.c's thermal cap (frame rates above 30 hold 30 while serious or worse) and
 // its probes' gates. Opt-in on Android: only with DM_THERMAL_CAP set and not 0 (the launcher sets 1 for a profile with thermal_cap 1, Hogwarts Legacy), else -1 (none) as
 // before, so every other game runs as it did. Light and moderate are fair, severe serious, critical and above critical. The status is a binder call: read at most once a
 // second (callers ask once a second, and the probe gates on every frame). A Galaxy S24 Ultra at severe (skin 45 C) had its GPU capped at 231 of 1,000 MHz (kgsl
@@ -289,7 +289,7 @@ static void pace_tick(double period_s) {
     pace_cost(f, nf, draws - P.draws0, nf ? (rec - P.rec0) / 1e6 / nf : 0.0);
     vkpace_reset(&P, now, f, draws, rec, cpu);
 }
-// hle_nvn.c's time-constraint request for its acquire / present thread (Apple's THREAD_TIME_CONSTRAINT_POLICY): that thread joins the session, at display priority
+// nvn_present.c's time-constraint request for its acquire / present thread (Apple's THREAD_TIME_CONSTRAINT_POLICY): that thread joins the session, at display priority
 void dm_perf_time_constraint(uint64_t period_ns) {
     vka_perf_thread(-8);
     if (!avail()) return;
@@ -298,7 +298,7 @@ void dm_perf_time_constraint(uint64_t period_ns) {
     if (!(H.report2 && span_pct()) && period_ns >= 4000000 && period_ns <= 200000000 && c_ns != g_target) { g_target = c_ns; if (g_s) H.target(g_s, g_target); }   // (with DM_VK_ADPF_SPAN vka_perf_frame sets it)
     pthread_mutex_unlock(&g_mu);
 }
-// ---------- The [longframe] line's attribution on the Vulkan replay (hle_nvn.c lf_attr's hooks) ----------
+// ---------- The [longframe] line's attribution on the Vulkan replay (nvn_present.c lf_attr's hooks) ----------
 // gpb_frame_extra, at the end of each game frame on the game's presenting thread: what the replay side spent or waited since the last frame. "game waited for the replay
 // worker" is the game's submit blocked on a full job queue (vka_worker.c push: the replay is a frame behind and still recording); "replay recording" the worker's time in
 // submissions; "replay waited for the encoder" the replay thread blocked on the command encoder's ring (vka_enc.c); "cache save" the saver thread's time writing the

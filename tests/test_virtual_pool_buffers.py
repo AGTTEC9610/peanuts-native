@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HLE_NVN = ROOT / 'engine/gfx/nvn/hle_nvn.c'
+HLE_NVN = ROOT / 'engine/gfx/nvn/nvn_vpool.c'
 VKA_PLACE = ROOT / 'engine/gfx/vk_android/vka_place.h'
 
 SPARSE_HARNESS_HEAD = r'''
@@ -237,7 +237,7 @@ class VirtualPoolBuffers(unittest.TestCase):
             src,
             re.S,
         )
-        self.assertIsNotNone(m, 'sparse block not found in hle_nvn.c')
+        self.assertIsNotNone(m, 'sparse block not found in nvn_vpool.c')
         with tempfile.TemporaryDirectory() as d:
             c = Path(d, 't_sparse.c')
             c.write_text(SPARSE_HARNESS_HEAD + m[0] + '\n' + SPARSE_HARNESS_MAIN)
@@ -252,7 +252,7 @@ class VirtualPoolBuffers(unittest.TestCase):
         enum = re.search(r'^enum \{[^}]*VPT_LEAF[^}]*\};', src, re.M)
         struct = re.search(r'^struct vpool \{.*$', src, re.M)
         fn = re.search(r'^int nvn_host_readable\(.*?^\}$', src, re.M | re.S)
-        self.assertTrue(enum and struct and fn, 'the page-table enum, struct vpool or nvn_host_readable not found in hle_nvn.c')
+        self.assertTrue(enum and struct and fn, 'the page-table enum, struct vpool or nvn_host_readable not found in nvn_vpool.c')
         with tempfile.TemporaryDirectory() as d:
             c, exe = Path(d, 't_readable.c'), Path(d, 't_readable')
             c.write_text(READABLE_HARNESS % {'enum': enum[0], 'struct': struct[0], 'fn': fn[0]})

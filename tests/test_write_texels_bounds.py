@@ -1,6 +1,6 @@
 """WriteTexels and the movie decoder's texture write refuse regions they cannot hold.
 
-Compiles hle_nvn.c's write_texels .. nvn_host_write_texture with the real texture layout and swizzle code under
+Compiles nvn_texture.c's write_texels .. nvn_host_write_texture with the real texture layout and swizzle code under
 AddressSanitizer, one process per case, and checks that an out-of-range region is refused without a write and an
 in-range one at a block-compressed level's edge is still written.
 """
@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HLE_NVN = ROOT / 'engine/gfx/nvn/hle_nvn.c'
+HLE_NVN = ROOT / 'engine/gfx/nvn/nvn_texture.c'
 SOURCES = [ROOT / 'engine/gfx/nvn/nvn_tex.c', ROOT / 'engine/gfx/tex/nvn_deswizzle.c']
 
 PRELUDE = r'''
@@ -102,7 +102,7 @@ CASES = ['2d_x_past_width', '2d_negative_x', '2d_huge_width', '3d_z_past_depth',
 class WriteTexelsBounds(unittest.TestCase):
     def test_regions(self):
         src = HLE_NVN.read_text()
-        part = src[src.index('static int write_region_bl('):src.index('// work the host finished on the CPU')]
+        part = src[src.index('static int write_region_bl('):src.index('NVN(nvnTextureFlushTexels')]
         with tempfile.TemporaryDirectory() as d:
             c, exe = Path(d, 't_write_texels.c'), Path(d, 't_write_texels')
             c.write_text(PRELUDE + part + MAIN)

@@ -32,13 +32,13 @@ class Usage(unittest.TestCase):
             run = lambda *c: subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', *c], cwd=d, check=True, capture_output=True)
             (Path(d) / 'engine/gfx/nvn').mkdir(parents=True); run('init', '-q')
             (Path(d) / 'engine/gfx/nvn/f.h').write_text('static inline int step(int k) {\n    return k;\n}\n')
-            (Path(d) / 'engine/gfx/nvn/hle_nvn.c').write_text('#include "f.h"\nNVN(nvnQueuePresentTexture, void, int k) {\n    step(k);\n}\n')
+            (Path(d) / 'engine/gfx/nvn/nvn_present.c').write_text('#include "f.h"\nNVN(nvnQueuePresentTexture, void, int k) {\n    step(k);\n}\n')
             run('add', '.'); run('commit', '-qm', '1')
             (Path(d) / 'engine/gfx/nvn/f.h').write_text('static inline int step(int k) {\n    return k + 1;\n}\nstatic inline int hold(int k) {\n    return k;\n}\n')
-            (Path(d) / 'engine/gfx/nvn/hle_nvn.c').write_text('#include "f.h"\nNVN(nvnQueuePresentTexture, void, int k) {\n}\n')   # a pure deletion inside the entry point
+            (Path(d) / 'engine/gfx/nvn/nvn_present.c').write_text('#include "f.h"\nNVN(nvnQueuePresentTexture, void, int k) {\n}\n')   # a pure deletion inside the entry point
             run('commit', '-qam', '2')
             ch = usage.changed_functions('HEAD^..HEAD', root=Path(d))
-            self.assertEqual(ch['engine/gfx/nvn/f.h'], {'step', 'hold'}); self.assertEqual(ch['engine/gfx/nvn/hle_nvn.c'], {'nvnQueuePresentTexture'})
+            self.assertEqual(ch['engine/gfx/nvn/f.h'], {'step', 'hold'}); self.assertEqual(ch['engine/gfx/nvn/nvn_present.c'], {'nvnQueuePresentTexture'})
             callers, roots, _ = usage.host_graph(Path(d), rev='HEAD^')   # read from git: the step call exists only in the first revision
             self.assertEqual(usage.reach({('engine/gfx/nvn/f.h', 'step')}, callers, roots)[0], {('nvn', 'nvnQueuePresentTexture')})
             self.assertEqual(usage.reach({('engine/gfx/nvn/f.h', 'step')}, *usage.host_graph(Path(d))[:2])[0], set())

@@ -8,15 +8,15 @@ For the Android port as a whole see [PORTING.md](../../peanuts-docs/development/
 
 ### Taking over the NVN interface
 
-- The game's main program imports only one NVN symbol, `nvnBootstrapLoader`; all other NVN functions are obtained through it by name. The host takes over this import (`nvn/hle_nvn.c`), and not a single instruction of the original graphics driver is executed.
+- The game's main program imports only one NVN symbol, `nvnBootstrapLoader`; all other NVN functions are obtained through it by name. The host takes over this import (`nvn/nvn_slots.c`), and not a single instruction of the original graphics driver is executed.
 - Every name the game can fetch (`nvn/names.txt`) has a thunk (`nvn/nvn_thunks.S`, a generated file): it first increments that function's call count and then jumps to the implementation.
-- The functions games call have implementations, according to NVN semantics or empty (`g_nops` in `hle_nvn.c`); the rest are connected to a red-reporting stub that, when called, prints `[RED] NVN unimplemented function called: <name>` in the log.
+- The functions games call have implementations, according to NVN semantics or empty (`g_nops` in `nvn_slots.c`); the rest are connected to a red-reporting stub that, when called, prints `[RED] NVN unimplemented function called: <name>` in the log.
 - Every implementation gets a compile-time signature check against `nvn/nvn_protos.h` (a generated file). `NVNboolean` parameters are received as `uint32_t` and only the low 8 bits are examined: the caller does not have to extend an argument narrower than 32 bits.
 
 ### Two layers: record and replay
 
-- **Interface layer `nvn/hle_nvn.c`**: host-side objects are stored in place in the memory the game allocates for NVN objects; the layouts are in `nvn/nvn_obj.h`, and each has a static assertion guaranteeing it does not exceed NVN's reserved size. Commands are recorded into the command memory provided by the game, in the record format of `nvn_obj.h`.
-- **Replay layer `vk_android/`**: at submit time it walks the record stream and records Vulkan command buffers. It implements the `gpb_*` interface of `nvn/nvn_gpu.h` that `hle_nvn.c` calls.
+- **Interface layer `nvn/nvn_*.c`** (one file per job, what they share in `nvn/nvn_internal.h`): host-side objects are stored in place in the memory the game allocates for NVN objects; the layouts are in `nvn/nvn_obj.h`, and each has a static assertion guaranteeing it does not exceed NVN's reserved size. Commands are recorded into the command memory provided by the game, in the record format of `nvn_obj.h`.
+- **Replay layer `vk_android/`**: at submit time it walks the record stream and records Vulkan command buffers. It implements the `gpb_*` interface of `nvn/nvn_gpu.h` that the interface layer calls.
   - NVN memory pools are placed Vulkan memory at the pool's own guest address (`VK_EXT_map_memory_placed`), so the CPU and the GPU see the same bytes with no copy (`vka_mem.c`).
   - The visible effects of "GPU completion" (sync objects becoming ready, events writing their value, counters) happen only after the submission's timeline semaphore has passed it, on the completion thread (`vka_dev.c`, `vka_exec.c`).
   - Textures are Vulkan images in memory of their own: the game's packaged textures are in Tegra block-linear layout and are deswizzled on the CPU before upload (`vka_tex.c`, [tex/README.md](tex/README.md)); the texture, sampler and image pools are update-after-bind descriptor tables.
@@ -56,7 +56,19 @@ Binding conventions followed during translation (the NVN driver's layout, the sa
 
 | Location | Contents |
 |---|---|
-| `nvn/hle_nvn.c` | Interface layer: NVN takeover, object implementations, command recording, presentation pacing |
+| `nvn/nvn_internal.h` | What the interface layer's files share: the `NVN()` macros, the helpers and variables more than one file uses |
+| `nvn/nvn_slots.c` | Interface layer: the NVN takeover (`nvnBootstrapLoader`), the name table and its slots, the unimplemented stub, the empty implementations, the big host stack, `DM_NVN_PROF` |
+| `nvn/nvn_device.c` | The device, the API version and device info, handles, timestamps, object serials |
+| `nvn/nvn_pool.c` | Memory pools, the live-pool table, the pool census, flushed ranges, buffer objects and pool queries |
+| `nvn/nvn_shpool.c` | Shader-code pools (`DM_VK_PLACE_SHADER_POOLS`, `DM_VK_SHPOOL_LOG`) |
+| `nvn/nvn_vpool.c` | Virtual and sparse pools, `MapVirtual`, the sparse API the replay reads |
+| `nvn/nvn_dpool.c` | Texture and sampler pools, `DM_NVN_TEXPOOL_RANGE` |
+| `nvn/nvn_texture.c` | Textures, views and samplers, flush-tracked textures, read and write texels, copy mirrors, native images |
+| `nvn/nvn_program.c` | Programs and their shader keys |
+| `nvn/nvn_sync.c` | Syncs, events and queue objects |
+| `nvn/nvn_cmdmem.c` | Command memory: host-lent segments, command arena rooms, the memory callback, copied and called command lists |
+| `nvn/nvn_record.c` | Every recorded command and state object |
+| `nvn/nvn_present.c` | Submit and present: the suspend gate, the window, pacing, the frame step and thermal cap, per-frame timing |
 | `nvn/nvn_gpu.h` | The interface between the two layers (`gpb_*`), which the Vulkan replay implements |
 | `nvn/nvn_obj.h` | Host-side object layouts and the command record format, shared by both layers |
 | `nvn/nvn_entry.S`, `nvn/nvn_thunks.S` | Entries for the unimplemented stub and the timing wrapper, per-function thunks |

@@ -88,8 +88,8 @@ void vka_dstate_reset(vka_dstate *d) {   // NVN's defaults (nvn_mtl.m state_rese
 }
 static _Atomic uint64_t g_stamp;
 uint64_t vka_stamp(void) { return atomic_fetch_add_explicit(&g_stamp, 1, memory_order_relaxed) + 1; }
-int nvn_dpool_base(const void *pool, int tex);   // hle_nvn.c: where a descriptor pool's IDs start in the host table
-int nvn_dpool_base_first(const void *pool, int tex, int *first);   // hle_nvn.c: the base and the first ID with host entries (256 for a small pool), under one lock
+int nvn_dpool_base(const void *pool, int tex);   // nvn_dpool.c: where a descriptor pool's IDs start in the host table
+int nvn_dpool_base_first(const void *pool, int tex, int *first);   // nvn_dpool.c: the base and the first ID with host entries (256 for a small pool), under one lock
 static int prog_ps(const prog_t *p, vka_progsh *ps);   // a program's shaders by its serial (below, beside resolve)
 // The binding a BindProgram record gives the queue: its own copy of the record's program (nvn_progsnap.h nvn_prog_own), one per bind
 static const prog_t *own_prog(vka_dstate *d, const prog_t *p) {
@@ -2558,7 +2558,7 @@ static int ub_hazard(const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE], int 
 }
 
 // ---------- Draws ----------
-// A program's shaders by its serial (a program that gets new shaders gets a new serial, hle_nvn.c), remembered for the draws after: the shader table's lock and lookup
+// A program's shaders by its serial (a program that gets new shaders gets a new serial, nvn_program.c), remembered for the draws after: the shader table's lock and lookup
 // were taken once per stage of every draw
 static struct { uint64_t serial; vka_progsh ps; } g_pm[64];
 static int prog_ps(const prog_t *p, vka_progsh *ps) {   // the lookup alone, also for vka_state_op's BindProgram (vka_bindprog.h)
@@ -3149,7 +3149,7 @@ static void prepass_side(const vka_dstate *d, const p_set_rt *rt, int has_rt, co
         VLOG("mesh_prepass_cut: prepass %016llx writes guest memory: run with rasterizer discard, so its writes happen and nothing is rasterized", (unsigned long long)sh[7]->key);
     g_pp_side = 1; draw_body(&d2, rt, has_rt, sc, has_sc, dw, NULL); g_pp_side = 0;
 }
-// Indirect-count multi-draws (nvnCommandBufferMultiDraw*IndirectCount, hle_nvn.c: one record per draw, each naming the whole multi-draw). NVN's GPU reads the count when
+// Indirect-count multi-draws (nvnCommandBufferMultiDraw*IndirectCount, nvn_record.c: one record per draw, each naming the whole multi-draw). NVN's GPU reads the count when
 // it runs the draws, so it sees what the work before them wrote. The replay used to read the count on the CPU while recording, which is only right when the count's
 // producer finished before the replay reached the draws. With GPU waits honoured (vka_qsched.h) it does not: a queue parked at its wait goes on as soon as the producer on
 // the other queue is replayed, before the GPU has run it, so the CPU read last time's count while the GPU drew this time's records. Records past this time's count hold
@@ -3195,7 +3195,7 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
     d->b.base_instance = (uint32_t)(dw ? dw->base_instance : di->base_instance);
     vka_shader *sh[VKA_NSTAGE] = {0}; unsigned bad = 0;
     PT(0);
-    // An NVN2 mesh draw (nvnCommandBufferDrawMeshTasks, hle_nvn.c): the task (optional) and mesh shaders of one program, the fragment stage's shader, in a mesh pipeline
+    // An NVN2 mesh draw (nvnCommandBufferDrawMeshTasks, nvn_record.c): the task (optional) and mesh shaders of one program, the fragment stage's shader, in a mesh pipeline
     // (vka_pso.c pstate_fill) drawn with vkCmdDrawMeshTasksEXT: no vertex input, primitive type or index buffer
     int mesh = dw && dw->prim == NVN_PRIM_MESH;
     memu_ent *memu_e = NULL;   // a mesh draw through compute (vka_memu_draw.inc): drawn as a vertex draw of the arena
@@ -4142,7 +4142,7 @@ void vka_disp_census(uint64_t frame) {
 // and every 600 frames logs per shader (`dispatch objects`) how many objects ran, how many appeared and how many stopped running since
 // the last line, their ages, and what the first 8 words of the object's first storage buffer held when its last dispatch was recorded (the CPU's view, which is what the
 // GPU left there by then): how many changed since the last line and how many are all zeros, and the oldest object's words. A second line (`dispatch objects: SyncWait`)
-// counts the game's nvnSyncWait answers and nvnQueueFinish calls in the same frames (hle_nvn.c nvn_sync_wait_n)
+// counts the game's nvnSyncWait answers and nvnQueueFinish calls in the same frames (nvn_sync.c nvn_sync_wait_n)
 enum { DO_N = 1 << 16, DO_K = 256 };
 typedef struct { uint64_t key, id, a0, first, last, nd, nd0; uint32_t w[8], wc[8]; uint8_t used, kind, seen; } dobj;
 static dobj *g_do; static uint64_t g_do_keys[64], g_do_frame, g_do_full; static int g_do_nk = -1, g_do_all;

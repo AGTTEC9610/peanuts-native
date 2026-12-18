@@ -17,7 +17,19 @@ static int observed_mutex_lock(pthread_mutex_t *mutex);
 #define gpb_sub_index test_sub_index
 #define gpb_exec_rest test_exec_rest
 #define gpb_drain test_drain
-#include "../nvn/hle_nvn.c"
+// the NVN layer, one translation unit with the test as before
+#include "../nvn/nvn_slots.c"
+#include "../nvn/nvn_device.c"
+#include "../nvn/nvn_pool.c"
+#include "../nvn/nvn_shpool.c"
+#include "../nvn/nvn_vpool.c"
+#include "../nvn/nvn_dpool.c"
+#include "../nvn/nvn_texture.c"
+#include "../nvn/nvn_program.c"
+#include "../nvn/nvn_sync.c"
+#include "../nvn/nvn_cmdmem.c"
+#include "../nvn/nvn_record.c"
+#include "../nvn/nvn_present.c"
 #undef pthread_mutex_lock
 #undef gpb_prepare
 #undef gpb_sub_begin

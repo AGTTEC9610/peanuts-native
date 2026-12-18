@@ -1,5 +1,5 @@
 // Internal interface of the NVN → Vulkan replay (engine/gfx/vk_android): the device (vka_dev.c), placed guest memory and pools (vka_mem.c), textures and descriptor tables (vka_tex.c),
-// the command replay (vka_exec.c) and the present (vka_present.c). They implement the gpb_* interface hle_nvn.c calls (nvn_gpu.h, nvn_obj.h).
+// the command replay (vka_exec.c) and the present (vka_present.c). They implement the gpb_* interface the NVN layer (engine/gfx/nvn) calls (nvn_gpu.h, nvn_obj.h).
 // Vulkan comes from the headers in third_party (newer than the NDK's 1.3.275: VK_EXT_map_memory_placed, VK_KHR_present_wait2); every entry point is loaded through vkGetInstanceProcAddr
 #pragma once
 #define VK_NO_PROTOTYPES 1
@@ -336,7 +336,7 @@ typedef struct vka_img {
     uint64_t edge_h[2]; int edged;
     uint64_t hash;           // DM_VK_NANSCAN: a hash of the storage at the last upload (vka_tex_id_check)
     uint64_t gw_seen; int from_mem; uint64_t head, up_fence; uint8_t *snap;   // head, up_fence: DM_VK_NANSCAN's storage watch   // the newest GPU write into guest memory its last upload included (vka_tex.c gw_t); content from guest storage (ST_TRACK / ST_FILL)
-    // In a sparse virtual pool (hle_nvn.c nvn_sparse_*): the storage is read through the pool's 4 KB page table, never at mem (unmapped pages there are inaccessible);
+    // In a sparse virtual pool (nvn_vpool.c nvn_sparse_*): the storage is read through the pool's 4 KB page table, never at mem (unmapped pages there are inaccessible);
     // vtrack = re-uploaded when a mapping in its range or a physical page behind it changes, vgen = the page table's generation at the last upload
     const void *vpool; int vtrack; uint64_t vgen;
     int vbind;               // a GPU-written sparse texture's residency image (vka_tex.c sparse_gpu): its tiles follow the mappings (sparse_bind), nothing uploaded
@@ -358,7 +358,7 @@ typedef struct vka_img {
     // tf_key = the rule took it in place of a profile key set in the profile (DM_VK_TEX_FOLLOW=2): mode 0 tracks it through that key (vka_tf_wb_tracked)
     uint8_t tf, tf_in, tf_key; uint64_t tf_gpu, tf_up;
     uint8_t pool_fit;        // its memory requirements fit its storage in the pool (vka_tex_alias_stats): type, size and alignment
-    // pool: the texture's pool at the image's creation, pgen its Initialize serial then (hle_nvn.c nvn_pool_live; 0: none or not live); pfin: nvn_pool_fin at the last check;
+    // pool: the texture's pool at the image's creation, pgen its Initialize serial then (nvn_pool.c nvn_pool_live; 0: none or not live); pfin: nvn_pool_fin at the last check;
     // pdead: that pool was finalized since (vka_tex.c img_pool_dead): its storage is not read again
     const void *pool; uint64_t pgen, pfin; int pdead;
     uint8_t dcap;            // a sparse texture's dense image whose finer levels DM_VK_SPARSE_RES dense_mb= left out (vka_tex.c dense_floor)

@@ -112,7 +112,7 @@ typedef struct thr {
 
 } thr_t;
 static thr_t *g_all;
-extern __thread _Atomic int dm_host_work;   // declared in hle.h too; defined in hle_nvn.c
+extern __thread _Atomic int dm_host_work;   // declared in hle.h too; defined in nvn_present.c
 static _Atomic uint64_t g_preempt_n, g_preempt_ns;   // same-core handoffs: count and total wait (svc_thread)
 static int g_core_preempt;   // also check already-runnable peers after every thread SVC (profile / DM_CORE_PREEMPT=1)
 // DM_CORE_PREEMPT=lock (restart; experiment): the threads of one core take turns as on Horizon, where two threads of a core never run at the same moment and a running
@@ -1146,7 +1146,7 @@ void dm_thread_describe(uint64_t id, char *buf, size_t n) {
     pthread_mutex_unlock(&G);
 }
 
-// The calling thread's time in guest waits since its last call (hle_nvn.c's [longframe] attribution): in all, the longest one, its kind and the name of the thread
+// The calling thread's time in guest waits since its last call (nvn_present.c's [longframe] attribution): in all, the longest one, its kind and the name of the thread
 // that ended it ("host" for a host thread's signal, "timeout" when none did); SleepThread's sleeps; native HLE waits (a service's blocking call). 0 = not a guest thread
 static const char *const g_wkname[] = {"", "mutex", "condvar", "address", "sync"};
 int dm_guest_wait_take(uint64_t *total_ns, uint64_t *max_ns, uint64_t *sleep_ns, uint64_t *native_ns, char *what, size_t n) {
@@ -1565,7 +1565,7 @@ static void poll_wait_end(int64_t ns, int64_t r) {
     thr_t *me = pthread_getspecific(g_keythr); if (!me) return;
     if (r == R_TIMEOUT) me->poll_ret = now_ns(); else me->yrun_svc = 0;
 }
-// The threads that yielded or passed through spin waits most since the last call (the power line every 300 frames, hle_nvn.c): "handle name N (back-off sleeps M)", at most two,
+// The threads that yielded or passed through spin waits most since the last call (the power line every 300 frames, nvn_present.c): "handle name N (back-off sleeps M)", at most two,
 // N the yields (spin wait passes that yielded among them), with the spin wait passes and the last one's site ("; spin passes K, last at main+0x…")
 void dm_yield_top(char *out, size_t n) {
     thr_t *top[2] = {0}; uint64_t d[2] = {0}, b[2] = {0}, s[2] = {0}, r[2] = {0};

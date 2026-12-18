@@ -1,4 +1,4 @@
-// The descriptor pools' ranges in the host's texture and sampler tables (hle_nvn.c "Descriptor pools"): each pool gets a base, its registrations go to base + ID, so two pools
+// The descriptor pools' ranges in the host's texture and sampler tables (nvn_dpool.c "Descriptor pools"): each pool gets a base, its registrations go to base + ID, so two pools
 // that use the same IDs do not meet. Free of locks and of NVN, so engine/host/tests/t_nvn_dpool.c can check it; the caller holds its lock.
 #ifndef NVN_DPOOL_H
 #define NVN_DPOOL_H
@@ -8,10 +8,10 @@
 // scene art in the dialogue box, the HUD drawn from the font page).
 // - A small pool (NVN_DPOOL_SMALL entries or fewer) gets a range for its IDs past the reserved ones only (NVN_DPOOL_RESERVED: nvnDeviceGetInteger 0x11 / 0x12):
 //   16 host entries for a 272-entry pool instead of 512. Applications never register into the reserved IDs (Fire Emblem: Three Houses' pools fill from 256 up)
-//   Registrations into them are skipped (hle_nvn.c dpool_id), and the Android replay reads a bound handle's ID below 256 of a small pool as no descriptor
-//   (hle_nvn.c nvn_dpool_base_first: vka_bind.c ubo_tex_id / ubo_samp_id) instead of base + ID, which is in the previous pool's range.
-//   TODO: macOS (nvn_mtl.m ubo_tex_id / pool_gpu, hle_nvn.c bind_handles / DrawTexture / BindTexture at recording) still adds base + ID there
-// - limit: the IDs the host table can address (textures NVN_DPOOL_TEX_IDS, the registry vka_treg.h holds; samplers 16,384, hle_nvn.c g_spt); 0 for none.
+//   Registrations into them are skipped (nvn_dpool.c dpool_id), and the Android replay reads a bound handle's ID below 256 of a small pool as no descriptor
+//   (nvn_dpool.c nvn_dpool_base_first: vka_bind.c ubo_tex_id / ubo_samp_id) instead of base + ID, which is in the previous pool's range.
+//   TODO: macOS (nvn_mtl.m ubo_tex_id / pool_gpu, nvn_record.c bind_handles / DrawTexture / BindTexture at recording) still adds base + ID there
+// - limit: the IDs the host table can address (textures NVN_DPOOL_TEX_IDS, the registry vka_treg.h holds; samplers 16,384, nvn_dpool.c g_spt); 0 for none.
 //   the Android sampler table holds up to 32,768 IDs (vka_tex.c gpb_reg_samp, g_nsamp_slots: 4096 * 8, capped by the device's limits); small pools keep the
 //   16,384 limit on purpose, so their recycling is unchanged, and large pools (always at the table's end) use the rest
 //   Only small pools are held to it: a large pool always gets a range at the table's end, as before the small pools, and its IDs past the table are dropped where

@@ -41,7 +41,7 @@ typedef struct { uint64_t addr; uint64_t last; } cand_t;
 #include "peanuts_graph.h"
 #include "peanuts_audiosync.h"
 #include <time.h>
-__attribute__((weak)) int nvn_game_fps(void);   // engine/gfx/nvn/hle_nvn.c: the game's own frame rate (60, 30 on present interval 2, or the host's cap)
+__attribute__((weak)) int nvn_game_fps(void);   // engine/gfx/nvn/nvn_present.c: the game's own frame rate (60, 30 on present interval 2, or the host's cap)
 // a game that steps by measured time in a way the host cannot see (game.tsv audio_clock own; DM_AUDIO_CLOCK=own / frames overrides it): peanuts_tick counts
 // its frames by real time, as for an elapsed-time frame step or an Unreal main. Red Dead Redemption (RAGE TIME::Update adds the tick delta)
 static int audio_clock_own(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_AUDIO_CLOCK"); v = e && *e ? !strcmp(e, "own") : DM_GAME_AUDIO_CLOCK_OWN; } return v; }

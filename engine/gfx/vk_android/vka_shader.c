@@ -1272,7 +1272,7 @@ int vka_prog_shaders(const prog_t *p, vka_progsh *out) {
     }
     pthread_mutex_lock(&g_mu); int ok = lib_load(); pthread_mutex_unlock(&g_mu);
     if (!ok) return 0;
-    for (unsigned i = 0; i < p->nstage && i < 6; i++) {   // (a program has at most 6 shaders: hle_nvn.c nvnProgramSetShaders)
+    for (unsigned i = 0; i < p->nstage && i < 6; i++) {   // (a program has at most 6 shaders: nvn_program.c nvnProgramSetShaders)
         uint8_t md[8];
         if (!prog_key(p, i, md)) {   // a stage without shader data (no control section): the program cannot draw
             out->bad |= VKA_BAD_MISSING; static _Atomic int n;

@@ -1,5 +1,5 @@
 // nxhost_vk_selftest: the replay end to end without a game. A region of placed guest memory holds a memory pool and a 1280x720 RGBA8 window texture; NVN command records
-// written by hand (the hle_nvn.c layout) clear it, clear a scissored square, draw a textured triangle and run a compute dispatch, read texels and the dispatch's output back
+// written by hand (the nvn_record.c layout) clear it, clear a scissored square, draw a textured triangle and run a compute dispatch, read texels and the dispatch's output back
 // into the pool, signal an event, and the texture is presented every frame. The draw and the dispatch go through the whole draw path: a shader library made here in memory
 // (three small shaders written for the library's descriptor ABI, selftest/*.vert / .frag / .comp, not game code), programs, vertex attributes and streams, a uniform buffer,
 // a texture and a sampler registered in the pools, the binding walker, set 0, pipelines, the render pass; for the dispatch a storage buffer and the driver segment c0
@@ -173,7 +173,7 @@ int nxhost_vk_selftest(ANativeWindow *w, int frames) {
         p_copy_b2t r4 = r1; r4.src = (uintptr_t)rb + 48; r4.r.xoffset = 685; r4.r.yoffset = 360;   // one cell to the right of the centre: a dropped (transparent) cell at frame 0
         p_copy_b2t edge = r3; edge.src = (uintptr_t)rb + 64; edge.r.xoffset = 661;   // u*64 = 52 + 21.5*32/180: between white texel 55 and transparent texel 56   // sampler chosen by the view format
         uint8_t se[16]; uint64_t ea = (uintptr_t)ev; uint32_t m = NVN_EVENT_SIGNAL_MODE_WRITE, val = (uint32_t)f + 1; memcpy(se, &ea, 8); memcpy(se + 8, &m, 4); memcpy(se + 12, &val, 4);
-        // The draw's state, as hle_nvn.c records it
+        // The draw's state, as nvn_record.c records it
         p_bind_program bp = {&gp, 0x3}, bc = {&cp, 0x20};
         p_bind_state cs_; memset(&cs_, 0, sizeof cs_); cs_.kind = 1; color_st col = {0, NVN_LOGIC_OP_COPY, NVN_ALPHA_FUNC_GREATER}; memcpy(cs_.bytes, &col, sizeof col);
         p_alpha_ref ar = {0.5f};

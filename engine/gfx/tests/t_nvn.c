@@ -1,7 +1,19 @@
 // NVN null device unit tests: look up addresses from nvnBootstrapLoader the way the game does and go all the way to present; all expected values are hand-calculated, without calling the implementation under test.
 // For build and run see engine/gfx/tests/Makefile (make -C engine/gfx/tests).
-#include "../nvn/hle_nvn.c"
-uint64_t g_t0_ns;   // process start time from host main.c (used by hle_nvn's per-frame @t_s); unit test stub
+// the NVN layer, one translation unit with the test as before
+#include "../nvn/nvn_slots.c"
+#include "../nvn/nvn_device.c"
+#include "../nvn/nvn_pool.c"
+#include "../nvn/nvn_shpool.c"
+#include "../nvn/nvn_vpool.c"
+#include "../nvn/nvn_dpool.c"
+#include "../nvn/nvn_texture.c"
+#include "../nvn/nvn_program.c"
+#include "../nvn/nvn_sync.c"
+#include "../nvn/nvn_cmdmem.c"
+#include "../nvn/nvn_record.c"
+#include "../nvn/nvn_present.c"
+uint64_t g_t0_ns;   // process start time from host main.c (used by nvn_present.c's per-frame @t_s); unit test stub
 _Atomic uint64_t dm_present_ns;   // when the last present was made (hle_thread.c, DM_HITCH_DUMP); unit test stub
 #include "../tex/nvn_deswizzle.h"
 #include <time.h>
@@ -1243,7 +1255,7 @@ int main(void) {
         EXPECT("several rows whose alignment would break the wrapped address: refused", 0, nvn_tbuf_rows(20000, 4, 3, &w, &h, &row));
     }
 
-    // 9. Shader-code pools (hle_nvn.c "Shader-code pools", DM_VK_PLACE_SHADER_POOLS=0, the Android default): the table of live SHADER_CODE pools, which uses are program
+    // 9. Shader-code pools (nvn_shpool.c "Shader-code pools", DM_VK_PLACE_SHADER_POOLS=0, the Android default): the table of live SHADER_CODE pools, which uses are program
     // addresses (not placed for) and which hand the GPU data (placed for), and the key hash's read of code there. Metal places nothing (gpb_pool_need is a no-op), so this
     // checks the table and the answers, not a placement
     {

@@ -1,6 +1,6 @@
-"""DM_NVN_TEXPOOL_RANGE (hle_nvn.c texpool_range) on the production descriptor pool code, without NVN or a GPU.
+"""DM_NVN_TEXPOOL_RANGE (nvn_dpool.c texpool_range) on the production descriptor pool code, without NVN or a GPU.
 
-Compiles hle_nvn.c from its descriptor pool table up to nvnSamplerPoolInitialize with a stub prelude and runs scenarios:
+Compiles nvn_dpool.c from its descriptor pool table up to nvnSamplerPoolInitialize with a stub prelude and runs scenarios:
 without the switch registrations take the descriptor pools' host ID (base + ID; nvn_dpool.h's small pools skip their reserved IDs) and no
 line is added (the small pools' table); with it each pool's IDs are limited to its own range on top of that host ID,
 also in a reused finalized range; the frame replayer's pools (nvn_dpool_base_set) are not limited; DM_NVN_TEXPOOL_RANGE=0
@@ -14,7 +14,7 @@ import tempfile
 import unittest
 
 REPO = Path(__file__).resolve().parents[2]
-SOURCE = REPO / 'engine/gfx/nvn/hle_nvn.c'
+SOURCE = REPO / 'engine/gfx/nvn/nvn_dpool.c'
 PRELUDE = r'''
 #include <assert.h>
 #include <pthread.h>
@@ -28,7 +28,7 @@ PRELUDE = r'''
 #define OLOG(...) ((void)0)
 #define NVN(name, ret, ...) ret h_##name(__VA_ARGS__)
 typedef int NVNboolean; typedef struct { char b[64]; } NVNtexturePool, NVNsamplerPool, NVNmemoryPool, NVNtexture, NVNtextureView;
-typedef struct { char *mem; } pool_t;   // PEANUTS: hle_nvn.c dpool_store reads the memory pool's memory
+typedef struct { char *mem; } pool_t;   // PEANUTS: nvn_dpool.c dpool_store reads the memory pool's memory
 typedef struct { int x; } tex_t, view_t;
 typedef struct { const pool_t *pool; int64_t off; int32_t n; } dpool_t;
 static void gpb_set_tex_pool_n(int n) { (void)n; }
@@ -67,7 +67,7 @@ class TexPoolRange(unittest.TestCase):
         if not cc:
             raise unittest.SkipTest('needs a C compiler')
         src = SOURCE.read_text()
-        body = src[src.index('static nvn_dpool_tab g_tpt'):src.index('NVN(nvnSamplerPoolInitialize')]
+        body = src[src.index('nvn_dpool_tab g_tpt ='):src.index('NVN(nvnSamplerPoolInitialize')]
         cls.tmp = tempfile.TemporaryDirectory()
         path = Path(cls.tmp.name)
         (path / 'texpool.c').write_text(PRELUDE + body + MAIN)
