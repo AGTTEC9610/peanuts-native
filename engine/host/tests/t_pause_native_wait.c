@@ -1,4 +1,4 @@
-// PEANUTS(upstream-candidate): SetThreadActivity (SVC 0x32) and GetThreadContext3 (SVC 0x33) against a guest thread blocked in a native HLE wait
+// SetThreadActivity (SVC 0x32) and GetThreadContext3 (SVC 0x33) against a guest thread blocked in a native HLE wait
 // (h_oe_PopMsg / dm_thread_native_wait / dm_host_lock). Reproduces the startup stall where IL2CPP's GC suspends a worker waiting on an empty
 // system-notification queue: without the fix, SetThreadActivity loops forever waiting for SIGUSR2 to catch the thread in guest code.
 // Only a wait entered on the host big stack counts as paused (its guest registers were saved at the guest call, dm_bigstack_guest_ctx); the

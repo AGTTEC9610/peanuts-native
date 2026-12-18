@@ -14,9 +14,9 @@ from unittest import mock
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / 'packer'), str(REPO / 'scripts')]
 import nsp
-import nsp_extract   # pyright: ignore[reportMissingImports]  # PEANUTS(upstream-candidate): scripts/ is added to sys.path above.
+import nsp_extract   # pyright: ignore[reportMissingImports]  # scripts/ is added to sys.path above.
 import nup
-import pack_dump   # pyright: ignore[reportMissingImports]  # PEANUTS(upstream-candidate): scripts/ is added to sys.path above.
+import pack_dump   # pyright: ignore[reportMissingImports]  # scripts/ is added to sys.path above.
 import romfs as romfs_tool
 
 TID = 0x0400AAAA00002000
@@ -132,7 +132,7 @@ def build(kind, tid, version, game=None, extra=None, patch=False, wrong_id=False
         d = hashlib.sha256(blob).digest()
         ents.append((d[:16].hex() + '.nca', blob)); recs.append((d, blob, t))
     if kind == 'game':
-        # PEANUTS: distinct NSO IDs identify each snapshot.
+        # distinct NSO IDs identify each snapshot.
         ex = {'main': b'NSO0' + bytes(60) + version.to_bytes(4, 'big') + bytes(28), 'main.npdm': npdm(tid)}
         add(nca([section(1, pfs0(sorted(ex.items()))), section(0, romfs(game))], tid, 0), 1)
         add(nca([section(0, romfs({'control.nacp': bytes(0x4000), 'icon_AmericanEnglish.dat': b'\xff\xd8jpg'}))], tid, 2), 3)

@@ -18,8 +18,8 @@ sys.path.insert(0, str(REPO / 'packer')); sys.path.insert(0, str(REPO / 'tools')
 import docs_symptoms   # noqa: E402
 import docs_gallery   # noqa: E402
 import docs_patches   # noqa: E402
-sys.path.insert(0, str(REPO / 'scripts'))   # PEANUTS: upstream docs may link to what Peanuts does not carry (scripts/dropped.py, the Switch 2 profiles)
-import dropped   # noqa: E402   PEANUTS
+sys.path.insert(0, str(REPO / 'scripts'))   # upstream docs may link to what Peanuts does not carry (scripts/dropped.py, the Switch 2 profiles)
+import dropped   # noqa: E402
 
 SKIP = ('third_party', 'node_modules')
 AGENTS_WORDS, GUIDE_WORDS = 1500, 6000
@@ -86,7 +86,7 @@ def broken_links(root=REPO):   # every relative link or #anchor in root's Markdo
             file, _, anchor = t.partition('#')
             dest = (p.parent / unquote(file)).resolve() if file else p
             where = f'{p.relative_to(root).as_posix()}:{n}: {t}'
-            if not dest.exists() and dropped.dropped(dest): continue   # PEANUTS: a link into a dropped Switch 2 profile or hook (upstream's note, left as it is)
+            if not dest.exists() and dropped.dropped(dest): continue   # a link into a dropped Switch 2 profile or hook (upstream's note, left as it is)
             if not dest.exists(): bad.append(f'{where} (no such file)'); continue
             if anchor and dest.suffix == '.md' and unquote(anchor).lower() not in anchors(dest, symlinks): bad.append(f'{where} (no such heading)')
     return bad
@@ -139,7 +139,7 @@ def game_note_problems(root=REPO):
         if why: out.append(f'games/{g}/README.md: {why} (games/README.md, "Games")')
     rows = re.findall(r'^\| \[[^\]]+\]\(([0-9A-F]{16})/README\.md\) \| `([0-9A-F]{16})`', (games / 'README.md').read_text(encoding='utf-8'), re.M)
     for g, _ in rows:
-        if dropped.dropped_title(g): continue   # PEANUTS: upstream's table keeps its Switch 2 rows; Peanuts does not carry those profiles
+        if dropped.dropped_title(g): continue   # upstream's table keeps its Switch 2 rows; Peanuts does not carry those profiles
         if g not in profiles: out.append(f'the games table lists {g}, which has no profile')
     return out
 

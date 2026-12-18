@@ -1,4 +1,4 @@
-"""floor_auto() does not ratchet the highest-clock hold after drops that held (#606, 2026-12-08)."""  # PEANUTS: the auto GPU clock floor's backoff
+"""floor_auto() does not ratchet the highest-clock hold after drops that held (#606, 2026-12-08)."""  # the auto GPU clock floor's backoff
 from pathlib import Path
 import shutil
 import subprocess

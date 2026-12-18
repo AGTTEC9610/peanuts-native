@@ -43,7 +43,7 @@ typedef struct {
     const uint8_t **h; int nh;                   // J_SUB: the command handles, in order
     qs_wsnap *ws; int nws;                       // J_SUB: what the syncs of its WAIT_SYNC records held when it was submitted
     int w0done, w0kind; volatile uint32_t *w0word; uint32_t w0mode, w0value; uint64_t w0fence;   // J_SUB: its first wait, when no event signal comes before it (qs_sub.w0kind)
-    uint64_t ticket; tex_t t; double period; int has_crop, crop[4]; vka_img *pin;   // J_PRESENT (pin: PEANUTS(upstream-candidate), vka_present_fill)
+    uint64_t ticket; tex_t t; double period; int has_crop, crop[4]; vka_img *pin;   // J_PRESENT (pin: vka_present_fill)
 } job_t;
 enum { NJOB = 256 };
 static job_t g_q[NJOB]; static uint64_t g_qin, g_qout, g_pres_in, g_pres_out;   // jobs queued / done; presents queued / done
@@ -186,7 +186,7 @@ static void qs_note_cb(void *c, int what, const qs_sub *s) {
 static int qs_run_cb(void *c, qs_sub *s) {
     (void)c;
     vka_rp_queue_activate(s->serial); vka_rp_set_queue_origin(s->origin_ll);
-    vka_gp_sub_frame(s->frame); vka_exec_sub_frame(s->frame); vka_rp_sub_cont(s->resumed || s->hi > 0); vka_rp_sub_begin(s->fence);   // PEANUTS: the texture prepare's GPU work belongs to this fence
+    vka_gp_sub_frame(s->frame); vka_exec_sub_frame(s->frame); vka_rp_sub_cont(s->resumed || s->hi > 0); vka_rp_sub_begin(s->fence);   // the texture prepare's GPU work belongs to this fence
     int parked = 0;
     while (s->hi < s->nh) {
         int r = s->resumed ? vka_rp_resume(&s->cont, s->fence, &s->cont) : vka_rp_exec_pk(s->h[s->hi], s->fence, &s->cont);
@@ -319,7 +319,7 @@ static void *worker_main(void *arg) {
             qs_submit(&g_qs, q); qs_poll(&g_qs); qs_publish();
         } else if (j.kind == J_SUB) {
             vka_rp_queue_activate(j.serial); vka_rp_set_queue_origin(j.origin_ll);
-            vka_gp_sub_frame(j.frame); vka_exec_sub_frame(j.frame); vka_rp_sub_begin(j.fence);   // PEANUTS: pass the reserved fence before any commands are recorded
+            vka_gp_sub_frame(j.frame); vka_exec_sub_frame(j.frame); vka_rp_sub_begin(j.fence);   // pass the reserved fence before any commands are recorded
             for (int i = 0; i < j.nh; i++) vka_rp_exec(j.h[i], j.fence);
             vka_rp_sub_commit(j.fence);
             free(j.h); free(j.ws);
@@ -330,7 +330,7 @@ static void *worker_main(void *arg) {
             // is released first, so the frame holds the work the game submitted before the present
             if (qon) { qs_force_all(&g_qs, QS_WHY_PRESENT); qs_publish(); }
             vka_qtrace(QT_PRESENT, 0, 0, j.ticket, 0, 0, 0, 0, NULL);
-            vka_present_fill(j.ticket, &j.t, j.period, j.has_crop ? j.crop : NULL, j.pin);   // PEANUTS(upstream-candidate): j.pin
+            vka_present_fill(j.ticket, &j.t, j.period, j.has_crop ? j.crop : NULL, j.pin);   // j.pin
         } else if (j.kind == J_FORGET) {
             if (qon) { qs_force_all(&g_qs, QS_WHY_FORGET); qs_publish(); }
             vka_rp_queue_forget(j.serial);
@@ -403,7 +403,7 @@ void gpb_set_queue_origin_lower_left(int on) { if (up()) g_pend_origin = on != 0
 void gpb_queue_forget(uint64_t serial) { if (up()) { job_t j = {J_FORGET}; j.serial = serial; push(&j); } else { uint64_t f = vka_fp_host(NULL); vka_rp_queue_forget(serial); vka_fp_back(f); } }
 void gpb_prog_forget(const prog_t *p, uint64_t serial) { if (up()) { job_t j = {J_PROG_FORGET}; j.serial = (uint64_t)(uintptr_t)p; j.prog_serial = serial; push(&j); } else { uint64_t f = vka_fp_host(NULL); vka_rp_prog_forget(p, serial); vka_fp_back(f); } }
 void gpb_sub_begin(void) {
-    if (!up()) { uint64_t f = vka_fp_host(NULL); vka_rp_sub_begin(0); vka_fp_back(f); return; }   // PEANUTS: inline reserves at commit
+    if (!up()) { uint64_t f = vka_fp_host(NULL); vka_rp_sub_begin(0); vka_fp_back(f); return; }   // inline reserves at commit
     g_in_sub = 1; g_cur.nh = 0;
 }
 void gpb_exec(const uint8_t *handle) {
@@ -438,7 +438,7 @@ void gpb_event_cpu_signal(void) { if (g_up <= 0) return; vka_gate_poll(); pthrea
 uint64_t gpb_present(const tex_t *t, double period_s, const int crop[4]) {
     if (!up()) { uint64_t f = vka_fp_host(NULL), r = vka_present_inline(t, period_s, crop); vka_fp_back(f); return r; }
     job_t j = {J_PRESENT}; j.ticket = vka_present_reserve(); j.t = *t; j.period = period_s; j.has_crop = crop != NULL; if (crop) memcpy(j.crop, crop, sizeof j.crop);
-    j.pin = VKA_ENV("DM_VK_PRESENT_BY_STORAGE", 1) ? vka_tex_acquire_tex(t) : NULL;   // PEANUTS(upstream-candidate): the window texture held from the game's present to its copy (a game that finalizes it right after presenting: AO Tennis 2)
+    j.pin = VKA_ENV("DM_VK_PRESENT_BY_STORAGE", 1) ? vka_tex_acquire_tex(t) : NULL;   // the window texture held from the game's present to its copy (a game that finalizes it right after presenting: AO Tennis 2)
     push(&j);
     return j.ticket;
 }

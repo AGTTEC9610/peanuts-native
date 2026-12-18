@@ -1,4 +1,4 @@
-# PEANUTS: the game lane (CONTRIBUTING.md, "The game lane"). Two jobs:
+# the game lane (CONTRIBUTING.md, "The game lane"). Two jobs:
 # - Game rules (pull_request, a read-only token and no secrets): on every pull request that touches a game, the rules it is sent back for, by
 #   scripts/pr_ready.py (the split rule, the profile rules and every other mechanical rule), then per game check-profiles.sh, kits.py
 #   equivalence and the docs test. It passes the pull request's labels and body from the event: a maintainer's migration (the label migration and an
@@ -56,7 +56,7 @@ jobs:
         run: |
           printf '%s' "$BODY" > "$RUNNER_TEMP/body"
           python3 scripts/pr_ready.py --base "origin/$BASE_REF" --body "$RUNNER_TEMP/body" --labels "$LABELS"
-      # PEANUTS: the large tables kits/tables names (scripts/tables.py), from this full clone's own objects; a head from before the script has none
+      # the large tables kits/tables names (scripts/tables.py), from this full clone's own objects; a head from before the script has none
       - name: The large tables
         run: if [ -f scripts/tables.py ]; then python3 scripts/tables.py get; fi
       - name: Per game, check-profiles.sh and kits.py equivalence; the docs test

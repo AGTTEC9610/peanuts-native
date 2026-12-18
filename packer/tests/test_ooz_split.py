@@ -1,4 +1,4 @@
-"""PEANUTS (issue #120): the shader split's ooz Oodle decoder and its safety rule (packer/ooz_split.py, shader_split.py main): which worker is started
+"""issue #120: the shader split's ooz Oodle decoder and its safety rule (packer/ooz_split.py, shader_split.py main): which worker is started
 (the PC builder's program, the phone's library in a worker process, none), that only the game's own decoder waits for the rewrite beside the split, that ooz's
 output is written only when the split's tables are the profile's, and that otherwise the split runs again with the game's own decoder and remembers that.
 The phone's wiring (PackService, packer/android/build.sh, build.gradle) is read from the sources."""

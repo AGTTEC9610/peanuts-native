@@ -32,7 +32,7 @@ import java.util.zip.ZipInputStream;
 /**
  * Installs a companion package: downloads the .dsmod.zip, verifies its sha256, checks that it holds package.json and dualscreen/manifest.json for the expected
  * title, checks it against this app's runtime before ever activating it, and activates it. Layout (dev.peanuts.ui.CompanionVersions, rt_find_package
- * note, engine/peanuts/peanuts.c's PEANUTS companion-versions comment):
+ * note, engine/peanuts/peanuts.c's companion-versions comment):
  * <ul>
  * <li>&lt;root&gt;/&lt;package&gt;/ - the one *active* version the host (engine/peanuts/peanuts.c rt_find_package) loads at the next game start. Exactly one folder of
  * this exact name ever exists; this is also the pre-existing on-disk shape, so old installs keep working untouched.</li>

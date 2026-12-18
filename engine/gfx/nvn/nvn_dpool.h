@@ -3,7 +3,7 @@
 #ifndef NVN_DPOOL_H
 #define NVN_DPOOL_H
 
-// PEANUTS(upstream-candidate): ASTLIBRA Revision keeps hundreds of small texture and sampler pools live during play (257 and 272 entries: NVN's 256 reserved descriptors, then 1 or 16 of the game's),
+// ASTLIBRA Revision keeps hundreds of small texture and sampler pools live during play (257 and 272 entries: NVN's 256 reserved descriptors, then 1 or 16 of the game's),
 // makes thousands more and never finalizes them. With 16 ranges of 512 every pool from the 17th read the first pool's numbering (button icons on the title screen,
 // scene art in the dialogue box, the HUD drawn from the font page).
 // - A small pool (NVN_DPOOL_SMALL entries or fewer) gets a range for its IDs past the reserved ones only (NVN_DPOOL_RESERVED: nvnDeviceGetInteger 0x11 / 0x12):
@@ -12,7 +12,7 @@
 //   (hle_nvn.c nvn_dpool_base_first: vka_bind.c ubo_tex_id / ubo_samp_id) instead of base + ID, which is in the previous pool's range.
 //   TODO: macOS (nvn_mtl.m ubo_tex_id / pool_gpu, hle_nvn.c bind_handles / DrawTexture / BindTexture at recording) still adds base + ID there
 // - limit: the IDs the host table can address (textures NVN_DPOOL_TEX_IDS, the registry vka_treg.h holds; samplers 16,384, hle_nvn.c g_spt); 0 for none.
-//   PEANUTS(upstream-candidate): the Android sampler table holds up to 32,768 IDs (vka_tex.c gpb_reg_samp, g_nsamp_slots: 4096 * 8, capped by the device's limits); small pools keep the
+//   the Android sampler table holds up to 32,768 IDs (vka_tex.c gpb_reg_samp, g_nsamp_slots: 4096 * 8, capped by the device's limits); small pools keep the
 //   16,384 limit on purpose, so their recycling is unchanged, and large pools (always at the table's end) use the rest
 //   Only small pools are held to it: a large pool always gets a range at the table's end, as before the small pools, and its IDs past the table are dropped where
 //   they are registered (vka_tex.c gpb_reg_samp, vka_treg.h treg). Trails through Daybreak II keeps three 1,048,576-entry texture pools live: bases 0, 1 M and 2 M

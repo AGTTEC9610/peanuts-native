@@ -76,12 +76,12 @@ public final class RuntimeShaderMapTest {
                            check=True, capture_output=True, text=True)
         return r.stdout.strip()
 
-    def still_missing(self, need, before, have, left, runtime_left):   # PEANUTS
+    def still_missing(self, need, before, have, left, runtime_left):
         r = subprocess.run(['java', '-cp', str(self.root), 'dev.peanuts.build.RuntimeShaderMapTest', 'still-missing', *map(str, (need, before, have, left, runtime_left))],
                            check=True, capture_output=True, text=True)
         return int(r.stdout.strip())
 
-    def test_still_missing_after_the_capture(self):   # PEANUTS: issue #1764
+    def test_still_missing_after_the_capture(self):   # issue #1764
         """BuildService.stepRuntimeShaders after the capture start: the count to stop the build for, 0 to keep the pack"""
         self.assertEqual(self.still_missing(31, 0, 31, 0, 0), 0, 'every shader captured')
         self.assertEqual(self.still_missing(31, 0, 28, 3, 3), 0, 'ASTLIBRA Revision: 28 of 31 in the 150 s, its presses do not lead to the other 3')
@@ -280,7 +280,7 @@ public final class RuntimeShaderMapTest {
         lib = self.library(title, [('1', 1)])
         self.assertEqual(self.detect({'README': 'no shipped map'}, title, lib, static=True), '0')
 
-    # PEANUTS begin: a profile whose every shader is a run-time capture (The Binding of Isaac: Afterbirth+): the on-device first pass may split none (PackService)
+    # a profile whose every shader is a run-time capture (The Binding of Isaac: Afterbirth+): the on-device first pass may split none (PackService)
     def all_runtime(self, text):
         f = self.root / 'all_runtime_map.tsv'
         f.write_text(text)
@@ -300,7 +300,6 @@ public final class RuntimeShaderMapTest {
         tables.need()
         flagged = sorted(d.name for d, p in tables.every('shader_map.tsv') if self.all_runtime(p.read_text()) == 'true')
         self.assertLessEqual(set(flagged), {'010021C000B6A000', '0100CAC01C2E4000', '0100F8D01A06E000'})   # The Binding of Isaac: Afterbirth+ once its profile is in, Power Rangers: Rita's Rewind (#1209) and ASTLIBRA Revision (#896): every shader a run-time capture
-    # PEANUTS end
 
 if __name__ == '__main__':
     unittest.main()

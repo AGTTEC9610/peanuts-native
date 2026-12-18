@@ -11,7 +11,7 @@ class SwapScreens(unittest.TestCase):
     def test_both_game_starts_use_the_same_fallback(self):
         for f in ('dev/peanuts/app/MainActivity.java', 'dev/peanuts/app/FrontendLaunch.java'):
             src = (JAVA / f).read_text(encoding='utf-8')
-            self.assertRegex(src, r'dev\.peanuts\.screens\.Screens\.startGame\(this, \w+\);\s+// PEANUTS:', f)
+            self.assertRegex(src, r'dev\.peanuts\.screens\.Screens\.startGame\(this, \w+\);', f)
 
     def test_off_means_the_start_as_before(self):
         src = (JAVA / 'dev/peanuts/screens/Screens.java').read_text(encoding='utf-8')
@@ -66,7 +66,6 @@ class SwapScreens(unittest.TestCase):
         manifest = (ROOT / 'app/src/main/AndroidManifest.xml').read_text(encoding='utf-8')
         line = next(l for l in manifest.splitlines() if 'dev.peanuts.companion.CompanionScreen' in l)
         self.assertIn('android:process=":game"', line)
-        self.assertIn('<!-- PEANUTS:', line)
 
     def test_presentation_and_screen_share_one_page(self):
         pres = (JAVA / 'dev/peanuts/companion/CompanionPresentation.java').read_text(encoding='utf-8')

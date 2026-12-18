@@ -1490,7 +1490,7 @@ def cmd_impact(a):
     if st['unknown'] and not a.all: L += ['', f"Unknown (no usage.tsv): {st['unknown']} profiles (--all lists them)."]
     L += ['', '### Why', ''] + [f'- `{p}` ← {w}' for p, w in r['patterns']] + [f'- `{k}:{n}` ← {w}' for k, n, w in r['names'][:30]] + (['- … more entry points'] if len(r['names']) > 30 else [])
     if r['unmapped']: L += ['', 'Changed files no rule maps (add them to tools/impact_map.tsv): ' + ', '.join(f'`{f}`' for f in r['unmapped'])]
-    # PEANUTS: the translator entries of the games scripts/vk_impact.py measured (--vk-work), or how to measure them, for a change that can change a library
+    # the translator entries of the games scripts/vk_impact.py measured (--vk-work), or how to measure them, for a change that can change a library
     vk_impact = load_module('vk_impact', REPO / 'scripts/vk_impact.py')
     try: vk = vk_impact.impact_lines(a.vk_work, rng.split('..')[0], rng.split('..')[1] or 'HEAD', list(r['changed']), REPO)
     except RuntimeError as e: raise HarnessError(f'impact: {e}') from None
@@ -1643,7 +1643,7 @@ def main():
     p = sub.add_parser('impact', help='the games a change can affect'); p.add_argument('range', help='<base>..<head>, or one commit')
     p.add_argument('--manifest', action='append', default=[], help='a usage.tsv not in the profiles yet (<root>/<id>/usage/<tree>.tsv)')
     p.add_argument('--all', action='store_true', help='list the games without a manifest too'); p.add_argument('--out')
-    p.add_argument('--vk-work', help='the --work folder of scripts/vk_impact.py: its translator entries go into the report')   # PEANUTS
+    p.add_argument('--vk-work', help='the --work folder of scripts/vk_impact.py: its translator entries go into the report')
     sub.add_parser('list', help='the games, routes and baselines')
     a = ap.parse_args()
     missing = [o for o, v in (('--root (REGRESS_ROOT)', a.root), ('--games-dir (REGRESS_GAMES)', a.games_dir)) if not v]

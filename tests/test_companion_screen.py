@@ -81,7 +81,6 @@ class Placement(unittest.TestCase):
         hook = [l for l in game.splitlines() if 'onTopResumedActivityChanged' in l]
         self.assertEqual(len(hook), 1, hook)
         self.assertIn('if (top) dev.peanuts.companion.Companion.gameOnTop(this);', hook[0])
-        self.assertIn('// PEANUTS:', hook[0])
 
     def test_back_and_on_top_decide_with_screenplace(self):
         back = self.companion[self.companion.index('public static void back(Activity game)'):self.companion.index('public static void gameOnTop')]

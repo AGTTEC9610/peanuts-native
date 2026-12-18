@@ -1,4 +1,4 @@
-// PEANUTS: online networking for Nextendo Network, on when PN_ONLINE=1 (pn_net.h, README.md in this folder). Served here: nifm (the network is up, the phone's address),
+// online networking for Nextendo Network, on when PN_ONLINE=1 (pn_net.h, README.md in this folder). Served here: nifm (the network is up, the phone's address),
 // BSD sockets on Android's, the resolver with Nextendo Network's redirect, nsd's server names, and pctl's communication with others (ssl, the account and friends: pn_ssl.c, pn_account.c, pn_friends.c).
 // Online play and local wireless over IP (DM_COOP, hle_coop.c) share the socket calls in one start: the co-op module keeps local play's sockets (below, coop_socket).
 //

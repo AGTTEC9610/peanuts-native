@@ -435,12 +435,12 @@ static void cap_tex_read(const tex_t *t, int rec) {
 static void cap_registries(uint32_t submit) {
     cap_buf tb = {0}, sb = {0}; tex_t *reads = NULL; int nreads = 0, nt = 0, ns = 0;
     tex_t t; view_t v; uint8_t has_v, img; samp_par sp;
-    vka_cap_treg(-1, &t, &v, &has_v, &img, &nt, NULL); vka_cap_sreg(-1, &sp, &ns);   // PEANUTS(upstream-candidate)
+    vka_cap_treg(-1, &t, &v, &has_v, &img, &nt, NULL); vka_cap_sreg(-1, &sp, &ns);
     if (g_cap_ntreg0 < nt) { g_cap_treg0 = realloc(g_cap_treg0, (size_t)nt * sizeof *g_cap_treg0); memset(g_cap_treg0 + g_cap_ntreg0, 0, (size_t)(nt - g_cap_ntreg0) * sizeof *g_cap_treg0); g_cap_ntreg0 = nt; }
     reads = malloc((size_t)MAX(nt, 1) * sizeof *reads);
     for (int i = 0; i < nt; i++) {
         memset(&t, 0, sizeof t); memset(&v, 0, sizeof v); has_v = img = 0;
-        int id, ok = vka_cap_treg(i, &t, &v, &has_v, &img, NULL, &id); treg_seen *o = &g_cap_treg0[i];   // PEANUTS(upstream-candidate)
+        int id, ok = vka_cap_treg(i, &t, &v, &has_v, &img, NULL, &id); treg_seen *o = &g_cap_treg0[i];
         if (ok == o->ok && (!ok || (has_v == o->has_v && img == o->img && !memcmp(&t, &o->t, sizeof t) && (!has_v || !memcmp(&v, &o->v, sizeof v))))) continue;
         *o = (treg_seen){(uint8_t)ok, has_v, img, t, v};
         cap_treg e = {id, (uint8_t)ok, has_v, 0, img, t, v};   // pad: 1 = RegisterImage
@@ -603,7 +603,7 @@ void nvn_cap_present(const tex_t *t, const int crop[4]) {
     if (t) { p.tex = cap_tex_obj(t); cap_flush_objs(g_cap_cur_submit); cap_reg_write(g_cap_cur_submit); }
     if (crop) memcpy(p.crop, crop, sizeof p.crop);
     p.frame = (uint32_t)g_cap_frame;
-    if (!t || !vcap_digest(t, p.sha256, &p.bytes, &p.width, &p.height, &p.pixfmt, png, vka_present_origin_ll(), &px)) cap_fail("the presented texture could not be read back");   // PEANUTS: the presented window's origin
+    if (!t || !vcap_digest(t, p.sha256, &p.bytes, &p.width, &p.height, &p.pixfmt, png, vka_present_origin_ll(), &px)) cap_fail("the presented texture could not be read back");   // the presented window's origin
     g_cap_ns += now_ns() - t0; p.capture_ms = g_cap_ns / 1e6;
     cap_put(&g_cap_w, CAP_PRES, g_cap_cur_submit, &p, sizeof p, 0);
     if (px.n) cap_put(&g_cap_w, CAP_LPIX, g_cap_cur_submit, px.p, px.n, 0);

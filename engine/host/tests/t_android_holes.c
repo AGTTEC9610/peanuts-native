@@ -1,4 +1,4 @@
-// PEANUTS: guest memory given back inside a placed segment (engine/gfx/vk_android/vka_holes.h; vka_mem.c "Ranges given back inside placed memory"): the table of holes
+// guest memory given back inside a placed segment (engine/gfx/vk_android/vka_holes.h; vka_mem.c "Ranges given back inside placed memory"): the table of holes
 // (ranges joined, cut, looked up), what a give-back means for a segment, the parts of a segment a lookup answers for, and a model of vka_mem_release, the lookups and
 // the placing again (vka_mem.c compact, join, unplace) checked page by page against a plain map of what is placed. A segment a give-back covers whole, or whose every
 // byte has been given back, stays (all holes) until the pools that reference it are finalized (vka_holes.h vkh_release_plan): the pools below check that a finalize

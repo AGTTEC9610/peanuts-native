@@ -1,4 +1,4 @@
-"""floor_auto() on host-DCVS avoids latching max clock when CPU recording overlaps with GPU headroom."""  # PEANUTS: host-DCVS floor_auto recovery and headroom test
+"""floor_auto() on host-DCVS avoids latching max clock when CPU recording overlaps with GPU headroom."""  # host-DCVS floor_auto recovery and headroom test
 from pathlib import Path
 import shutil
 import subprocess

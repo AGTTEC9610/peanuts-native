@@ -23,7 +23,7 @@ import dev.peanuts.companion.Companion;
 public final class TvPicture {
     private TvPicture() {}
 
-    /** GameActivity.onCreate and onConfigurationChanged (PEANUTS hooks) */
+    /** GameActivity.onCreate and onConfigurationChanged (hooks) */
     public static void fit(Activity a) {
         try {
             boolean tv = Screens.onTv(a);

@@ -131,9 +131,9 @@ class PlayOnTheTv(unittest.TestCase):
 
     def test_picture_hooks(self):
         game = read('dev/peanuts/app/GameActivity.java')
-        self.assertRegex(game, r'setContentView\(root\);\s+dev\.peanuts\.screens\.TvPicture\.fit\(this\);\s+// PEANUTS:')
+        self.assertRegex(game, r'setContentView\(root\);\s+dev\.peanuts\.screens\.TvPicture\.fit\(this\);')
         changed = game[game.index('public void onConfigurationChanged(Configuration c)'):]
-        self.assertRegex(changed[:changed.index('\n    }')], r'dev\.peanuts\.screens\.TvPicture\.fit\(this\);\s+// PEANUTS:')
+        self.assertRegex(changed[:changed.index('\n    }')], r'dev\.peanuts\.screens\.TvPicture\.fit\(this\);')
         pic = (PEANUTS / 'screens/TvPicture.java').read_text(encoding='utf-8')
         self.assertIn('setPreferMinimalPostProcessing(tv)', pic)
         self.assertIn('setSizeFromLayout()', pic)

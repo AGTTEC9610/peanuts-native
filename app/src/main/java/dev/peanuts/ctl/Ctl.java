@@ -313,7 +313,7 @@ public final class Ctl {
         if (own && !Up.hasProfile(id)) throw new Request.Bad("unknown_title", "This app has no game " + id + ".");
         boolean paced = own && Up.prefsBool("limited", id);
         boolean drivers = "gpu_driver".equalsIgnoreCase(r.need("key"));   // the installed drivers are read only for the key that names one
-        // PEANUTS: the caps the game's Frame rate cap row enables (Prefs.offeredCaps: the frame limits this display shows, else the rates the host held last run)
+        // the caps the game's Frame rate cap row enables (Prefs.offeredCaps: the frame limits this display shows, else the rates the host held last run)
         int[] caps = own ? Up.offeredCaps(app, id) : null;
         Settings.Change ch;
         try {

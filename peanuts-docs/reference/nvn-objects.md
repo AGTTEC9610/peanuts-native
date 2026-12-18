@@ -44,7 +44,7 @@ The game may also write into an NVN object directly, without an NVN call, throug
 
 ## Memory pools
 
-<!-- PEANUTS: the pool builder's getters (New Pokemon Snap, #309) -->
+<!-- the pool builder's getters (New Pokemon Snap, #309) -->
 ### The pool builder's getters return the builder's fields
 
 - **Symptom:** a game reads a pool builder back and gets zero for the device, memory, size and flags; its resource pipeline then reads a null pool.
@@ -122,7 +122,7 @@ The game may also write into an NVN object directly, without an NVN call, throug
 - **Found on:** [Mario Kart World](../../games/0400C3F00006E000/README.md), on the arm64 emulator, 2 s into its first frames.
 
 ### Sparse pool buffers on the Vulkan replay
-<!-- PEANUTS: Android sparse buffer binding. -->
+<!-- Android sparse buffer binding. -->
 
 - **Symptom:** `[RED] vk: index buffer … is not in placed guest RAM: skipped` and `[RED] vk: vertex stream … is not in placed guest RAM: it reads zeros` during an otherwise running match. The HUD renders and the pitch or players are black or incomplete.
 - **Cause:** Android keeps NVN's sparse mapping in its page table. A draw's virtual buffer address has no Vulkan allocation of its own, even when its physical backing can be placed and bound.
@@ -206,7 +206,6 @@ The game may also write into an NVN object directly, without an NVN call, throug
 - **Check:** `make -C engine/host/tests GAME=<id> run` (`t_android_texown`: a copy finalized before and after its original, a re-Initialize of a copy, a moved original, many owners).
 - **Found on:** [The Legend of Zelda: Ocarina of Time](../../games/0400486024DEC000/README.md#found-on-this-game) (upstream on the Mac: about 15,000 first uploads a frame in Kokiri Forest); on the phone pending a check.
 
-<!-- PEANUTS(upstream-candidate) -->
 ### Drawing with a copy of a program object
 
 - **Symptom:** Android: a black picture with the game's frame loop running; `[RED] vk: shader … (program stage 0) is not in the shader library` for the same keys every run, none of them in the profile's `shader_map.tsv`, and `[RED] vk: 51 % of draws skipped … (causes: shaders refused …)`. With `DM_NVN_SHDUMP` set no shader is missing and nothing is dumped. `DM_NVN_PROGTRACE` with the missing keys logs none of them at `nvnProgramSetShaders`.
@@ -278,9 +277,9 @@ The game may also write into an NVN object directly, without an NVN call, throug
 
 - **Symptom:** `FATAL NVN command memory: the game's pool is empty…`.
 - **Cause:** our command records are larger than real NVN commands, so command buffers the game sizes for hardware overflow; when the game's out-of-memory callback declines to add memory, the host lends a segment. Many small command buffers each overflowing once per frame exhausted a fixed pool of 64 × 1 MB.
-- **Fix** (`hle_nvn.c`): the pool now grows on demand (256 KB segments, abort only beyond 1 GB; `hostseg_take`). A segment is released only when the game re-grants memory overlapping the guest bytes of the recording that jumped into it (`hostseg_release` in `AddCommandMemory`): the game records setup blocks once and keeps `CallCommands`-ing them for many frames, so recycling segments after a fixed number of frames would overwrite live recordings. A record larger than 256 KB gets a segment that holds it, and the cap counts every segment's and chunk's bytes (`hostseg_size`). An empty-pool grant of at most 4 KB outside a recording gets a 4 KB room in a host chunk instead (the PEANUTS entry below). Such a grant has no guest range, so its room is never reclaimed. On hardware a null pool cannot be written to, so a game that grants one has run out of the command memory it measured for itself: the host's records were larger than the driver's ([Model heaps sized by the host's command record sizes](memory.md#model-heaps-sized-by-the-hosts-command-record-sizes)). That is fixed in the record sizes; the host does not try to recycle these segments by guessing which recording a grant replaces. <!-- PEANUTS: #807 -->
+- **Fix** (`hle_nvn.c`): the pool now grows on demand (256 KB segments, abort only beyond 1 GB; `hostseg_take`). A segment is released only when the game re-grants memory overlapping the guest bytes of the recording that jumped into it (`hostseg_release` in `AddCommandMemory`): the game records setup blocks once and keeps `CallCommands`-ing them for many frames, so recycling segments after a fixed number of frames would overwrite live recordings. A record larger than 256 KB gets a segment that holds it, and the cap counts every segment's and chunk's bytes (`hostseg_size`). An empty-pool grant of at most 4 KB outside a recording gets a 4 KB room in a host chunk instead (the entry below). Such a grant has no guest range, so its room is never reclaimed. On hardware a null pool cannot be written to, so a game that grants one has run out of the command memory it measured for itself: the host's records were larger than the driver's ([Model heaps sized by the host's command record sizes](memory.md#model-heaps-sized-by-the-hosts-command-record-sizes)). That is fixed in the record sizes; the host does not try to recycle these segments by guessing which recording a grant replaces. <!-- #807 -->
 - **Found on:** [Super Mario Bros. Wonder](../../games/010015100B514000/README.md) (the many small command buffers: its opening course, per the comment at `HOSTSEG_SZ` in `hle_nvn.c`), [Super Mario Odyssey](../../games/0100000000010000/README.md) (it hands out many 512-byte grants before recording, and with no recording to reclaim them by, 256 KB each reached the cap entering the Wooded Kingdom: the 4 KB segments; 1.4.1 still reached it after 11 minutes of play, about 260,000 4 KB segments, because its display-list heap was full and each re-recording took a new one; fixed by the cause, [Model heaps sized by the host's command record sizes](memory.md#model-heaps-sized-by-the-hosts-command-record-sizes)).
-- **PEANUTS, Android (GitHub issue #807): rooms for empty-pool grants.** Odyssey's display-list heap still fills in the Wooded Kingdom, and a 4 KB segment for each null-pool list (about 400 bytes used) grew without end: 129,000 segments (504 MB) in six minutes on an AYN Thor. Every segment was in `g_hostseg`, which `hostseg_take` (twice) and `hostseg_release` (at every `AddCommandMemory`) scan whole, so the game's thread slowed as the pool grew (fps 60 to 20 on the Thor, 8.6 in the report; GPU about 6 ms). Such a grant now gets a 4 KB room from a 256 KB chunk (`cmdarena_grant`, `engine/gfx/nvn/nvn_cmdarena.h`), reserved whole at the grant; the chunks are not in `g_hostseg` and count toward the cap. When the recording ends in the room handed out last in its lane, the tail after the END goes back and the command buffer's segment ends at the END, so `GetCommandMemoryFree` reads 0 after such a list (a list recorded next without a grant takes a new room where the tail went back, `cmdarena_reopen`). A list that outgrows its room JUMPs into a host segment and keeps the whole room, so no later grant lands on the JUMP. The arena is per thread and has four lanes: Odyssey initializes the command buffer again before every grant (all 130,402 grants of a run) and grants for a second list before the first one ends; with one lane a third of the rooms were kept whole (229 MB in six minutes). Assumption: only the command buffer object that asked for a room writes in it. Same save and route: 130,402 grants, 130,400 tails given back, 192 chunks (48 MB), 59.8 fps throughout, frame time p95 18.6 ms (was 30). The chunks are still never reclaimed, so a long session in such a scene still grows toward the 1 GB abort, about 8 MB a minute of walking here. Tests: `engine/host/tests/t_nvn_cmdarena.c`, `t_nvn` 5b''. <!-- PEANUTS: #807 -->
+- **Android (GitHub issue #807): rooms for empty-pool grants.** Odyssey's display-list heap still fills in the Wooded Kingdom, and a 4 KB segment for each null-pool list (about 400 bytes used) grew without end: 129,000 segments (504 MB) in six minutes on an AYN Thor. Every segment was in `g_hostseg`, which `hostseg_take` (twice) and `hostseg_release` (at every `AddCommandMemory`) scan whole, so the game's thread slowed as the pool grew (fps 60 to 20 on the Thor, 8.6 in the report; GPU about 6 ms). Such a grant now gets a 4 KB room from a 256 KB chunk (`cmdarena_grant`, `engine/gfx/nvn/nvn_cmdarena.h`), reserved whole at the grant; the chunks are not in `g_hostseg` and count toward the cap. When the recording ends in the room handed out last in its lane, the tail after the END goes back and the command buffer's segment ends at the END, so `GetCommandMemoryFree` reads 0 after such a list (a list recorded next without a grant takes a new room where the tail went back, `cmdarena_reopen`). A list that outgrows its room JUMPs into a host segment and keeps the whole room, so no later grant lands on the JUMP. The arena is per thread and has four lanes: Odyssey initializes the command buffer again before every grant (all 130,402 grants of a run) and grants for a second list before the first one ends; with one lane a third of the rooms were kept whole (229 MB in six minutes). Assumption: only the command buffer object that asked for a room writes in it. Same save and route: 130,402 grants, 130,400 tails given back, 192 chunks (48 MB), 59.8 fps throughout, frame time p95 18.6 ms (was 30). The chunks are still never reclaimed, so a long session in such a scene still grows toward the 1 GB abort, about 8 MB a minute of walking here. Tests: `engine/host/tests/t_nvn_cmdarena.c`, `t_nvn` 5b''. <!-- #807 -->
 
 ### What `GetCommandMemoryUsed` counts
 
@@ -514,7 +513,7 @@ Games read this count as a position in their own command memory and size their h
 - **Fix:** `write_texels()` calls `gpb_tex_write_region()` on 2D textures, which queues only the modified subregion and copies it directly into the image via `vkCmdCopyBufferToImage` in `vka_tex_prepare()`. A texture that `gpb_tex_write_region()` sees is no longer tracked (`vka_img.wt`: it stops following its pages, its protected pages fault once each and are not protected again, and it is never tracked again): its content comes from the `WriteTexels` copies. This replaced a rule on large compressed textures (`> 16 MB` to `ST_FILL`), which applied to every game; without any rule the atlas faulted 57,045 times against 5,871 and `texture prepare` took 65–79 ms against 1 ms (AYN Thor, Turnip). Open: a game that also fills such a texture with plain CPU stores is not followed after its first `WriteTexels`. A region that falls outside the image, or a texture the upload converts (depth/stencil, video), is left to the whole-image re-upload. `nvnCommandBufferAddCommandMemory` also calls `dm_guest_write_prepare` before handing granted memory to the guest.
 - **Found on:** [Splatoon Raiders](../../games/0400380020056000/README.md).
 
-<!-- PEANUTS(upstream-candidate): bounded WriteTexels dirty prep, nvn_dirty fast path, and Vulkan region-write coalescing -->
+<!-- bounded WriteTexels dirty prep, nvn_dirty fast path, and Vulkan region-write coalescing -->
 ### High-frequency small `WriteTexels` storms (bounded dirty prep and region-write coalescing)
 
 - **Symptom:** multi-second black-screen stall (6–8 s on load, plus a 3–11 s secondary freeze with hundreds of thousands of `re-uploads` on reload / Game Over → Continue) when a game initializes or clears a large texture one 1×1 texel at a time via `nvnTextureWriteTexels`.
@@ -524,9 +523,9 @@ Games read this count as a position in their own command memory and size their h
   3. On reload (once the texture already has a live `vka_img`), `gpb_tex_write_region()` (`engine/gfx/vk_android/vka_tex.c`) allocated and queued all 524,288 1×1 `tex_region_write_t` entries and `vka_tex_prepare()` drained them as 524,288 separate staging + `vkCmdCopyBufferToImage` copies.
 - **Fix:** three general changes across the host and Vulkan replay:
   1. `write_region_bl()` (`engine/gfx/nvn/hle_nvn.c`) calls `dm_guest_write_prepare()` only for the exact written byte span (a single-GOB 16-byte run fast path for 1×1/single-row writes, and the tight `[off_lo, off_hi)` block-linear bounding span for larger regions), leaving the whole-level prepare intact only on the `-1` fallback path.
-  2. `release_pages()` (`nvn_dirty.c`) loads `r->state[i]` and attempts the CAS only on `PG_PROT` pages. (A per-range count of protected pages, `range_t.nprot`, that let `release_pages()` and `prep_write()` skip a range outright was part of this change and is gone: with it LEGO MARVEL Super Heroes drew its streets as noise, [below](#textures-drawn-as-noise-after-a-skip-on-a-count-of-protected-pages).) <!-- PEANUTS: #729 -->
+  2. `release_pages()` (`nvn_dirty.c`) loads `r->state[i]` and attempts the CAS only on `PG_PROT` pages. (A per-range count of protected pages, `range_t.nprot`, that let `release_pages()` and `prep_write()` skip a range outright was part of this change and is gone: with it LEGO MARVEL Super Heroes drew its streets as noise, [below](#textures-drawn-as-noise-after-a-skip-on-a-count-of-protected-pages).) <!-- #729 -->
   3. `gpb_tex_write_region()` (`engine/gfx/vk_android/vka_tex.c`) returns early if the owning image is already `cpu_dirty`, and once `im->rw_pend` exceeds a size-scaled threshold (`clamp(im->L.size >> 14, 64, 2048)`: 128 for a 2 MiB texture, up to 2,048 for an 85 MiB atlas), cancels queued region writes for the image and its parent while releasing their `im->refs` (`rw_cancel_locked(im, drop_refs=1)`) and schedules a single whole-image re-upload via `redo_add_locked()`. `g_redo` holds non-owning `vka_img *` pointers cleaned up via `redo_forget_locked(im)` in `unref_locked(im)` (preventing stale `cpu_dirty` if a shared serial finalizes), and `vka_tex_prune_locked()` accounts for `im->cpu_dirty` alongside `im->holds + im->rw_pend`.
-- **Check:** `t_nvn` (`6c2b`, 26 checks across 1024×512 1×1 writes under `PG_PROT`, multi-block, 2D array, 3D fallback, and mirror paths), `t_dirty_race` / `t_dirty_mpfail` (page states after protect and release, and concurrent protect/release stress), `t_android_imglife`, and `packer/tests/test_vka_write_region.py` (ASan + UBSan). <!-- PEANUTS: #729 -->
+- **Check:** `t_nvn` (`6c2b`, 26 checks across 1024×512 1×1 writes under `PG_PROT`, multi-block, 2D array, 3D fallback, and mirror paths), `t_dirty_race` / `t_dirty_mpfail` (page states after protect and release, and concurrent protect/release stress), `t_android_imglife`, and `packer/tests/test_vka_write_region.py` (ASan + UBSan). <!-- #729 -->
 - **Found on:** [Metroid Dread](../../games/010093801237C000/README.md).
 
 ### Band-granular re-uploads of a tracked texture
@@ -595,7 +594,7 @@ Games read this count as a position in their own command memory and size their h
 - **Fix:** on NVN2 (`vka_nvn2`), an uncompressed colour texture whose first use is a sampled texture ID (`write_tex` for the sampled table, `id_view` for a sampled binding: `g_first_sampled`), in a pool the CPU can write (not `CPU_NO_ACCESS`, not virtual), with no packaged layout and none of `IMAGE`, `COMPRESSIBLE`, `LINEAR`, `LINEAR_RENDER_TARGET`, `SPARSE`, is ST_TRACK: uploaded from its storage and re-uploaded when the CPU writes its pages, unless an image of a live pool that the GPU drew into lies over the same storage (`gpu_image_over`). Storage still all zero is tracked too, since a later texture object of the same shape over a reused slot shares the image (`same_shape`) and has no first use of its own. The sampled table is written for every dirty registered ID at each submission, so a render target registered for sampling counts as sampled first when its first draw comes later: its storage is uploaded (what the Switch shows too) until that draw makes it GPU content (`gpu_owned` ends the tracking). The first four are logged (`written by the CPU before its first use, a sample (NVN2)`). The finding and the rule follow kartnative (pahorema/kartnative, MIT: the same entry for its Metal backend, `tex_cpu_content`).
 - **Found on:** [Mario Kart World](../../games/0400C3F00006E000/README.md) 1.8.0 on the phone (m29, the title's desert road: flat beige ground and no water beside the road): its terrain tiles, 260x260 R16 height, RG8 material, RGBA8 and R11G11B10F colour and 68x68 RGBA16, `MINIMAL_LAYOUT`, in one `CPU_CACHED | GPU_CACHED` pool (flags 0x24), as kartnative found on the Mac.
 
-<!-- PEANUTS(upstream-candidate): the NVN1 arm of the first-sample storage rule -->
+<!-- the NVN1 arm of the first-sample storage rule -->
 ### Switch 1: uncompressed storage the CPU wrote before a texture's first sample (Vulkan replay)
 
 - **Symptom:** Android: the picture is right everywhere except overlays the game draws over the 3D scene: FINAL FANTASY XII THE ZODIAC AGE's Attack target list opens with its menu, the TARGET INFO panel and the enemies' HP bars, and the red and blue target circles and the targeting lines over the enemies are invisible. The target list's open-vs-closed comparison adds exactly one shader pair's draws (vertex `16246f6e2c51b7b2` + fragment `a36ad6b33f6f5049`: one draw of 4,608 vertices for the selected enemy's circle, two of 99 for the party's circles, two of 192 for the lines), and `DM_VK_TEX_STATS=a36ad6b33f6f5049` reads its 128x128 texture as zero on every sampled frame.
@@ -663,7 +662,7 @@ Games read this count as a position in their own command memory and size their h
 - **Check:** `t_readback` clears a packaged texture through a render pass, reads the clear colour back from its storage, checks that resolving it does not upload it again, then copies the storage to another address with `memcpy` and reads the colour from a texture created there; without the readback both reads fail. In the log, `render→texture copy into ser=… read back into the storage when the GPU completes`.
 - **Found on:** [The Legend of Zelda: Tears of the Kingdom](../../games/0100F2C0115B6000/README.md) on the Mac: meadows lost their grass and went dark within half a minute of loading; with the fix the grass stays through three minutes of standing and walking. Uploads of textures that changed in the pool, same script: 40 before, 449 after, almost all while loading; frame times the same (p50 about 18 ms).
 
-- **Android:** Vulkan copies the rendered mip levels of tracked, single-sample 2D colour textures to staging and packs them back into CPU-accessible, placed pool storage before the submission completes (`vka_tex_writeback`, `block_linear.comp`). It uses NVN’s mip offsets and block geometry for both GOB orders and preserves padding bytes. This path covers the terrain normal maps. `DM_VK_TILED_WB=0` turns it off for comparison. <!-- PEANUTS -->
+- **Android:** Vulkan copies the rendered mip levels of tracked, single-sample 2D colour textures to staging and packs them back into CPU-accessible, placed pool storage before the submission completes (`vka_tex_writeback`, `block_linear.comp`). It uses NVN’s mip offsets and block geometry for both GOB orders and preserves padding bytes. This path covers the terrain normal maps. `DM_VK_TILED_WB=0` turns it off for comparison.
 
 ### Sampled textures in a sparse pool uploaded through the page table
 
@@ -704,7 +703,7 @@ Games read this count as a position in their own command memory and size their h
 - **Found on:** [Tears of the Kingdom](../../games/0100F2C0115B6000/README.md), reported in MacNativeGames commit `a166602` and ported through [PR #197](https://github.com/seedds/nxnative/pull/197). The missing-letter symptom has not been reproduced in nxnative; the tracker failures are reproduced locally by the regression tests.
 - **Check:** `t_dirty_race` covers the BUSY-page retry, stamp ordering, and a check between clock allocation and generation publication in both unprotect paths. The publication cases fail on main; the batched case also fails with the original PR applied.
 
-<!-- PEANUTS: #729 -->
+<!-- #729 -->
 ### Textures drawn as noise after a skip on a count of protected pages
 
 - **Symptom:** on Android, cutscenes draw right but play draws every lit surface as high-contrast noise in one colour cast, green, red, blue or pink, different from run to run; the HUD is right, 60 fps, no `[RED]` line. Every driver tried (Turnip 27.0.0-R2 on an Adreno 740, two Turnip builds on an Adreno 825), from 0.1.8 on.
@@ -800,14 +799,12 @@ Games read this count as a position in their own command memory and size their h
 - **Fix:** implemented: `nvnTexturePoolGetSize` / `nvnSamplerPoolGetSize` and their memory pool / offset getters; `nvnCommandBufferFenceSync`, which Unreal's RHI records in its command buffers ([Fence syncs recorded in command buffers](#fence-syncs-recorded-in-command-buffers)); `nvnTextureGetTextureAddress` (pool address + offset, as `nvnMemoryPoolGetBufferAddress`); `nvnCommandBufferGetCommandMemorySize` (used + free, as in NVN; `GetCommandMemoryFree` is what is left in the current segment).
 - **Found on:** [Octopath Traveler 0](../../games/01005270232F2000/README.md) (the pool getters and `nvnCommandBufferFenceSync`, new with Unreal); [DRAGON QUEST XI S](../../games/01006C300E9F0000/README.md) (Unreal Engine 4.18: `nvnTextureGetTextureAddress`, `nvnCommandBufferGetCommandMemorySize`).
 
-<!-- PEANUTS(upstream-candidate) begin -->
 ### Texture builder channel getter leaves outputs unset
 
 - **Symptom:** repeated `nvnTextureBuilderGetSwizzle` unimplemented-call warnings; the caller's four output values remain unset.
 - **Cause:** `TextureBuilderSetSwizzle` and `TextureGetSwizzle` existed, but the builder getter was still a void stub. Prime 4 copies the returned stack values into its texture descriptor at `main+0x1eaf3c` (build `8275fbe1ec5191c279f3a943ad8524f4`).
 - **Fix:** return the stored channel mapping, or R/G/B/A after `SetDefaults`, using the same packed values as the setter. Regression cases cover default, two explicit mappings and reset; the actual functions also pass a small C fixture on macOS and Android. The full `t_nvn` suite is blocked on this Mac by its SDK lacking Metal 4 declarations. A connection to the visor artifacts has not been established.
 - **Found on:** [Metroid Prime 4: Beyond](https://github.com/igawa6/peanuts-native/pull/1156).
-<!-- PEANUTS end -->
 
 ### Builder storage getters
 
@@ -831,7 +828,7 @@ Games read this count as a position in their own command memory and size their h
   - `nvnCommandBufferDiscardColor`: a discarded target is undefined, so keeping its content is correct.
   - `nvnWindowGetCrop`: read back every few frames; before any `SetCrop` it is the whole first window texture.
   - `nvnSamplerBuilderGetLodClamp`.
-  - `nvnQueueResetMemoryUsageCounts`: the host keeps no queue memory totals (it implements none of the `nvnQueueGetTotal*MemoryUsed` getters), so there is nothing to reset; the stub's red line came back every 256 calls. <!-- PEANUTS(upstream-candidate) -->
+  - `nvnQueueResetMemoryUsageCounts`: the host keeps no queue memory totals (it implements none of the `nvnQueueGetTotal*MemoryUsed` getters), so there is nothing to reset; the stub's red line came back every 256 calls.
 - **Found on:** [The Great Ace Attorney Chronicles](../../games/010036E00FB20000/README.md) (SDK 10.4.1: the first two), [Bayonetta 3](../../games/01004A4010FEA000/README.md) (SDK 13.3.2: the two getters), Village in the Shade (0100254027E50000, SDK 20.5.15: the queue reset, every frame).
 
 ### `nvnDeviceRegisterFastClearDepth` is a hint
@@ -879,7 +876,7 @@ Games read this count as a position in their own command memory and size their h
 - **Fix:** implement submission-local backing and filter finalized texture descriptors from churn walks, stabilizing memory residency to ~7.9 GiB.
 - **Found on:** [The Legend of Zelda: Ocarina of Time](../../games/0400486024DEC000/README.md).
 
-<!-- PEANUTS(upstream-candidate): NVNsampler layout and zeroed trailing bytes for agl's sampler pool deduplication -->
+<!-- NVNsampler layout and zeroed trailing bytes for agl's sampler pool deduplication -->
 ### `NVNsampler` layout and uninitialized trailing bytes thrash sampler pool deduplication
 
 - **Symptom:** intermittent 1-frame bloom / exposure brightness flashes in still scenes on both Turnip and Stock Qualcomm, accompanied by ~1,400 `nvnSamplerPoolRegisterSampler` calls per second (`DM_VK_SAMP_LOG=1`) and occasional wrong-LOD bindings (`lod 1..1`–`4..4` instead of `0..0`) on mip-chain passes.
@@ -889,7 +886,7 @@ Games read this count as a position in their own command memory and size their h
 
 ### Unfenced nvnSyncWait returning timeout on early spin
 
-<!-- PEANUTS: an entry of this fork. -->
+<!-- an entry of this fork. -->
 - **Symptom:** game render thread spins indefinitely on an `NVNsync` wait before its first `nvnWindowAcquireTexture` instead of proceeding with frame submission.
 - **Cause:** `nvnSyncWait()` (`engine/gfx/nvn/hle_nvn.c`) returned `NVN_SYNC_WAIT_RESULT_TIMEOUT_EXPIRED` when called on a sync object that had never been fenced (`!o->fenced`), inconsistent with `nvnQueueWaitSync()` and real NVN semantics where an unfenced/initialized sync is already signaled.
 - **Fix:** return `NVN_SYNC_WAIT_RESULT_ALREADY_SIGNALED` when `!o->fenced` in `nvnSyncWait()`. Checked in `engine/gfx/tests/t_nvn.c`.

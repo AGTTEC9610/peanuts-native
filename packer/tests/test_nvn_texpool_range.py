@@ -1,8 +1,8 @@
-"""PEANUTS: DM_NVN_TEXPOOL_RANGE (hle_nvn.c texpool_range) on the production descriptor pool code, without NVN or a GPU.
+"""DM_NVN_TEXPOOL_RANGE (hle_nvn.c texpool_range) on the production descriptor pool code, without NVN or a GPU.
 
 Compiles hle_nvn.c from its descriptor pool table up to nvnSamplerPoolInitialize with a stub prelude and runs scenarios:
 without the switch registrations take the descriptor pools' host ID (base + ID; nvn_dpool.h's small pools skip their reserved IDs) and no
-line is added (PEANUTS: the small pools' table); with it each pool's IDs are limited to its own range on top of that host ID,
+line is added (the small pools' table); with it each pool's IDs are limited to its own range on top of that host ID,
 also in a reused finalized range; the frame replayer's pools (nvn_dpool_base_set) are not limited; DM_NVN_TEXPOOL_RANGE=0
 =0 is the same as unset.
 """
@@ -97,7 +97,7 @@ class TexPoolRange(unittest.TestCase):
                                 'LOG [nvn] pool #3 (texture, 1048576 entries): numbered from 2097152 in the host table, separate from the earlier pools'])
         self.assertIn('REG 1068576', out)          # pool #2's 20000: base + ID, kept
         self.assertIn('IMG 2097452', out)          # pool #3's image 300
-        # PEANUTS: the reused range: base + ID for 299 and 600, not limited. A 300-entry pool is small (nvn_dpool.h): its base is the range's start - 256
+        # the reused range: base + ID for 299 and 600, not limited. A 300-entry pool is small (nvn_dpool.h): its base is the range's start - 256
         self.assertEqual(out[-2:], ['REG %d' % (1048576 - 256 + 299), 'REG %d' % (1048576 - 256 + 600)])
 
     def test_env_zero_is_off(self):
@@ -117,10 +117,10 @@ class TexPoolRange(unittest.TestCase):
 
     def test_reused_range_takes_the_new_pools_limit(self):
         out = self.run_case('pools', 16384)
-        self.assertIn('LOG [nvn] texture pool #2: 300 entries, IDs 0-511 from host ID 16128 (DM_NVN_TEXPOOL_RANGE)', out)   # PEANUTS: a small pool, base = range start - 256
+        self.assertIn('LOG [nvn] texture pool #2: 300 entries, IDs 0-511 from host ID 16128 (DM_NVN_TEXPOOL_RANGE)', out)   # a small pool, base = range start - 256
         self.assertEqual(out[-2:], ['REG %d' % (16384 - 256 + 299),
                                     'LOG [RED] texture pool #2: ID 600 is past its host range of 512 (DM_NVN_TEXPOOL_RANGE): the registration is dropped'])
-        self.assertNotIn('REG %d' % (16384 - 256 + 600), out)   # PEANUTS
+        self.assertNotIn('REG %d' % (16384 - 256 + 600), out)
 
     def test_replayer_pool_not_limited(self):
         for rng in (None, 16384):

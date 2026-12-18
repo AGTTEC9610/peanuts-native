@@ -1,4 +1,4 @@
-// PEANUTS: hle_fontll.c's font engines used by one thread at a time, as a Horizon core keeps them, run on a Linux PC with real threads. hle_thread.c and hle_fontll.c
+// hle_fontll.c's font engines used by one thread at a time, as a Horizon core keeps them, run on a Linux PC with real threads. hle_thread.c and hle_fontll.c
 // are built as they are, as if for Android (as t_peanuts_stopworld.c does; the same stand-ins for what differs on a PC). A fake engine stands for the SDK's: SetFont
 // writes 0 to the engine's font and then the new one, as FSS_set_font does (TYPESET_clear, then TYPESET_init), and GetAdvance reads the font, works a while and reads
 // it again, as map_char and FSS_get_advance do (the reads that crashed in Tomodachi Life: Living the Dream). Its result is the font it measured with.

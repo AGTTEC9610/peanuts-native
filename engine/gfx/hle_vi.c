@@ -10,7 +10,7 @@ HLE_FORCE("_ZN2nn2vi10InitializeEv", "display service init; the host has no vi s
 HLE_FORCE("_ZN2nn2vi18OpenDefaultDisplayEPPNS0_7DisplayE", "open default display; the host returns a static object", Result, h_vi_OpenDisp, void **out) {
     *out = &g_display; return RES_OK;
 }
-// PEANUTS(upstream-candidate): open the default vi display by the name returned by ListDisplays.
+// open the default vi display by the name returned by ListDisplays.
 HLE_FORCE("_ZN2nn2vi11OpenDisplayEPPNS0_7DisplayEPKc", "open the host display by name", Result, h_vi_OpenNamedDisp, void **out, const char *name) {
     if (name && strcmp(name, "Default") == 0) return h_vi_OpenDisp(out);
     *out = NULL;

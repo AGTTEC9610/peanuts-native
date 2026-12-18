@@ -28,14 +28,14 @@ public final class CompanionBeside {
 
     private CompanionBeside() {}
 
-    /** GameActivity.onCreate, once the game's surface and its touch layer are in the root (a PEANUTS hook) */
+    /** GameActivity.onCreate, once the game's surface and its touch layer are in the root (a hook) */
     public static void attach(Activity a, FrameLayout r, View gameSurface, View touchLayer) {
         game = a; root = r; surface = gameSurface; controls = touchLayer;
         box = null; page = null; pad = false; started = false; shown = null;
         r.addOnLayoutChangeListener((v, l, t, rt, b, ol, ot, or, ob) -> { if (rt - l != or - ol || b - t != ob - ot) r.post(CompanionBeside::apply); });   // a turn, a fold
     }
 
-    /** GameActivity: a controller connected, or the last one gone (a PEANUTS hook beside TouchControls.setGamepad) */
+    /** GameActivity: a controller connected, or the last one gone (a hook beside TouchControls.setGamepad) */
     public static void gamepad(Activity a, boolean connected) {
         if (a != game || pad == connected) return;
         pad = connected;

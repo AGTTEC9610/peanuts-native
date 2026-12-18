@@ -51,7 +51,6 @@ class Wiring(unittest.TestCase):
         line = [x for x in body.splitlines() if 'Popups.info(' in x]
         self.assertEqual(len(line), 1, body)
         self.assertIn('"second-screen"', line[0], 'a second tap takes the first one\'s place')
-        self.assertIn('// PEANUTS', line[0])
 
     def test_look_and_motion(self):
         p = read(UI / 'Popups.java')

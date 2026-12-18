@@ -1,4 +1,4 @@
-# PEANUTS: how many large tables of the games are tracked in games/ on dev and wait for a maintainer's sweep out of the tree
+# how many large tables of the games are tracked in games/ on dev and wait for a maintainer's sweep out of the tree
 # (scripts/tables.py sweep, peanuts-docs/development/tables.md). A notice, never a failure: a new game's tables land in its folder as before.
 # The same for the games table of games/README.md, which scripts/games_table.py writes from each game's note and game.tsv: a pull request that adds a
 # game leaves it alone, and a maintainer runs the script on dev when this says the table is behind.

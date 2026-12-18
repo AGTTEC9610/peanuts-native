@@ -1,4 +1,4 @@
-// PEANUTS: hle_thread.c built for t_lockspin on the Linux PC lane (make GAME=<id> peanuts-lockspin; GitHub issue #392). The same setup as t_peanuts_syncstress.c:
+// hle_thread.c built for t_lockspin on the Linux PC lane (make GAME=<id> peanuts-lockspin; GitHub issue #392). The same setup as t_peanuts_syncstress.c:
 // the file is compiled as if for Android on arm64 (PN_ASIF), with the signal context read as x86's and the host services it takes from other files stubbed.
 // t_lockspin.c, the test itself, is the second unit and is the same file the Mac builds with t_condvar_stub.c.
 #define _GNU_SOURCE

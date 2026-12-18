@@ -429,9 +429,9 @@ class CtlTest(unittest.TestCase):
             self.assertIn(call, up)
         self.assertIn('prefsBool("steps", titleId)', up)
         disp = gs[gs.index('private static void display('):]; disp = disp[:disp.index('\n    }')]
-        self.assertIn('setDisplay(a, g, w)', disp)   # PEANUTS: the opened card's Fill (#701 review)
+        self.assertIn('setDisplay(a, g, w)', disp)   # the opened card's Fill (#701 review)
         self.assertNotIn('Prefs.stretch(a, g.titleId, w == 1)', disp, 'the dialog stores through setDisplay')
-        # PEANUTS: both setDisplay forms (the control's by title, the dialog's by the opened card) store through one helper
+        # both setDisplay forms (the control's by title, the dialog's by the opened card) store through one helper
         self.assertIn('static void setDisplay(android.content.Context a, String id, int w) { storeDisplay(a, id, w, filling(a, id)); }', gs)
         self.assertIn('static void setDisplay(android.content.Context a, Game g, int w) { storeDisplay(a, g.titleId, w, filling(a, g)); }', gs)
         helper = gs[gs.index('private static void storeDisplay('):]; helper = helper[:helper.index('\n    }')]

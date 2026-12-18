@@ -269,7 +269,7 @@ public class DisplayTest {
     @unittest.skipUnless(shutil.which('cc'), 'C compiler required')
     def test_requested_frame_generation_state_precedes_rendering(self):
         text = (ROOT / 'engine/gfx/vk_android/vka_framegen.c').read_text()
-        init = text[text.index('static void settings_init(void) {'):text.index('// PEANUTS: let window display policy')]
+        init = text[text.index('static void settings_init(void) {'):text.index('// let window display policy')]
         requested = text[text.index('int nxhost_framegen_enabled(void) {'):text.index('void nxhost_framegen_set(')]
         setter = text[text.index('void nxhost_framegen_set('):text.index('int nxhost_framegen_status(')]
         harness = r'''

@@ -21,7 +21,7 @@ import dev.peanuts.screens.TvPicture;
 /**
  * Peanuts Native: the companion screen of a running game, shown on a second display (the AYN Thor's "Screen-2") as a Presentation owned by the
  * game's activity, in the game's own process (":game"), so the host's memory and input are a function call away. GameActivity calls start() once its
- * window is up and stop() when it is destroyed (the two PEANUTS hooks); without a second display nothing is shown and the game is unchanged.
+ * window is up and stop() when it is destroyed (the two hooks); without a second display nothing is shown and the game is unchanged.
  *
  * Taking the display at all is gated on the host's companion runtime (engine/peanuts/peanuts.c, Bridge.rtState): with no companion package for this title
  * (or one that failed to load), the second display is left alone entirely, exactly as it is without Peanuts - Android's own launcher/home stays on it

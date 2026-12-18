@@ -123,7 +123,7 @@ public final class BottomScreen {
 
     // ---- Hooks ----
 
-    /** MainActivity.buildHome (PEANUTS hook) */
+    /** MainActivity.buildHome (hook) */
     public static void home(Activity a, Runnable settings) {
         SettingsPage.homeBuilt();   // Settings on a tablet or an upright phone opens on its sections again
         dev.peanuts.mods.CheatsPage.left();   // Home shows: a game's Mods & Cheats is closed
@@ -165,7 +165,7 @@ public final class BottomScreen {
     /** LocalPage.secondScreen: the page closed; the owner's focus coming back lights the panel */
     public static void pageClosed(Activity a) { if (a == owner) pageFocused = false; }
 
-    /** MainActivity.onCreate (PEANUTS hook): what a peanut popped on this screen does, the same as the top screen's (count, Settings' line) */
+    /** MainActivity.onCreate (hook): what a peanut popped on this screen does, the same as the top screen's (count, Settings' line) */
     public static void onPop(Activity a, Runnable counted) { popsOf = a; pops = counted; }
 
     /** BottomPanel: a peanut popped */

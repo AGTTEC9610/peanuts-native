@@ -535,7 +535,7 @@ Lifted files touched: mod_romfs_sources.cpp (the `BuildBase` row above) and mod_
   `LayeredDir` (shim.cpp) of those folders over the game's RomFS, the first wins; a folder that is
   missing is skipped and names are matched exactly, as the game's own mount does (hle_fs.c).
   "base:" stays the game's RomFS alone.
-- **Module values in the log** (mod_module_host.cpp, PEANUTS hunks): integers whose name ends in
+- **Module values in the log** (mod_module_host.cpp, Peanuts' hunks): integers whose name ends in
   `_failures`, `_hidden`, `_supported`, `_request` or `_version` and texts whose name ends in `.diag`
   are logged when they change; `DM_RT_VALUES=1` logs every integer a module publishes (3000 lines
   at most).

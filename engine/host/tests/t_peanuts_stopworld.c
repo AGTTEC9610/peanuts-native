@@ -1,4 +1,4 @@
-// PEANUTS: the stop of every game thread (hle_thread.c dm_guest_stop_all / dm_guest_resume_all, for the companion runtime's writes "with the guest stopped"), run on a Linux PC.
+// the stop of every game thread (hle_thread.c dm_guest_stop_all / dm_guest_resume_all, for the companion runtime's writes "with the guest stopped"), run on a Linux PC.
 // hle_thread.c is built as it is, as if for Android (its declarations only); what differs on a PC is replaced below: the registers of a signal's context, the thread slots,
 // and the host services of other files. "Game code" is the functions of the section guestcode, which module_of answers for; everything else is host code.
 // What is checked, with real threads:

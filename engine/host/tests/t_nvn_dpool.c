@@ -30,7 +30,7 @@ int main(void) {
     int bd = nvn_dpool_add(&u, &d, 4096);
     CHECK(bd == ba, "a 4,096-entry pool did not take the freed 4,096-entry range (it took %d)", bd);
     CHECK(nvn_dpool_find(&u, &a) == 0 || nvn_dpool_find(&u, &a) == bd, "a finalized pool still has its old base");
-    // PEANUTS(upstream-candidate): NVN_NDPOOL live pools fill the table; a release makes room for the next without giving up a live one
+    // NVN_NDPOOL live pools fill the table; a release makes room for the next without giving up a live one
     nvn_dpool_tab v = {0}; static char p[NVN_NDPOOL + 1];
     for (int i = 0; i < NVN_NDPOOL; i++) nvn_dpool_add(&v, &p[i], 256);
     nvn_dpool_release(&v, &p[3]);
@@ -64,7 +64,7 @@ int main(void) {
     int r1b = nvn_dpool_add(&r, &r1, 272), r2b = nvn_dpool_add(&r, &r2, 257), sm = 0;
     CHECK(r1b + 256 == 4096 && r2b + 256 == 4096 + 16, "small pools' IDs from 256 start at %d and %d, not 4096 and 4112", r1b + 256, r2b + 256);
     CHECK(nvn_dpool_touch(&r, &r1, &sm) == r1b && sm, "a small pool is not marked small");
-    // PEANUTS(upstream-candidate): the tables as hle_nvn.c makes them (g_tpt, g_spt: their production limits). Only small pools are held to the limit and given up
+    // the tables as hle_nvn.c makes them (g_tpt, g_spt: their production limits). Only small pools are held to the limit and given up
     {   // Trails through Daybreak II: three 1,048,576-entry texture pools, never finalized: each its own numbering
         static nvn_dpool_tab tt = {.limit = NVN_DPOOL_TEX_IDS}; static char d[3], dmem[3];
         int b0 = nvn_dpool_add2(&tt, &d[0], 1 << 20, &dmem[0]), b1 = nvn_dpool_add2(&tt, &d[1], 1 << 20, &dmem[1]), b2 = nvn_dpool_add2(&tt, &d[2], 1 << 20, &dmem[2]);

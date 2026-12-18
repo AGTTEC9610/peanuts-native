@@ -1,5 +1,5 @@
 #!/bin/sh
-# PEANUTS: the checks a pull request is held to, reporting only what it makes fail (CI: .github/workflows/peanuts.yml, job pr-checks; also by hand).
+# the checks a pull request is held to, reporting only what it makes fail (CI: .github/workflows/peanuts.yml, job pr-checks; also by hand).
 # Each check runs at HEAD and at the merge-base of HEAD and <base ref>: a check that already fails at the merge-base is reported, not held against
 # the pull request (the base fails some tool tests for reasons of its own). Exit 1 when HEAD adds a failure.
 #   usage: sh scripts/pr_checks.sh <base ref>        e.g. origin/dev

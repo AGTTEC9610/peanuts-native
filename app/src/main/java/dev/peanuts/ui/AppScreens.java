@@ -20,7 +20,7 @@ public final class AppScreens {
 
     static String key(Activity a) { return Application.getProcessName() + "/" + a.getClass().getName() + "@" + System.identityHashCode(a); }
 
-    /** NxApp.onCreate (PEANUTS hook), every process. Pages in another process than the launcher's tell BottomScreen when they come and go */
+    /** NxApp.onCreate (hook), every process. Pages in another process than the launcher's tell BottomScreen when they come and go */
     public static void install(Application app) {
         String p = Application.getProcessName();
         if (p == null || p.equals(app.getPackageName()) || p.endsWith(":game")) return;   // the launcher sees its own; a game has GameScreen

@@ -1,4 +1,4 @@
-// PEANUTS: a hunt for lost wake-ups in the host's guest-kernel synchronisation (hle_thread.c), run on a Linux PC with real threads.
+// a hunt for lost wake-ups in the host's guest-kernel synchronisation (hle_thread.c), run on a Linux PC with real threads.
 // hle_thread.c is built as it is, as if for Android (as t_peanuts_stopworld.c does; the same stand-ins for what differs on a PC). The "userland" here is what the game's sdk
 // does around the SVCs: a mutex word taken with a compare-and-swap and ArbitrateLock / ArbitrateUnlock only when contended, a condition variable whose Signal issues the SVC
 // only when the key word is not 0, events waited for with WaitSynchronization and reset with ResetSignal (auto-clear) or ClearEvent (manual), a futex-like word on
@@ -157,7 +157,7 @@ GUEST static void cv_signal(word_t *key, int count) { if (atomic_load(key)) SVC(
 
 void dm_thread_enter(uint64_t entry, uint64_t arg, uint64_t sp) {
     (void)sp; ((void (*)(uint64_t))entry)(arg);
-    uint64_t r[100] = {0}; thr_svc_enter(r, 0); svc_thread(0x0A, r); abort();   // PEANUTS: release the core lock as the real ExitThread gate does.
+    uint64_t r[100] = {0}; thr_svc_enter(r, 0); svc_thread(0x0A, r); abort();   // release the core lock as the real ExitThread gate does.
 }
 // CreateThread + (a core mask) + StartThread; mask 0 = the ideal core alone, as created
 GUEST static uint32_t spawn(void (*fn)(uint64_t), void *arg, int prio, int core, uint64_t mask) {
@@ -465,7 +465,7 @@ static void part1(void) {
     check(g_dump_ok, "the state dump names a WaitSynchronization waiter's handle with its signalled state, how long it has waited, and the threads' last SVCs");
 }
 
-// PEANUTS begin: drive the main-thread wait while the upstream core lock is active.
+// drive the main-thread wait while the upstream core lock is active.
 static void *handoff_peer(void *arg) {
     thr_t *peer = arg;
     core_lock_take(peer);
@@ -507,10 +507,10 @@ static void test_main_handoff_with_core_lock(void) {
     }
     puts("Main-thread handoff signal and timed recheck passed with the core lock enabled");
 }
-// PEANUTS end
+
 
 int main(int argc, char **argv) {
-    if (argc == 2 && !strcmp(argv[1], "--main-handoff")) {   // PEANUTS
+    if (argc == 2 && !strcmp(argv[1], "--main-handoff")) {
         signal(SIGALRM, on_alarm); alarm(5);
         setenv("DM_CORE_PREEMPT", "lock", 1);
         setenv("DM_CORE_LOCK_SECS", "0", 1);

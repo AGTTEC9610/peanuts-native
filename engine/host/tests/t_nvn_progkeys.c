@@ -1,4 +1,4 @@
-// PEANUTS(upstream-candidate): a program's stage keys by its serial (engine/gfx/nvn/nvn_progkeys.h; hle_nvn.c "Programs"). Ori and the Will of the Wisps copies its NVNprogram objects after
+// a program's stage keys by its serial (engine/gfx/nvn/nvn_progkeys.h; hle_nvn.c "Programs"). Ori and the Will of the Wisps copies its NVNprogram objects after
 // nvnProgramSetShaders and draws with the copies: keyed by address a copy found no keys, made them from a control section the game had reused, and 32 vertex shaders
 // got keys no split has (a black picture). This test runs the table's rules over a small table of its own, as hle_nvn.c runs them over its pointer map
 #include <stdio.h>

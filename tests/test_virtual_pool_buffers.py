@@ -233,7 +233,7 @@ class VirtualPoolBuffers(unittest.TestCase):
     def test_nvn_sparse_runs_coalesce_and_clip(self):
         src = HLE_NVN.read_text()
         m = re.search(
-            r'// PEANUTS begin: lock-free sparse pool check.*?// PEANUTS end',
+            r'// lock-free sparse pool check.*?\n\n',   # the block ends at its blank line
             src,
             re.S,
         )

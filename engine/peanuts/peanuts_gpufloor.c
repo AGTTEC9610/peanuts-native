@@ -1,4 +1,4 @@
-// PEANUTS: a GPU clock floor that takes effect on Adreno kernels where the queue's own power constraint never reaches the clock. It shortens the serial chain
+// a GPU clock floor that takes effect on Adreno kernels where the queue's own power constraint never reaches the clock. It shortens the serial chain
 // of a game that waits for the GPU end of the frame it just submitted (Super Mario Odyssey 1.4.1), and holds the clock a dynamic frame rate needs (#113).
 //
 // The clock floor. vka_dev.c sets KGSL_PROP_PWR_CONSTRAINT {PWRLEVEL, highest} on the kernel contexts Turnip made for the device's queue. On the 8 Gen 2's kernel

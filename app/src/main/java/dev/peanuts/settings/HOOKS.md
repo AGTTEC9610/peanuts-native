@@ -1,4 +1,4 @@
-# PEANUTS hooks for the build pipeline, the Companion section and the Mods section
+# Hooks for the build pipeline, the Companion section and the Mods section
 
 One-line additions to upstream files (PEANUTS.md rule 2).
 
