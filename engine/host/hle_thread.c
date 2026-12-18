@@ -81,7 +81,6 @@ typedef struct thr {
     uint64_t nyield, nyield_seen, nbackoff, nbackoff_seen;   // Yields (SleepThread 0/-1/-2) and those the back-off turned into short sleeps, with both counts at the last power report (dm_yield_top)
     uint64_t nspin, nspin_seen, spin_site; const char *spin_mod;   // Spin wait passes (dm_spin_wait; those that yield count in nyield too) and where the last one was
     uint64_t srun_svc, srun_t0, spin_ret;     // Current spin wait: nsvc at its passes, when it began, when the last pass returned
-    uint64_t cpu_seen_us;                     // CPU time (µs) at the last power report (dm_thread_cpu)
     uint64_t yrun_svc, yrun_t0, yrun_sig, yrun_sig2, poll_ret;   // Current run of yields: nsvc of the last yield, when the run began, and the caller's x19–x28 at the last two yields (a run lasts while no other SVC comes between two yields and those registers match one of the last two, thr_yield); when the last yield or short timed-out wait returned (poll_wait_begin)
     uint64_t yrun_t0_y, ychk_ns; int ychk_idle;   // yrun_t0 when thr_yield began the run (not a short timed wait); when yield_others_idle last looked and what it found
     _Atomic uint64_t ypoll_until;   // this thread waits in a run of yields (or a spin gate) until about then: yield_others_idle does not count it as busy
@@ -1084,8 +1083,6 @@ uint32_t svc_thread_main_init(void) {
     return t->handle;
 }
 
-static uint64_t g_main_yield_n, g_main_yield_ns;   // Written only by the guest main thread; the diagnostic line reads it on the same thread
-void dm_main_yield_stats(uint64_t *n, uint64_t *ns) { *n = g_main_yield_n; *ns = g_main_yield_ns; }
 uint32_t dm_guest_work_qos(unsigned *count) {
     uint32_t qos = PLAT_QOS_UNSPECIFIED; unsigned n = 0;
     pthread_mutex_lock(&G);
@@ -1535,7 +1532,6 @@ static void thr_yield(thr_t *me, const uint64_t *regs) {
     me->poll_ret = now_ns();
     atomic_store_explicit(&me->ypoll_until, !moved && me->poll_ret - me->yrun_t0 >= YIELD_IDLE_NS ? me->poll_ret + SPIN_GAP_NS : 0, memory_order_relaxed);
     yield_report(me->poll_ret);
-    if (me->handle == 0x1001) { g_main_yield_ns += me->poll_ret - y0; g_main_yield_n++; }
 }
 // Spin waits (patch_nso.py "Spin waits"): a guest loop that polls memory with no SVC, which the rewriter has made go through a spin gate on every pass after the first. On the Switch
 // such a poll costs nothing while another thread of its core has work (a higher-priority one preempts it); here it takes a host core from the threads doing the work: Paper Mario:
@@ -1601,25 +1597,6 @@ void dm_yield_top(char *out, size_t n) {
     }
     pthread_mutex_unlock(&G);
     if (!o && n) snprintf(out, n, "none");
-}
-// CPU time of the guest threads since the last call, by Switch priority band (<= 44: the main thread's level and above; 45-59; >= 60) and the three busiest threads with their priority.
-// For the power line (hle_nvn.c power_line): it shows which threads a priority-to-QoS mapping would move and how much CPU they use. secs = the window length
-void dm_thread_cpu(char *out, size_t n, double secs) {
-    thr_t *top[3] = {0}; double d[3] = {0}, band[3] = {0};
-    pthread_mutex_lock(&G);
-    for (thr_t *t = g_all; t; t = t->all) {
-        if (!t->mport || t->exited) continue;
-        int64_t cus = plat_thread_cpu_us(t->mport); if (cus < 0) continue;
-        uint64_t us = (uint64_t)cus;
-        double ms = t->cpu_seen_us && us > t->cpu_seen_us ? (us - t->cpu_seen_us) / 1e3 / secs : 0; t->cpu_seen_us = us;   // ms per second; a thread's first report only takes its baseline
-        band[t->prio <= 44 ? 0 : t->prio < 60 ? 1 : 2] += ms;
-        for (int i = 0; i < 3; i++) if (ms > d[i]) { for (int j = 2; j > i; j--) { top[j] = top[j - 1]; d[j] = d[j - 1]; } top[i] = t; d[i] = ms; break; }
-    }
-    size_t o = (size_t)snprintf(out, n, "by guest priority ≤44 %.0f / 45–59 %.0f / ≥60 %.0f ms/s; top: ", band[0], band[1], band[2]); char nb[32];
-    for (int i = 0; i < 3 && top[i] && o < n; i++)
-        o += (size_t)snprintf(out + o, n - o, "%s%#x '%s' priority %d %.0f ms/s%s", i ? ", " : "", top[i]->handle, thr_name(top[i], nb, sizeof nb), top[i]->prio, d[i], top[i]->host_owned ? " (host-created)" : "");
-    if (!top[0] && o < n) snprintf(out + o, n - o, "none");
-    pthread_mutex_unlock(&G);
 }
 // Sleep until dl (host monotonic ns) on time: macOS nanosleep / mach_wait_until carry timer slack; measured, 33 ms sleeps take about 36.4 ms, 5 ms take 6.1 ms, 1 ms take 1.26 ms (the same at any QoS).
 // Metroid Dread's sound thread sleeps "33 ms minus this round's work" (main+0xf95b0), and on the host its period became 36.9 ms; cutscenes render a frame whenever the audio play position that thread updates moves, so they ran at about 27 fps (30 on the Switch).

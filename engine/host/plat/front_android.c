@@ -13,7 +13,6 @@ void front_run(void (*guest)(void)) {
     guest();
 }
 void *front_metal_layer(void) { return NULL; }
-int front_screen_max_fps(void) { return 0; }
 int front_screen_variable_refresh(void) { return 0; }
 void front_screen_match(int fps) { (void)fps; }
 void front_progress(const char *title, long done, long total) { (void)done; (void)total; if (title) { static _Atomic int once; if (!atomic_exchange(&once, 1)) LOG("[RED] front end: no progress screen on Android yet (%s)", title); } }

@@ -113,7 +113,6 @@ PLAT_FN void plat_thread_resume(plat_thread_t t);
 PLAT_FN void plat_thread_stack(uint64_t *top, uint64_t *size);   // this thread's stack: its highest address and its size
 PLAT_FN int plat_thread_run_state(plat_thread_t t);
 PLAT_FN int64_t plat_thread_cpu_us(plat_thread_t t);
-PLAT_FN int64_t plat_thread_self_system_ns(void);   // this thread's system CPU time
 // Every thread of the process; the list is released with plat_threads_release (Apple's ports are counted references)
 PLAT_FN int plat_threads(plat_thread_t **list, unsigned *n);
 PLAT_FN void plat_threads_release(plat_thread_t *list, unsigned n);

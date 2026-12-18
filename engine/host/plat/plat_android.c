@@ -329,10 +329,6 @@ int64_t plat_thread_cpu_us(plat_thread_t t) {   // the thread's CPU-time clock: 
     if (clock_gettime(c, &ts)) return -1;
     return (int64_t)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
 }
-int64_t plat_thread_self_system_ns(void) {
-    struct rusage ru; if (getrusage(RUSAGE_THREAD, &ru)) return 0;
-    return (int64_t)ru.ru_stime.tv_sec * 1000000000ll + (int64_t)ru.ru_stime.tv_usec * 1000ll;
-}
 int plat_threads(plat_thread_t **list, unsigned *n) {
     DIR *d = opendir("/proc/self/task"); if (!d) return -1;
     unsigned cap = 64, k = 0; plat_thread_t *l = malloc(cap * sizeof *l);

@@ -150,7 +150,7 @@ Each stub logs once and then fails, or reports "nothing to do":
 - **Front end.** `front_android.c`: `front_run` runs the guest on the calling thread; the window goes from the launcher straight to the replay (`nxhost_set_window`). There is no progress screen. Text input: see [The software keyboard](#the-software-keyboard).
 - **Audio and movies.** Implemented ([Audio, video and input on Android](#audio-video-and-input-on-android)); the microphone and AV1 are absent, as on every platform.
 - **Memory aliases.** `plat_mem_alias` has no writable alias of guest pages, so cheats write data only and the probe write watch unprotects the page instead. NVN virtual pools are kept in the page table only.
-- **Diagnostics.** The power line, the frame-step CPU-share reading and the present thread's time-constraint policy are off.
+- **Diagnostics.** The power line and the frame-step CPU-share reading are Apple only and not in the Android host; the present thread joins the ADPF session in place of a time-constraint policy.
 - **Input, motion and haptics.** Implemented in the host. The launcher forwards gamepads, touch, motion and the lifecycle, and draws the on-screen controls (`TouchControls.java`: its own layout in dp through `nxhost_touch_controls_set`, the host's hit tests and state; shown without a gamepad, a top-centre button to hide them, held for opacity / size / vibration). It installs no rumble callback.
 
 ## The software keyboard

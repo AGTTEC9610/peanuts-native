@@ -406,14 +406,12 @@ static int vsync_tick(vsync_event_t *v) {   // 0: the event is gone and this thr
     LOG("vi: vsync event %p destroyed by the game, its thread ends", v->ev);
     return 0;
 }
-__attribute__((weak)) int gpb_link_wait_vsync(uint64_t *seen, uint64_t timeout_ns) { (void)seen; (void)timeout_ns; return 0; }   // the Vulkan replay has no display link: this default runs
 static void *vsync_thread(void *arg) {
     vsync_event_t *v = arg;
     dm_host_helper_qos(PLAT_QOS_USER_INTERACTIVE);   // the game paces frames on this event
     const char *e = getenv("DM_VSYNC_HZ"); double hz = e ? atof(e) : 60.0; if (hz <= 0) hz = 60.0;
-    uint64_t period = (uint64_t)(1e9 / hz), next = now_ns() + period, seen = 0;
+    uint64_t period = (uint64_t)(1e9 / hz), next = now_ns() + period;
     for (;;) {
-        if (!e && gpb_link_wait_vsync(&seen, 2 * period)) { if (!vsync_tick(v)) break; next = now_ns() + period; continue; }
         uint64_t t = now_ns(); if (next > t) { struct timespec ts = {(time_t)((next - t) / 1000000000ull), (long)((next - t) % 1000000000ull)}; nanosleep(&ts, NULL); }
         if (!vsync_tick(v)) break;
         // PEANUTS: DM_VK_PACE_PANEL: without DM_VSYNC_HZ the event ticks in the panel's measured refreshes like the acquire pacer (vka_present.c), so a game that

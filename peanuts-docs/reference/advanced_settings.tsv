@@ -259,7 +259,6 @@ DM_ROMFS_SUBST	developer	Diagnostics			text			both
 DM_ROMFS_ZSTD_CHECK	developer	Diagnostics			text			both						
 DM_ROOT	developer	Diagnostics			text			both						
 DM_RT	developer	Diagnostics			text			both						
-DM_RT_COMP	developer	Game			text			both						
 DM_RT_VALUES	developer	Diagnostics			text			both						
 DM_RUMBLE	advanced	Input	Rumble		toggle			game		Settings > Rumble				
 DM_RUMBLE_GAIN	developer	Input			text			both						

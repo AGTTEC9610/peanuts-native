@@ -257,7 +257,6 @@ DM_ROMFS_SUBST	diagnostic	`<path>=<donor path> ...` RomFS files served by anothe
 DM_ROMFS_ZSTD_CHECK	diagnostic	`0` turns off the check of a RomFS file's zstd frames when it is read (`hle_fs.c img_serve`; on by default)
 DM_ROOT	path	Workspace root (default `~/dm-work`): the host's and tools' default paths (RomFS, temporary storage, shader libraries under `build/cache/metal_shader_cache`, probe dumps) are under it
 DM_RT	diagnostic	`0` leaves the thread that acquires the window on its QoS only, with no Mach time-constraint policy declaring the frame deadline (on by default; for power A/B)
-DM_RT_COMP	switch	`=<ms>` fixes the computation the present thread's time-constraint policy declares; default `auto` re-declares it every 120 frames from that thread's per-frame CPU time (p90 and peak)
 DM_RT_VALUES	diagnostic	`1` logs every integer a companion module publishes when it changes (`engine/peanuts/rt/mods/mod_module_host.cpp`: "DSMod module value <name> = <n>", at most 3000 lines a run); default: only names ending in `_failures`, `_hidden`, `_supported`, `_request` or `_version`, 300 lines [PEANUTS]
 DM_RUMBLE	player	`0` turns game rumble off (on by default); launcher setting
 DM_RUMBLE_GAIN	player	`=0..3` scales the rumble strength (default 1, `0` is silent); launcher setting

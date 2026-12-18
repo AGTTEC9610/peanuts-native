@@ -5,7 +5,6 @@
 #include <stdint.h>
 #include <stddef.h>
 
-void gpb_init(void);
 void gpb_set_depth_zero(int on);          // NVN depth mode: 1 = near is 0 (D3D / Vulkan), 0 = near is -w (GL, NVN's default); picks the shaders' depth convention in the pipeline key (vka_draw.c gl_depth)
 void gpb_set_origin_lower_left(int on);   // NVN window origin: 1 = lower left (GL, NVN's default), 0 = upper left (D3D / Vulkan); lower left flips the viewport (vka_draw.c)
 void gpb_set_queue_origin_lower_left(int on); // Raster flip captured at NVN queue creation; selected under the submit lock.
@@ -25,16 +24,6 @@ int nvn_shader_code_readable(uint64_t a, uint64_t n);   // hle_nvn.c: [a, a+n) l
 void gpb_alias_drop_pool(const void *pool);
 int gpb_addr(uint64_t addr, uint64_t len, void **buf, uint64_t *off);   // 1 on success; buf is the VkBuffer that holds the range, off the offset in it
 
-typedef struct {
-    uint32_t pso, cps, shaders, dss;
-    uint32_t view_nonnull, view_slots, live_tex, sview_nonnull;
-    uint32_t pools;
-    uint64_t pool_adds;
-    uint32_t c1_bufs; uint64_t c1_alloc, c1_data;   // Shader c1 constant segment: buffer count (4 MiB blocks + dedicated 64 KiB), allocated bytes, actual bytes
-} gpb_res_count;
-void gpb_res_counts(uint32_t tick, const char *why);   // Print one line of resource counts (the host calls it per tick / event, see dm_res_report_register in dm.h)
-void gpb_res_snapshot(gpb_res_count *out);
-
 // One submit: begin -> several operations -> commit (returns the fence value at which this submit completes)
 void gpb_prepare(void);                                // the first submission's prepare step (prewarm, pipeline prebuild): no GPU work, called outside the graphics gate
 void nvn_note_recorded_cmd_sync(void);                // recorded by the title or decoded from a capture
@@ -42,9 +31,6 @@ int nvn_recorded_cmd_sync(void);                      // an NVN list has recorde
 void gpb_sub_begin(void);
 void gpb_queue_activate(uint64_t serial);              // submit lock held: restore this queue's persistent GPU state
 void gpb_queue_forget(uint64_t serial);                // finalize: discard its state, including guest object pointers
-void gpb_sub_copy(uint64_t src, uint64_t dst, uint64_t n);               // Buffer copy in GPU ordering
-void gpb_sub_event(volatile uint32_t *val, uint32_t mode, uint32_t v);   // Write the event value after completion (0 write / 1 add)
-void gpb_sub_counter(uint64_t addr, uint32_t type);                       // Write the counter record after completion
 uint64_t gpb_sub_commit(void);
 
 uint64_t gpb_last_fence(void);                       // Fence value of the most recent submit (0 = never submitted)
@@ -55,5 +41,4 @@ int gpb_wait(uint64_t fence, uint64_t timeout_ns);   // Returns 1 when the GPU h
 int gpb_wait_acq(uint64_t fence, uint64_t timeout_ns);   // the same for a sync WindowAcquireTexture handed out (its own line in the wait ledger, DM_NVN_WAITS)
 void gpb_finish(void);                               // Wait for all submitted commands to complete
 void gpb_drain(void);                                // Wait for all commands on the queue (including presents) to complete: submit an empty command buffer and wait for it
-void gpb_xv_window_tex(uint64_t serial);   // Register a window (swapchain) texture: the cross-submit validity ledger never collects it
 void gpb_present_wait(uint64_t ticket);   // as in nvn_obj.h: wait until that present has been handed to the GPU

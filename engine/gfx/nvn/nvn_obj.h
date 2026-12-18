@@ -213,13 +213,11 @@ typedef struct { int32_t on; } p_rast_discard;
 
 // Entry point of the replay layer (vka_worker.c): replays a set of command handles into the current submission
 void gpb_exec(const uint8_t *handle);
-void gpb_sub_fill(uint64_t dst, uint64_t n, uint32_t value);   // in-order buffer fill within the submission (OP_CLEAR_BUF)
 void gpb_exec_rest(const uint64_t *handles, int n);   // Tells which handles in this submission still follow the current handle (used by the pass lookahead across handles)
 // Present: draw the game's window texture to the Android window's swapchain (vka_present.c; only counts when there is no window)
 uint64_t gpb_present(const tex_t *t, double period_s, const int crop[4]);   // Enqueue a present and return the ticket immediately; period_s: minimum time this image is displayed (= present period, 0 = unlimited)
 void gpb_present_wait(uint64_t ticket);                    // Wait until the present with this ticket has been processed (handed to the present thread's GPU queue)
 void gpb_present_flush(void);                              // Wait until all enqueued presents have been processed
-void gpb_present_test_stall(uint64_t ns);                  // Unit test: extra pause in ns before each present on the present thread
 int gpb_display_hz(void);                                   // Maximum refresh rate of the screen (Hz) when there is a window, 0 without a window
 void gpb_set_tex_pool_n(int n);                            // Texture descriptor pool capacity: texture IDs outside the pool are treated as 'empty slots' (read 0)
 // Timing instrumentation: submissions are tagged with the frame number; GPU time = the busy time between the timestamps of all of that frame's submissions (vka_exec.c gpu_slot_done), readable only after all complete (otherwise −1)
@@ -227,20 +225,11 @@ void gpb_set_frame(uint64_t f);
 double gpb_gpu_ms(uint64_t f);
 void gpb_sub_index(const uint64_t *h, int n);   // Start of submission: build the store lookahead index in replay order (a no-op in the Vulkan replay)
 void xv_test_counts(int *dc, int *viol);
-int gpb_gpu_span(uint64_t f, uint64_t *t0, uint64_t *t1);   // The frame's earliest GPU start / latest GPU end on the host clock (ns); returns 0 if not all complete or there is no GPU time (the Vulkan replay always: its GPU ticks are not on the host clock)
 void gpb_stats(uint64_t *passes, uint64_t *draws);
 uint64_t gpb_drawable_ns_take(void);   // Take and zero: cumulative ns spent waiting for vkAcquireNextImageKHR in present
 int gpb_has_window(void);
 int gpb_fps_target(void);                                   // target frame rate 30 / 60 (power-saving mode, DM_FPS, the game itself asking for 30)
-int gpb_warm_wait(int timeout_ms);
-int gpb_link_active(void);   // the gpb_link_* calls: the Vulkan replay has no display link, and they return 0 (vka_present.c)
-int gpb_link_wait_tick(int vsyncs, uint64_t timeout_ns);   // vsyncs = the game's present interval
-int gpb_link_wait_ticks(int ticks, uint64_t timeout_ns);   // the same in the display link's own ticks
-int gpb_link_rate(void);   // the display link's rate: 120, 60 or 30 Hz
 double gpb_presented_time(uint64_t n);
-int gpb_link_tick(uint64_t n, double *target, double *lead_ms, int *ticks, double *gap_ms);   // the display-link tick that took the n-th present (0 = none: no display link, or not taken yet)
-int gpb_link_stalled(void);   // the display link is silent (background, occluded window, a stall) and queued frames are dropped instead of shown
-int gpb_snap_on(void); uint64_t gpb_snap_acquire_wait(void);   // present snapshots (DM_PRESENT_SNAP): on, and acquire's wait for ring capacity (returns ns spent pacing)
    // Actual presentation time (seconds) of the n-th present (counted from 1); 0 = not ready, −1 = dropped
 // Texture release (at Finalize)
 void gpb_tex_init(const tex_t *t);      // TextureInitialize: the serial belongs to a live texture object until gpb_tex_release
@@ -253,7 +242,6 @@ void gpb_create_stats(uint64_t *lib, uint64_t *pso);   // Cumulative: number of 
 void gpb_read_texels(const tex_t *t, unsigned level, unsigned layer0, const NVNcopyRegion *r, uint8_t *dst, size_t row, size_t img);
 // Descriptor pool registration (texture ID / sampler ID → object snapshot), program release
 void gpb_reg_tex(int id, const tex_t *t, const view_t *v);
-void gpb_reg_tex_gone(int id);   // the ID stays registered, its memory pool finalized (a captured registry entry, as the live run left it)
 void gpb_reg_image(int id, const tex_t *t, const view_t *v);   // RegisterImage declares image use even when the builder omitted IMAGE
 // textures written by WriteTexels (recorded by serial): the replay layer treats them like packaged textures, uploaded from guest memory and re-uploaded on dirty pages
 void gpb_tex_cpu_written(const tex_t *t);
