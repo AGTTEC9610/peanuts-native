@@ -43,7 +43,6 @@ static int observed_mutex_lock(pthread_mutex_t *mutex);
 uint64_t g_t0_ns;
 _Atomic uint64_t dm_present_ns;
 module_t *g_mod; int g_nmod;
-void *front_metal_layer(void) { return NULL; }
 module_t *module_of(const void *p) { (void)p; return NULL; }
 void svc_thread_dump(void) {}
 int dm_guest_as_contains(uintptr_t address) { (void)address; return 0; }

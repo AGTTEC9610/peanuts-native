@@ -26,6 +26,7 @@
 #define RES_PATH_EXISTS    0x402u      // fs module 2, description 2
 #define RES_MOUNT_NAME_EXISTS 0x7802u  // fs module 2, description 60 (ResultMountNameAlreadyExists)
 #define RES_TARGET_NOT_FOUND 0x7D402u   // fs module 2, description 1002
+#define RES_INVALID_MOUNT_NAME 0x2F6202u   // fs module 2, description 6065 (ResultInvalidMountName)
 enum { MODE_READ = 1, MODE_WRITE = 2, MODE_APPEND = 4 };
 enum { ENT_DIR = 0, ENT_FILE = 1 };
 enum { DIRMODE_DIR = 1, DIRMODE_FILE = 2 };
@@ -129,7 +130,7 @@ static int save_txn_from_path(const char *hp) {
     }
     return best;
 }
-// The default weak implementation only logs (Mac); the iOS front end provides a strong implementation of the same name that shows a native alert. Called on the game thread, the front end switches to the main thread itself
+// The default weak implementation only logs; a front end that shows the player a notice defines a strong one of the same name (front.h). Called on the game thread, the front end switches to the main thread itself
 __attribute__((weak)) void front_save_failed(int err) { LOG("front_save_failed(errno=%d): no front end attached (default weak implementation)", err); }
 // DM_FSLOG=<file>: each ReadFile logs one TSV line "seconds since boot\tguest path\toffset\tlength\tguest buffer address" (which bytes boot read, for offline reverse lookup against the manifest)
 static FILE *g_fslog; static char *g_fdpath[4096]; static pthread_mutex_t g_fslog_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -321,7 +322,7 @@ static int rom_overlay_path(const mount_t *m, const char *rest, char *out, size_
 // A path on an image mount: returns 1 with the mount in *mi and the entry in *k (-1 with errno set when there is none); 0 for a path on any other mount, or one an overlay folder (DM_ROMFS_OVERLAY) has, which then opens as a host file
 // img_path_ref acquires an image slot reference and returns (si, gen) so callers can use g_imgs[si].img safely after releasing PATH_LOCK()
 static int img_path_ex(const char *p, int *mi, int64_t *k, int hold_ref, int *si_out, uint16_t *gen_out) {
-    PATH_LOCK(); char fwd[1024]; p = fwd_slashes(p, fwd, sizeof fwd); const char *c = p ? strchr(p, ':') : NULL; if (!c) return 0;
+    PATH_LOCK(); char fwd[1024]; p = fwd_slashes(p, fwd, sizeof fwd); const char *c = p ? strchr(p, ':') : NULL; if (!c || c == p) return 0;   // no mount name: an entry an Unmount freed has the empty name
     size_t ln = c - p;
     for (int i = 0; i < g_nmnt; i++) {
         if (strlen(g_mnt[i].name) != ln || strncmp(g_mnt[i].name, p, ln)) continue;
@@ -351,6 +352,7 @@ static int img_path_ref(const char *p, int *mi, int64_t *k, int *si, uint16_t *g
 // rom: the game's own RomFS (nn::fs::MountRom, under whatever name the game gives it: "rom", Trinity's "data", ...): the mods' folders (DM_ROMFS_OVERLAY) attach to it
 // rom 2 is the SD card (h_fs_MountSdCard): the mods' SD card folders (DM_SDCARD_OVERLAY) attach to it the same way
 static Result mount_rom_ex(const char *name, const char *dir, int ro, int txn, int soft, int rom, int scratch) {
+    if (!name || !*name) return RES_INVALID_MOUNT_NAME;   // an empty name would match an entry an Unmount freed
     pthread_once(&g_txn_lock_once, txn_locks_init);
     PATH_LOCK(); pthread_mutex_lock(&g_lock);
     for (int i = 0; i < g_nmnt; i++)
@@ -560,7 +562,7 @@ static int path_component(char *parent, size_t n, const char *name, int create, 
     if (len + k + 2 > n) { errno = ENAMETOOLONG; return 0; }
     parent[len] = '/'; memcpy(parent + len + 1, physical, k + 1); return 1;
 }
-static int root_path(const char *root, const char *rest, char *out, size_t n) {
+static int root_path(const char *root, const char *rest, char *out, size_t n, int ro) {   // ro: the folder never changes, so its name index may be used
     strlcpy(out, root, n);
     while (*rest) {
         while (*rest == '/') rest++;
@@ -570,7 +572,7 @@ static int root_path(const char *root, const char *rest, char *out, size_t n) {
         if (k >= sizeof part) { errno = ENAMETOOLONG; return 0; }
         memcpy(part, rest, k); part[k] = 0;
         if (!strcmp(part, "..")) { errno = ENOENT; return 0; }
-        if (strcmp(part, ".") && !path_component(out, n, part, 0, 1)) return 0;   // overlay roots are all RomFS, read-only
+        if (strcmp(part, ".") && !path_component(out, n, part, 0, ro)) return 0;
         rest = end;
     }
     return 1;
@@ -585,17 +587,17 @@ static int rom_overlay_path(const mount_t *m, const char *rest, char *out, size_
         if (!alt_roots) die("rom overlay path allocation failed");
         for (char *root = strtok_r(alt_roots, ":", &alt_save); root; root = strtok_r(NULL, ":", &alt_save)) {
             char candidate[1024];
-            if (root_path(root, alt, candidate, sizeof candidate) && !access(candidate, F_OK)) { strlcpy(out, candidate, n); free(alt_roots); free(roots); return 1; }
+            if (root_path(root, alt, candidate, sizeof candidate, 1) && !access(candidate, F_OK)) { strlcpy(out, candidate, n); free(alt_roots); free(roots); return 1; }
         }
         free(alt_roots);
     }
     for (char *root = strtok_r(roots, ":", &save); root; root = strtok_r(NULL, ":", &save)) {
         char candidate[1024];
-        if (root_path(root, rest, candidate, sizeof candidate) && !access(candidate, F_OK)) {
+        if (root_path(root, rest, candidate, sizeof candidate, 1) && !access(candidate, F_OK)) {
             strlcpy(out, candidate, n); free(roots); return 1;
         }
     }
-    int found = !m->img && root_path(m->dir, rest, out, n) && !access(out, F_OK);   // an image base is looked up by img_path
+    int found = !m->img && root_path(m->dir, rest, out, n, m->ro) && !access(out, F_OK);   // an image base is looked up by img_path
     free(roots);
     if (found) return 1;
     errno = ENOENT; return 0;
@@ -625,7 +627,7 @@ static int norm_rest(const char *rest, char *out, size_t n) {
 // create only allows the last component to not exist yet; intermediate directories still need an exact match.
 static int host_path_ex(const char *p, char *out, size_t n, int *ro, int create) {
     char fwd[1024]; p = fwd_slashes(p, fwd, sizeof fwd); const char *c = strchr(p, ':');
-    if (!c) { errno = ENOENT; return 0; }
+    if (!c || c == p) { errno = ENOENT; return 0; }   // no mount name: an entry an Unmount freed has the empty name
     size_t ln = c - p;
     for (int i = 0; i < g_nmnt; i++) {
         if (strlen(g_mnt[i].name) != ln || strncmp(g_mnt[i].name, p, ln)) continue;
@@ -855,7 +857,7 @@ HLE_FORCE("_ZN2nn2fs15MountSystemDataEPKcNS_3ncm12SystemDataIdEPvm", "fsp-srv; s
 // IsMounted: the original SDK checks its own mount table, which stays empty because the host takes over mounting. Engage (IL2CPP) uses it to check whether "rom:" is mounted before opening a file; a "no" fails with an invalid-parameter error (0x57) and global-metadata.dat cannot be opened
 HLE_FORCE("_ZN2nn2fs9IsMountedEPKc", "fsp-srv; looks up the host mount table", int, h_fs_IsMounted, const char *name) {   // bool in w0: 1 / 0
     PATH_LOCK();
-    for (int i = 0; name && i < g_nmnt; i++) if (!strcmp(g_mnt[i].name, name)) return 1;
+    for (int i = 0; name && *name && i < g_nmnt; i++) if (!strcmp(g_mnt[i].name, name)) return 1;
     return 0;
 }
 // IsPathMounted / GetPathLengthMax: the SDK's C library (nnmusl) checks every path with them before it calls nn::fs (sdk+0x8ef50, under open / stat / opendir), and the original SDK answers from
@@ -864,7 +866,7 @@ HLE_FORCE("_ZN2nn2fs9IsMountedEPKc", "fsp-srv; looks up the host mount table", i
 HLE_FORCE("_ZN2nn2fs13IsPathMountedEPKc", "fsp-srv; looks up the host mount table", int, h_fs_IsPathMounted, const char *path) {   // bool in w0: 1 / 0
     const char *c = path ? strchr(path, ':') : NULL;
     PATH_LOCK();
-    for (int i = 0; c && i < g_nmnt; i++) if (strlen(g_mnt[i].name) == (size_t)(c - path) && !strncmp(g_mnt[i].name, path, c - path)) return 1;
+    for (int i = 0; c && c != path && i < g_nmnt; i++) if (strlen(g_mnt[i].name) == (size_t)(c - path) && !strncmp(g_mnt[i].name, path, c - path)) return 1;
     if (g_flag.fs) LOG("fs path not mounted: %s", path ? path : "(null)");
     return 0;
 }
@@ -1172,6 +1174,7 @@ static Result commit_mount_locked(int i, int *notify_error) {
     return r;
 }
 HLE_FORCE("_ZN2nn2fs6CommitEPKc", "fsp-srv; transactional save: the whole work directory tree is cloned, then swapped atomically with the committed directory (renamex_np RENAME_SWAP)", Result, h_fs_Commit, const char *name) { dm_thread_service_request();
+    if (!name || !*name) return RES_INVALID_MOUNT_NAME;   // an empty name would match an entry an Unmount freed
     dm_thread_save_request();   // #299
     PATH_LOCK(); pthread_mutex_lock(&g_lock);
     int i = 0; while (i < g_nmnt && strcmp(g_mnt[i].name, name)) i++;
@@ -1194,7 +1197,7 @@ HLE_FORCE("_ZN2nn2fs6CommitEPKPKci", "fsp-srv; commit a validated mount list sha
     PATH_LOCK(); pthread_mutex_lock(&g_lock);
     int target = -1, notify_error = 0; Result r = RES_FAIL;
     for (int k = 0; k < count; k++) {
-        if (!names[k] || strnlen(names[k], sizeof g_mnt[0].name) == sizeof g_mnt[0].name) goto out;
+        if (!names[k] || !*names[k] || strnlen(names[k], sizeof g_mnt[0].name) == sizeof g_mnt[0].name) goto out;
         int i = 0; while (i < g_nmnt && strcmp(g_mnt[i].name, names[k])) i++;
         if (i == g_nmnt || g_mnt[i].ro) goto out;
         if (!g_mnt[i].commit[0]) continue;
@@ -1675,18 +1678,6 @@ static int labels_on(void) {
     return on;
 }
 static __thread int g_labels_busy;
-// An anonymous file for the patched archive: a memfd on Linux and Android; elsewhere (the Mac host has no memfd_create) an unlinked temporary file
-static int lb_anon_fd(void) {
-#ifdef __linux__
-    return memfd_create("xbox-labels", MFD_CLOEXEC);
-#else
-    const char *td = getenv("TMPDIR"); char t[1024];
-    if (snprintf(t, sizeof t, "%s/xbox-labels-XXXXXX", td && *td ? td : "/tmp") >= (int)sizeof t) return -1;
-    int fd = mkstemp(t); if (fd < 0) return -1;
-    unlink(t); fcntl(fd, F_SETFD, FD_CLOEXEC);
-    return fd;
-#endif
-}
 static int labels_open(const char *path, int mode) {
     if (g_labels_busy || !labels_on() || (mode & (MODE_WRITE | MODE_APPEND))) return -1;
     size_t pl = strlen(path); if (pl < 9 || strcmp(path + pl - 9, ".bfarc.zs") || !strstr(path, "/Font/")) return -1;   // content:/Font/Font.Nin_Ounce_NVN2.bfarc.zs
@@ -1708,7 +1699,7 @@ static int labels_open(const char *path, int mode) {
         size_t len = dn - b * 131072 < 131072 ? dn - b * 131072 : 131072; uint32_t hd = (uint32_t)(len << 3) | (b + 1 == nb ? 1u : 0u);
         o[w++] = (uint8_t)hd; o[w++] = (uint8_t)(hd >> 8); o[w++] = (uint8_t)(hd >> 16); memcpy(o + w, a + b * 131072, len); w += len;
     }
-    fd = lb_anon_fd();
+    fd = memfd_create("xbox-labels", MFD_CLOEXEC);   // an anonymous file for the patched archive
     if (fd < 0 || fd >= (int)sizeof g_fmode) { if (fd >= 0) close(fd); fd = -1; goto out; }
     for (size_t put = 0; put < w;) { ssize_t k = write(fd, o + put, w - put); if (k <= 0) { close(fd); fd = -1; goto out; } put += (size_t)k; }
     LOG("Xbox button labels: %s served with %s swapped in %d font(s)", path, labels_on() == 2 ? "X/Y" : "A/B and X/Y", nf);
@@ -1838,7 +1829,7 @@ static void dir_snapshot(dirh_t *h, const mount_t *m, const char *rest) {
     char *save = NULL;
     for (char *root = strtok_r(roots, ":", &save); root && nr < 65; root = strtok_r(NULL, ":", &save)) all[nr++] = root;
     for (int ri = nr - 1; ri >= 0; ri--) {
-        if (!root_path(all[ri], rest, parent, 1024)) continue;
+        if (!root_path(all[ri], rest, parent, 1024, ri ? 1 : m->ro)) continue;
         DIR *x = opendir(parent); if (!x) continue;   // an image base is no folder: its names are added below
         struct dirent *e;
         while ((e = readdir(x))) {

@@ -1,5 +1,5 @@
 // nn::vi (display layer): on a real device, the vi service is used to open the display, create a layer and get the native window handle; the handle is passed to NVN's window builder.
-// Host: returns host static objects; when hooking up Metal, the native window corresponds to the front end's CAMetalLayer (front_metal_layer()).
+// Host: returns host static objects; the real window is the launcher's Surface, which reaches the Vulkan replay through nxhost_set_window.
 #include "../host/hle.h"
 #include <stdatomic.h>
 

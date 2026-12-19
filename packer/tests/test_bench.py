@@ -77,7 +77,7 @@ pathlib.Path('paths.json').write_text(json.dumps(paths))
                 variant = 'base:host=variant/host,patched=variant/patched_v0,msl=variant/msl,shmap=variant/shmap.tsv'
                 for extra in (['--variant', variant + ',pso=variant/pso'], ['--variant', variant, '--pso-archive', 'variant/pso'],
                               ['--variant', variant + ',pso=off'], ['--variant', variant, '--pso-archive', 'off']):
-                    with mock.patch.object(sys, 'argv', ['bench.py', build.name, '--out', 'relative-results', '--runs', '1', '--no-hud'] + extra), \
+                    with mock.patch.object(sys, 'argv', ['bench.py', build.name, '--out', 'relative-results', '--runs', '1'] + extra), \
                          mock.patch.object(bench, 'routes', return_value={'test': route}), contextlib.redirect_stdout(io.StringIO()):
                         with self.assertRaises(SystemExit) as ex: bench.main()
                     self.assertEqual(ex.exception.code, 0, (root / 'relative-results/base-1/log.txt').read_text())
@@ -93,7 +93,7 @@ pathlib.Path('paths.json').write_text(json.dumps(paths))
         with tempfile.TemporaryDirectory() as d:
             root = Path(d); build = root / 'build'; (build / 'patched_v0').mkdir(parents=True); (build / 'extract/v0/RomFS').mkdir(parents=True)
             save = root / 'source-save'; save.mkdir(); lock = root / 'bench.lock'
-            a = argparse.Namespace(save=save, pso_archive=None, fps=None, scale=None, env=[], no_hud=True, shots=None)
+            a = argparse.Namespace(save=save, pso_archive=None, fps=None, scale=None, env=[], shots=None)
             with self.assertRaises(FileNotFoundError):
                 bench.run_one(a, '01007EF00011E000', build, {'host': str(root / 'missing-host')}, {'keys': '0:A', 'from': 0, 'secs': 1}, root / 'out', lock)
             self.assertFalse(lock.exists(), 'a failed launch must not block the next benchmark')

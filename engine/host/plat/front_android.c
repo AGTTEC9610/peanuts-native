@@ -6,16 +6,11 @@
 #include "../android/input_android.h"
 #include "../../gfx/vk_android/vk_android.h"   // prepare cold pipelines before guest entry
 #include <malloc.h>
-#include <stdatomic.h>
 void front_run(void (*guest)(void)) {
     vka_pso_prepare_launch();   // startup waits for the cold pipeline build when a seed ships
     LOG("front end: the guest runs on this thread; presents go to the launcher's window (nxhost_set_window)");
     guest();
 }
-void *front_metal_layer(void) { return NULL; }
-int front_screen_variable_refresh(void) { return 0; }
-void front_screen_match(int fps) { (void)fps; }
-void front_progress(const char *title, long done, long total) { (void)done; (void)total; if (title) { static _Atomic int once; if (!atomic_exchange(&once, 1)) LOG("[RED] front end: no progress screen on Android yet (%s)", title); } }
 // Software keyboard input box (front.h): the launcher's dialog over the game (input_android.c, GameActivity's TextInput); the calling guest thread waits for it.
 // Without the launcher's callback: -1, the caller's no-window path (cancel)
 extern int g_swkbd_min_chars;   // hle_swkbd.c: this input's minimum length from ShowKeyboardArg (the applet keeps OK disabled until the text is long enough)

@@ -448,7 +448,7 @@ class Regress(unittest.TestCase):
             (save / 'data').write_bytes(b'original')
             prof = root / 'profile'; prof.mkdir(); (prof / 'game.tsv').write_text('depth_mode\tgl\n')
             art = {'host_key': 'host', 'modules_key': 'modules', 'manifest': {'key': 'chain'}, 'profile': prof}
-            a = NS(env=[], tools_fp='tools', no_hud=False, runs=1, prebuild_limit=100, prebuild_hang=10)
+            a = NS(env=[], tools_fp='tools', runs=1, prebuild_limit=100, prebuild_hang=10)
             route = {'save': 'run', 'keys': '', 'secs': 90, 'quick': 60, 'shots': [40]}
             with patch.object(regress, 'save_source', return_value=save):
                 original = regress.smoke_context(NS(), art, route, a, {})
