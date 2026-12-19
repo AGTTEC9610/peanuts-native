@@ -70,7 +70,7 @@ if(EXISTS "${NX_COOP_VENDOR_DIR}/coop.h")
 else()
   message(STATUS "co-op module not found at ${NX_COOP_VENDOR_DIR}: local wireless stays offline (NX_COOP_VENDOR=0)")
 endif()
-# Audio (AAudio, in hle_audio.c), AAC and H.264 (AMediaCodec), input, motion, rumble and the JNI bindings: engine/host/android
+# Audio (AAudio, in hle_audio.c), AAC and H.264 (AMediaCodec), input, motion and rumble: engine/host/android
 file(GLOB HOST_ANDROID_C CONFIGURE_DEPENDS ${HOST}/android/*.c)
 list(APPEND HOST_C ${HOST_ANDROID_C})
 list(APPEND HOST_C ${ROOT}/engine/peanuts/peanuts.c)   # the companion's reader (PEANUTS.md)

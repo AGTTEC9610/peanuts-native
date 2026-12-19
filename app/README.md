@@ -229,7 +229,7 @@ What would help first: a Readiness check report (Copy report) from a Mali phone,
 
 ### The host's launcher interface
 
-The launcher's JNI shim (`app/src/main/cpp/nxlaunch.c`) includes the host's own headers, [`engine/host/android/input_android.h`](../engine/host/android/input_android.h) and [`engine/gfx/vk_android/vk_android.h`](../engine/gfx/vk_android/vk_android.h), and declares every entry point weak: the signatures cannot drift apart, and a host without one still loads (the call does nothing; the log says `[nxlaunch] hooks: window …, input …, lifecycle …`). `GameActivity` and `SelftestActivity` call them through `Native`. The game runs in the process `:game`, so its window, input and lifecycle calls reach that process's `libnxhost.so`. `libnxhost.so`'s `JNI_OnLoad` looks for the optional Kotlin class `dev.nxnative.NxHost` ([PORTING.md](../peanuts-docs/development/android/PORTING.md#launcher-interface)); this launcher has none, so it binds nothing and returns normally.
+The launcher's JNI shim (`app/src/main/cpp/nxlaunch.c`) includes the host's own headers, [`engine/host/android/input_android.h`](../engine/host/android/input_android.h) and [`engine/gfx/vk_android/vk_android.h`](../engine/gfx/vk_android/vk_android.h), and declares every entry point weak: the signatures cannot drift apart, and a host without one still loads (the call does nothing; the log says `[nxlaunch] hooks: window …, input …, lifecycle …`). `GameActivity` and `SelftestActivity` call them through `Native`. The game runs in the process `:game`, so its window, input and lifecycle calls reach that process's `libnxhost.so`.
 
 | Function | Called |
 |---|---|
