@@ -114,6 +114,8 @@ run: $(B)/t_motion $(B)/t_hid $(B)/t_touch $(B)/t_gesture $(B)/t_sf $(B)/t_vorbi
 	$(B)/t_android_draw_range
 # the stages a BindProgram record replaces (a program with no vertex shader leaves the vertex stage bound)
 	$(B)/t_android_bindprog
+# the viewport range of SetViewports and SetViewportSwizzles records
+	$(B)/t_android_vprange
 # coalesced inline uniform buffer updates
 	$(B)/t_android_ubdefer
 	$(B)/t_android_place
@@ -707,6 +709,10 @@ $(B)/t_android_draw_range: t_android_draw_range.c $(VKA)/vka_draw_range.h | $(B)
 run: $(B)/t_android_bindprog
 $(B)/t_android_bindprog: t_android_bindprog.c $(VKA)/vka_bindprog.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -o $@ $<
+# the viewport range of SetViewports and SetViewportSwizzles records (nvn_vprange.h; nvn_record.c, vka_draw.c vka_state_op)
+run: $(B)/t_android_vprange
+$(B)/t_android_vprange: t_android_vprange.c ../../gfx/nvn/nvn_vprange.h ../../gfx/nvn/nvn_obj.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all -I../../gfx/nvn/include -o $@ $<
 # Large memory pools placed by parts: the range arithmetic (vka_place.h; vka_mem.c gpb_pool_need)
 $(B)/t_android_place: t_android_place.c $(VKA)/vka_place.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_place.c
