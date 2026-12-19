@@ -50,8 +50,8 @@ final class Native {
 
     static native void deviceRemoved(int device);
 
-    /** One controller's own setup (the Controllers page): its button map (as DM_PAD_MAP, "" for the default), each stick's dead zone (< 0: the default) and range (<= 0: 1); at once */
-    static native void deviceSetup(int device, String map, float deadzoneLeft, float deadzoneRight, float rangeLeft, float rangeRight);
+    /** One controller's own setup (the Controllers page): its button map (as DM_PAD_MAP, "" for the default), each stick's dead zone (< 0: the default) and range (<= 0: 1), the right stick's inverted axes (1 left / right, 2 up / down); at once */
+    static native void deviceSetup(int device, String map, float deadzoneLeft, float deadzoneRight, float rangeLeft, float rangeRight, int invertRight);
 
     /** A gamepad / D-pad key; true when it is a pad button (the event is consumed). */
     static native boolean key(int device, int keyCode, boolean down);
@@ -68,6 +68,9 @@ final class Native {
     /** How the on-screen buttons and D-pad feel: two at once and D-pad diagonals in % (0-100), D-pad slide, the method (0 finger point, 1 contact area, 2 both),
      *  the contact size in % (50-300). An older host keeps its own feel. */
     static native void touchTune(int pair, int diagonal, boolean dpadSlide, int method, int contact);
+
+    /** The on-screen right stick's inverted axes (1 left / right, 2 up / down), at once. An older host leaves the stick as it is. */
+    static native void touchInvert(int bits);
 
     /** The view's size in pixels and the game picture's rectangle in it, normalized. */
     static native void touchLayout(float viewW, float viewH, float picX, float picY, float picW, float picH);

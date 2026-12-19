@@ -69,6 +69,9 @@ public final class ControllerSettingsJvmTest {
         check(new java.util.HashSet<>(ControllerSettings.owned(keys, "0100152000022000")).equals(java.util.Set.of("opacity@0100152000022000", "stick_r@0100152000022000")),
                 "owned: the game's settings, not its layout, not another game's: " + ControllerSettings.owned(keys, "0100152000022000"));
         check(ControllerSettings.owned(keys, null).isEmpty(), "no game: nothing of its own");
+        check(ControllerSettings.owned(java.util.Set.of("invert_y@0100152000022000", "invert_x"), "0100152000022000").equals(List.of("invert_y@0100152000022000")), "a game's own inverted stick");
+        check(ControllerSettings.invert(false, false) == 0 && ControllerSettings.invert(true, false) == 1 && ControllerSettings.invert(false, true) == 2 && ControllerSettings.invert(true, true) == 3, "the host's bits");
+        check(!ControllerSettings.INVERT && Character.valueOf('b').equals(Pnc.SETTINGS.get("invert_y")) && Character.valueOf('b').equals(Pnc.SETTINGS.get("invert_x")), "off by default, and in a .pnc");
         System.out.println("ok");
     }
 }

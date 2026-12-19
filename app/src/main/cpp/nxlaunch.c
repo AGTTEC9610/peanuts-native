@@ -46,6 +46,7 @@ void nxhost_prewarm_skip(void);
 #pragma weak nxhost_input_touch
 #pragma weak nxhost_input_touch2
 #pragma weak nxhost_touch_tune
+#pragma weak nxhost_touch_invert
 #pragma weak nxhost_touch_layout
 #pragma weak nxhost_touch_controls_enable
 #pragma weak nxhost_touch_controls_set
@@ -456,9 +457,9 @@ JNIEXPORT jint JNICALL Java_dev_peanuts_app_Native_deviceAdded(JNIEnv *env, jcla
     char *n = name ? jstr(env, name) : NULL; int p = nxhost_input_device_added(device, n, labelled); free(n); return p;
 }
 JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_deviceRemoved(JNIEnv *env, jclass cls, jint device) { (void)env; (void)cls; if (nxhost_input_device_removed) nxhost_input_device_removed(device); }
-JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_deviceSetup(JNIEnv *env, jclass cls, jint device, jstring map, jfloat dzl, jfloat dzr, jfloat rl, jfloat rr) {
+JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_deviceSetup(JNIEnv *env, jclass cls, jint device, jstring map, jfloat dzl, jfloat dzr, jfloat rl, jfloat rr, jint inv) {
     (void)cls; if (!nxhost_input_device_setup) return;
-    char *m = map ? jstr(env, map) : NULL; nxhost_input_device_setup(device, m, dzl, dzr, rl, rr); free(m);
+    char *m = map ? jstr(env, map) : NULL; nxhost_input_device_setup(device, m, dzl, dzr, rl, rr, inv); free(m);
 }
 JNIEXPORT jboolean JNICALL Java_dev_peanuts_app_Native_key(JNIEnv *env, jclass cls, jint device, jint keycode, jboolean down) {
     (void)env; (void)cls; return nxhost_input_key ? nxhost_input_key(device, keycode, down) : JNI_FALSE;
@@ -482,6 +483,9 @@ JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_touch2(JNIEnv *env, jclass cl
 // How the on-screen controls feel (input_android.h); an older host keeps its own
 JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_touchTune(JNIEnv *env, jclass cls, jint pair, jint diagonal, jboolean dpadSlide, jint method, jint contact) {
     (void)env; (void)cls; if (nxhost_touch_tune) nxhost_touch_tune(pair, diagonal, dpadSlide, method, contact);
+}
+JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_touchInvert(JNIEnv *env, jclass cls, jint bits) {
+    (void)env; (void)cls; if (nxhost_touch_invert) nxhost_touch_invert(bits);
 }
 JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_touchLayout(JNIEnv *env, jclass cls, jfloat vw, jfloat vh, jfloat px, jfloat py, jfloat pw, jfloat ph) {
     (void)env; (void)cls; if (nxhost_touch_layout) nxhost_touch_layout(vw, vh, px, py, pw, ph);

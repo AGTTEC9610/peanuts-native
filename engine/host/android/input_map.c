@@ -121,6 +121,8 @@ void nxin_pad_out_sticks(nxin_pad *p, const nxin_sticks *k, uint64_t *buttons, i
     if (p->hat_y < -0.5f) b |= mapped(m, SRC_UP, DM_BTN_UP); if (p->hat_y > 0.5f) b |= mapped(m, SRC_DOWN, DM_BTN_DOWN);
     *buttons = b;
     nxin_stick_range(p->lx, p->ly, k->dz[0], k->anti[0], k->range[0], lx, ly); nxin_stick_range(p->rx, p->ry, k->dz[1], k->anti[1], k->range[1], rx, ry);
+    if (k->invert & NXIN_INVERT_RX) *rx = -*rx;
+    if (k->invert & NXIN_INVERT_RY) *ry = -*ry;
 }
 void nxin_pad_out(nxin_pad *p, float dz, uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
     nxin_pad_out_ex(p, dz, 0, 0, buttons, lx, ly, rx, ry);
@@ -308,6 +310,8 @@ static int32_t axis(float v) { return (int32_t)lrintf(v * DM_STICK_MAX); }
 void nxin_touch_pad(const nxin_touch *t, uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
     uint64_t b = 0; for (int i = 0; i < t->n; i++) b |= t->pressed[i];
     *buttons = b; *lx = axis(t->sx[0]); *ly = axis(t->sy[0]); *rx = axis(t->sx[1]); *ry = axis(t->sy[1]);
+    if (t->invert & NXIN_INVERT_RX) *rx = -*rx;
+    if (t->invert & NXIN_INVERT_RY) *ry = -*ry;
 }
 int nxin_touch_fingers(const nxin_touch *t, nxin_finger *out, int max) {
     int n = 0;

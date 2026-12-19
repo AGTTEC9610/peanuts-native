@@ -1997,7 +1997,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         InputDevice d = InputDevice.getDevice(id);
         if (d == null) return;
         dev.peanuts.controllers.PadSetup s = dev.peanuts.controllers.PadPrefs.get(this, d);
-        Native.deviceSetup(id, s.map, s.dzLeft, s.dzRight, s.rangeLeft, s.rangeRight);
+        Native.deviceSetup(id, s.map, s.dzLeft, s.dzRight, s.rangeLeft, s.rangeRight, s.invert());
     }
     @Override protected void onPause() {
         runningDisplayMode.clear(this);   // a background activity keeps no display request

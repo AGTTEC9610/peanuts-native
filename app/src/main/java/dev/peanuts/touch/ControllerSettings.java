@@ -24,13 +24,17 @@ public final class ControllerSettings {
     public static final int[] GRID_SIZES = {8, 12, 16, 24, 32};
     /** Swipe sensitivity ("swipe", 0.25 to 3): how far a swipe of the right stick in Swipe mode tilts it (StickFloat.swipe) */
     public static final float SWIPE = 1f;
+    /** Invert right stick ("invert_y" up / down, "invert_x" left / right): the direction turned over for the game, in every stick mode */
+    public static final boolean INVERT = false;
+    /** The two as the host takes them (input_map.h, NXIN_INVERT_RX / NXIN_INVERT_RY) */
+    public static int invert(boolean x, boolean y) { return (x ? 1 : 0) | (y ? 2 : 0); }
     /** Spacing and offset: each of the four (pref spacing_x, spacing_y, offset_x, offset_y + "@landscape" or "@portrait") is -20 to 20 % of the view */
     public static final int SHIFT_MAX = 20;
     public static final String[] SHIFTS = {"spacing_x", "spacing_y", "offset_x", "offset_y"};
 
     /** The settings a game can have of its own (the game page's On-screen controller, the quick menu in a game): Show, the show / hide button, Hide after no
-     *  touch, Size, Opacity, Fit to screen, Vibrate, Touch beside the buttons, Left stick, Right stick, Swipe sensitivity and Skin */
-    public static final String[] PER_GAME = {"mode", "button", "hide_after", "scale", "opacity", "fit", "haptics", "beside", "stick_l", "stick_r", "swipe", "skin"};
+     *  touch, Size, Opacity, Fit to screen, Vibrate, Touch beside the buttons, Left stick, Right stick, its inverted directions, Swipe sensitivity and Skin */
+    public static final String[] PER_GAME = {"mode", "button", "hide_after", "scale", "opacity", "fit", "haptics", "beside", "stick_l", "stick_r", "invert_y", "invert_x", "swipe", "skin"};
 
     /** A setting's pref for one game ("<key>@<title ID>"), or for every game without a title ID */
     public static String gameKey(String key, String titleId) { return titleId == null ? key : key + "@" + titleId; }

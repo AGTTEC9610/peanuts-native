@@ -167,6 +167,8 @@ public final class TouchPage extends Activity {
         feel.addView(toggle("beside", "Touch beside the buttons", "Goes to the game's touch screen", "beside", ControllerSettings.BESIDE).view);
         feel.addView(stickRow(false));
         feel.addView(stickRow(true));
+        feel.addView(toggle("controller", "Invert right stick up / down", "Up looks down in games", "invert_y", ControllerSettings.INVERT).view);
+        feel.addView(toggle("controller", "Invert right stick left / right", "Left looks right in games", "invert_x", ControllerSettings.INVERT).view);
         feel.addView(slider("motion", "Swipe sensitivity", "swipe", ControllerSettings.SWIPE, 25, 300));
 
         if (titleId != null) {   // a game's page: its own settings go, every game's stay
