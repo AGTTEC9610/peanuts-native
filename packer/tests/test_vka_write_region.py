@@ -307,6 +307,26 @@ int main(void) {
         map_del(70); unref_locked(par);
     }
 
+    // 8. A block-compressed region off block corners, or with a partial block short of the level's edge, takes the whole-image upload (Vulkan's copy rule)
+    {
+        vka_img *im = make_img(80, 8, 6, 8 * 6 * 4);
+        im->f = (vka_fmt){0, 4, 4, 8};
+        tex_t t = {80};
+        uint8_t blk[64] = {0};
+        NVNcopyRegion whole = {4, 0, 0, 4, 4, 1}, edge = {0, 4, 0, 4, 2, 1}, off = {2, 0, 0, 4, 4, 1}, part = {0, 0, 0, 2, 4, 1};
+        gpb_tex_write_region(&t, 0, 0, &whole, blk, 0, 0);
+        gpb_tex_write_region(&t, 0, 0, &edge, blk, 0, 0);   // 2 rows reach the level's edge
+        assert(im->rw_pend == 2 && !im->cpu_dirty);
+        gpb_tex_write_region(&t, 0, 0, &off, blk, 0, 0);
+        assert(im->rw_pend == 0 && im->cpu_dirty == 1 && im->refs == 1);
+        drain_prepare();
+        gpb_tex_write_region(&t, 0, 0, &part, blk, 0, 0);
+        assert(im->rw_pend == 0 && im->cpu_dirty == 1 && im->refs == 1);
+        drain_prepare();
+        map_del(80);
+        unref_locked(im);
+    }
+
     free(g_redo);
     free(g_reg_writes);
     free(g_rw_set);

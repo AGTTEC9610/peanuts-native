@@ -9,6 +9,8 @@
 // `t_android_imglife old` runs the cache as it was (the sanitizer reports the use after free), for showing that the model has the fault.
 // `t_android_imglife poolheld` runs a pool drop that also gives up images a holder has, as vka_tex_drop_pool did until it skipped them (the same report: the present's
 // drop of a window texture whose pool the game finalized first).
+// `t_android_imglife kidpool` runs a pool drop that also gives up a level child's parent, as vka_tex_drop_pool did until it skipped them (the report: the child's
+// release lets go of its reference on the freed parent).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,7 +18,7 @@
 #include "../../gfx/vk_android/vka_texown.h"   // image retirement covers the recording submission
 
 typedef struct node { struct node *next; } node;   // an image view (vka_view's list)
-typedef struct img { int refs, holds, rw_pend, cpu_dirty; struct img *zold; node *views; uint64_t linger, last_frame, last_fence; int gpu, pool, key, scaled; } img;
+typedef struct img { int refs, holds, rw_pend, cpu_dirty; struct img *zold; node *views; uint64_t linger, last_frame, last_fence; int gpu, pool, key, scaled, nkids; struct img *par; } img;
 enum { NSER = 48, NLIVE = 256, LINGER_MAX = 4, LINGER_FRAMES = 2, KEEP = 2, GPUF = 6, NRW = 256, NAFTER = 8192, HOLDER = 1 << 30, RW_LIMIT = 4 };
 static img *g_map[NSER]; static struct { int alive, key, pool; } T[NSER];   // serial -> image; the game's texture objects
 static img *g_live[NLIVE]; static int g_nlive;
@@ -27,7 +29,7 @@ static struct { uint64_t f; img *im; } A[NAFTER]; static int nA;             // 
 static int pool_alive[3] = {1, 1, 1};
 static img *RW[NRW]; static int nRW;                                         // queued region writes
 static img *REDO[NLIVE]; static int nREDO;                                   // non-owning whole-image redos (cleared in unref via redo_forget)
-static int fixed = 1, pool_held = 0;   // pool_held: a pool drop also gives up the images a holder has, as vka_tex_drop_pool did (`t_android_imglife poolheld`)
+static int fixed = 1, pool_held = 0, kid_pool = 0;   // pool_held: a pool drop also gives up the images a holder has, as vka_tex_drop_pool did (`t_android_imglife poolheld`)
 
 static void destroy(img *im) {
     if (im->zold) { destroy(im->zold); im->zold = NULL; }
@@ -46,6 +48,7 @@ static void redo_forget(img *im) { for (int i = 0; i < nREDO; i++) if (REDO[i] =
 static void redo_add(img *im) { if (!im || im->gpu || im->cpu_dirty || nREDO >= NLIVE) return; im->cpu_dirty = 1; REDO[nREDO++] = im; }
 static void unref(img *im) {
     if (--im->refs) return;
+    if (im->par) { img *p = im->par; p->nkids--; after(g_last + 1, im); unref(p); return; }   // a level child: not on the live list, its reference on the parent let go
     if (im->linger) { for (int i = 0; i < g_nlinger; i++) if (g_linger[i] == im) { g_linger[i] = g_linger[--g_nlinger]; break; } im->linger = 0; }
     map_del_im(im);
     if (im->cpu_dirty) redo_forget(im);
@@ -119,6 +122,19 @@ static void upload_then_release(int worker) {
     if (nA) { fputs("FAIL: image kept past the final commit\n", stderr); exit(1); }
 }
 
+// A level child (vka_tex.c level_child: a reference on its parent and the parent's nkids, not on the live list) whose pool is finalized before its texture is released.
+static void level_child_pool_drop(void) {
+    img *p = calloc(1, sizeof *p); p->refs = 1; p->pool = 2; g_live[g_nlive++] = p;
+    img *c = calloc(1, sizeof *c); c->refs = 1; c->pool = 2; c->par = p; p->refs++; p->nkids++;
+    complete(g_last);
+    for (int i = 0; i < g_nlive;) { img *im = g_live[i]; if (im->pool == 2 && !im->holds && (!im->nkids || kid_pool)) force(im); else i++; }   // vka_tex_drop_pool
+    unref(c);   // gpb_tex_release of the child's texture
+    if (g_nlive && (g_live[0]->nkids || g_live[0]->refs != 1)) { fputs("FAIL: the child's release did not let go of its parent\n", stderr); exit(1); }
+    if (g_nlive) force(g_live[0]);   // the parent, of a finalized pool, evicted (img_pool_dead)
+    g_last += 2; complete(g_last);
+    if (g_nlive || nA) { fputs("FAIL: a level child's parent outlived its child\n", stderr); exit(1); }
+}
+
 static void run(unsigned seed, long steps) {
     srand(seed);
     img *held[3] = {0}; int heldn = 0;
@@ -178,8 +194,10 @@ static void run(unsigned seed, long steps) {
 int main(int argc, char **argv) {
     upload_then_release(0); upload_then_release(1);   // image retirement covers the recording submission
     if (argc > 1 && !strcmp(argv[1], "old")) fixed = 0;
-    if (argc > 1 && !strcmp(argv[1], "poolheld")) pool_held = 1;   // the pool drop as it was: the sanitizer stops at the present's drop of a freed image
+    if (argc > 1 && !strcmp(argv[1], "poolheld")) pool_held = 1;
+    if (argc > 1 && !strcmp(argv[1], "kidpool")) kid_pool = 1;   // the pool drop as it was: the sanitizer stops at the child's release of its freed parent
+    level_child_pool_drop();   // the pool drop as it was: the sanitizer stops at the present's drop of a freed image
     for (unsigned seed = 1; seed <= 12; seed++) run(seed, 60000);
-    printf("t_android_imglife: ok%s\n", fixed && !pool_held ? "" : " (the old rules: the sanitizer should have stopped this)");
+    printf("t_android_imglife: ok%s\n", fixed && !pool_held && !kid_pool ? "" : " (the old rules: the sanitizer should have stopped this)");
     return 0;
 }
