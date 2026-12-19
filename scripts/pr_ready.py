@@ -55,7 +55,9 @@ mem_alias, mem_stack, app_pool; of an existing profile, one the pull request add
 memory rows it sizes by rule), the same characters in data files, C logic without a test, a runtime change without a docs entry, a shader_split.py change beside a
 profile, a commit author or committer not on a users.noreply.github.com address (GitHub's web-flow committer, GitHub <noreply@github.com>, is fine), a switch row of
 peanuts-docs/reference/env_switches.tsv whose meaning or default changes without an epoch (a default gate, or a proven core fix: peanuts-docs/development/development.md, "Default gates"), a changed game.tsv
-without a baseline row while a default gate has an epoch above 0 (the gate lag, target 0); with --logs, a run built from a commit other than the head (docs aside) or from
+without a baseline row while a default gate has an epoch above 0 (the gate lag, target 0), a name the pull request adds that
+peanuts-docs/development/naming.md does not take for new code (a historical prefix such as dm_ on a new family, a function prefix or file prefix new to a folder
+that has a convention, a Python file name that is not snake_case, a class outside dev.peanuts, a new switch that is not DM_* nor in an existing family); with --logs, a run built from a commit other than the head (docs aside) or from
 an unnamed one, a game build not in the profile's build rows, and for a new game: no run on a Turnip build, or a longest Turnip run under 10 minutes in the frame loop
 (Tier B, the release list: CONTRIBUTING.md, Device evidence; menus and scenes count: the log cannot tell them from play), fewer .keys files than drivers run (the Qualcomm
 system driver is a bonus, never required). Then a list of what no script can check (device runs, drivers, gameplay), to say in the PR.
@@ -770,6 +772,7 @@ def diff_findings(base, head, index=None):
     if rt_paths and not any(NOTES.match(p) for p in paths) and not only_missing_profile_notes:
         warn.append(('docs', 'docs entry missing: the game note (games/<id>/README.md) or a peanuts-docs/reference/*.md entry (Symptom, Cause, Fix, Found on),'
                              ' then packer/docs_symptoms.py'))
+    warn += naming_findings(mb, paths, files, status)
     return fix, warn, len(paths)
 
 
@@ -788,6 +791,91 @@ def over_cap(rev, p):
         rows = subprocess.run(['git', 'cat-file', 'blob', obj], capture_output=True).stdout.count(b'\n')
         if rows > CAP_ROWS: return f'{rows:,} rows'
     return ''
+
+
+NAMING = 'peanuts-docs/development/naming.md'
+NAMING_C = re.compile(r'^(engine|app/host|app/src/main/cpp|packer/android)/.*\.[ch]$')
+NAMING_SKIP = re.compile(r'^engine/peanuts/rt/(mods|shim)/|(^|/)third_party/')   # lifted and vendored code keeps its upstream names
+# a prefix the standard calls historical: (what new code takes, the folders where it is still the prefix of new code)
+HISTORICAL = {'dm': ('pn_', ()), 'nx': ('pn_', ('engine/peanuts/import',)), 'mtl': ('gpb_', ())}
+# a function definition's first line: m[1] its storage words (static, inline), m[2] the name, m[3] its prefix, m[4] its second word
+C_DEF = re.compile(r'^(?!(?:typedef|return|extern|else|case|goto)\b)((?:(?:static|inline)\s+)*)[A-Za-z_][\w \*]*?\b(([a-z][a-z0-9]*)_([a-z0-9]+)\w*)\s*\((?![^{]*\)\s*;)')
+GETENV = re.compile(r'\b(?:getenv|secure_getenv|env_int)\(\s*"([A-Z][A-Z0-9_]*)"')
+SWITCH_PREFIX = ('DM_', 'DMSH_VK_')
+PROJECT_SWITCH = re.compile(r'(DM|DMSH|PN|NX[A-Z]*)_[A-Z0-9_]*$')   # the project's own switch prefixes; other names are the system's
+TEST_DIR = re.compile(r'(^|/)tests?/')
+
+
+def naming_base(mb):
+    """At the merge-base: {folder: Counter of file prefixes}, {folder: Counter of shared function prefixes}, {file: function prefixes}, the
+    (prefix, word) families of every C function, the names of every C function and code file, and every switch name the table lists or C code reads"""
+    from collections import Counter, defaultdict
+    fpre, dpre, own, fams, defs = defaultdict(Counter), defaultdict(Counter), defaultdict(set), set(), set()
+    for p in git('ls-tree', '-r', '--name-only', mb).splitlines():
+        d, b = p.rpartition('/')[::2]
+        if b.endswith(('.c', '.h', '.py')): fpre[d][b.split('_', 1)[0] if '_' in b else ''] += 1; defs.add(b)   # a file name the base has is a move
+    for l in git_grep('-nE', r'^[A-Za-z_].*\b[a-z][a-z0-9]*_[a-z0-9]+\w*\s*\(', mb, '--', '*.c', '*.h').splitlines():
+        path, _, text = l[len(mb) + 1:].split(':', 2)
+        if (m := C_DEF.match(text)) and not NAMING_SKIP.search(path):
+            fams.add((m[3], m[4])); defs.add(m[2]); own[path].add(m[3])
+            if path.endswith('.h') or 'static' not in m[1]: dpre[path.rpartition('/')[0]][m[3]] += 1
+    names = {l.split('\t', 1)[0] for l in (git('show', f'{mb}:{SWITCHES}') if blob_exists(mb, SWITCHES) else '').splitlines()}
+    names |= set(GETENV.findall(git_grep('-hE', r'getenv|env_int', mb, '--', '*.c', '*.h')))
+    return fpre, dpre, own, fams, defs, names
+
+
+def naming_findings(mb, paths, files, status):
+    """warnings, never must fix: a name the PR adds that the naming standard (NAMING) does not take for new code there. Only added files and lines are read,
+    so code that is already in the tree never warns"""
+    added_c = [p for p in paths if NAMING_C.match(p) and not NAMING_SKIP.search(p)]
+    new_py = [p for p in paths if status.get(p) == 'A' and p.endswith('.py') and not VENDORED.match(p)]
+    new_java = [p for p in paths if status.get(p) == 'A' and p.startswith('app/') and p.endswith('.java')]
+    new_rows = [t.split('\t', 1)[0] for _, t in files.get(SWITCHES, ([], [], []))[1]]
+    if not (added_c or new_py or new_java or new_rows): return []
+    fpre, dpre, own, fams, defs, names = naming_base(mb)
+    warn, funcs = [], {}
+    def dominant(counter):   # the prefix at least half of a folder's names share, when the folder has 3 or more
+        top = counter.most_common(1)
+        return top[0][0] if top and top[0][0] and sum(counter.values()) >= 3 and top[0][1] * 2 >= sum(counter.values()) else None
+    def old(prefix, folder):
+        return prefix in HISTORICAL and not any(folder == h or folder.startswith(h + '/') for h in HISTORICAL[prefix][1])
+    for p in paths:
+        d, b = p.rpartition('/')[::2]
+        if status.get(p) == 'A' and (p in added_c or p in new_py) and b not in defs:
+            pre = b.split('_', 1)[0] if '_' in b else ''
+            if p.endswith('.py') and not re.fullmatch(r'[a-z0-9_]+\.py', b):
+                warn.append(('naming', f'{p}: a Python file name is snake_case, so it can be imported and tested ({NAMING})'))
+            elif TEST_DIR.search(p):   # a tests folder keeps helpers beside its tests; only a test file discover would miss is named
+                if p.endswith('.py') and not b.startswith('test_') and re.search(r'\bTestCase\b|^\s*def test_', '\n'.join(t for _, t in files[p][1]), re.M):
+                    warn.append(('naming', f'{p}: holds tests, and unittest discover runs only test_*.py: name it test_<area>.py ({NAMING})'))
+            elif old(pre, d):
+                warn.append(('naming', f'{p}: {pre}_ is a historical prefix, kept where it is; a new file here takes its subsystem\'s prefix ({NAMING})'))
+            elif (top := dominant(fpre[d])) and pre not in fpre[d]:
+                warn.append(('naming', f'{p}: the files of {d}/ are named {top}_*; a new prefix there is a new subsystem: say so in the PR and add it to {NAMING}'))
+        if p in new_java and (not re.search(r'/java/dev/peanuts/', p) or not re.fullmatch(r'[A-Z][A-Za-z0-9]*\.java', b)):
+            warn.append(('naming', f'{p}: a new class goes under dev/peanuts/<feature>/ in UpperCamelCase ({NAMING})'))
+        if p not in added_c or TESTS.search(p): continue   # a test's stubs and its own environment are not the code's names
+        filepre = b.split('_', 1)[0]
+        for n, t in files[p][1]:
+            for s in GETENV.findall(t):
+                if s not in names: new_rows.append(s)
+            m = C_DEF.match(t)
+            # a static function in a .c file is the file's own; a name the base defines anywhere is moved code, not a new name
+            if not m or (p.endswith('.c') and 'static' in m[1]) or m[2] in defs: continue
+            name, pre = m[2], m[3]
+            if old(pre, d) and (pre, m[4]) not in fams:
+                funcs.setdefault((p, pre), [n, [], f'{pre}_ is a historical prefix, kept on the names that have it; a new family takes {HISTORICAL[pre][0]}'
+                                                   ' or its subsystem\'s prefix'])[1].append(name)
+            elif pre != filepre and pre not in own[p] and pre not in dpre[d] and (top := dominant(dpre[d])):
+                funcs.setdefault((p, pre), [n, [], f'a function other files call takes {top}_ in {d}/ (a file\'s own helper is static, a header\'s helper'
+                                                   f' takes the header\'s prefix); {pre}_ is new there'])[1].append(name)
+    for (p, _), (n, got, why) in funcs.items():   # one warning per file and prefix
+        warn.append(('naming', f'{p}:{n}: {", ".join(got[:3])}{f" and {len(got) - 3} more" if len(got) > 3 else ""}: {why} ({NAMING})'))
+    for s in dict.fromkeys(new_rows):
+        if s in names or s.startswith(SWITCH_PREFIX) or not PROJECT_SWITCH.match(s): continue   # XDG_CACHE_HOME, EXTERNAL_STORAGE: the system's
+        if any(n.split('_')[:2] == s.split('_')[:2] for n in names if n.count('_') >= 1 and s.count('_') >= 1): continue   # a member of an existing family (PN_NEXTENDO_*)
+        warn.append(('naming', f'new switch {s}: a new switch is DM_<AREA>_<NAME>; the Advanced table, the capture and Readiness read only DM_* ({NAMING})'))
+    return warn
 
 
 def author_findings(base, head):

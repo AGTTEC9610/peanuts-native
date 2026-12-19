@@ -40,8 +40,9 @@ New code goes in Peanuts-only places where that fits:
 A change to a file that came from Banana Native is fine when that is where it belongs. Keep it to what the change
 needs: don't reformat or restyle code you didn't otherwise need to touch.
 
-Settings go through the app's own mechanisms: `env.txt` keys prefixed `PN_*`, lines
-over `DM_CTL`. Don't add a new settings UI inside an upstream class.
+Settings go through the app's own mechanisms: `env.txt` switches named `DM_<AREA>_<NAME>`, lines
+over `DM_CTL`. Don't add a new settings UI inside an upstream class. What new files, functions and switches are named:
+[naming.md](peanuts-docs/development/naming.md).
 
 ## The shader chain is one thing, not two
 
