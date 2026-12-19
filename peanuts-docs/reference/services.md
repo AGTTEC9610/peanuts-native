@@ -206,6 +206,14 @@ Most service calls can be found before they crash, before the first boot or the 
 - **Check:** `engine/host/tests/t_fs.c` section 8 makes `clonefile` fail with `ENOTSUP` (read-only mount, one front-end notice, committed save unchanged, writable again once cloning works) and deletes save folders holding a symlink to a folder outside the save (the target keeps its files).
 - **Found on:** South Park: The Fractured But Whole 1.05, whose port is [PR #662](https://github.com/seedds/nxnative/pull/662) (not yet in the games table): a development Mac run with its save folder on a Journaled HFS+ external drive.
 
+### A save not written, and the player not told (Android)
+
+- **Symptom:** `[RED] save transaction: …` or `[RED] save commit: …` lines in the log (a full phone storage, a save folder the app may not write), the game carries on as if it saved, and the next start has the older save. Nothing on screen said so.
+- **Cause:** `hle_fs.c` refuses a save commit after a failed save write, or mounts the committed save read-only when its work folder cannot be made, and calls `front_save_failed`. Only the removed iOS front end implemented it; on Android the default weak implementation only logged. A game retries every save, so the line repeats (one blocked save was refused 8,290 times in one run, #3226).
+- **Fix:** general, every game: `engine/host/plat/front_android.c` implements `front_save_failed`. The first call of a run logs `[RED] save not written (errno=<n>)` and hands the errno to the launcher's callback (`nxhost_save_failed_callback`); later calls return at once. It runs on the game thread with the save path lock held, so the callback in `nxlaunch.c` only starts a detached thread, which calls `GameActivity.saveFailed`; that posts a notice at the bottom of the game screen (`SaveNotice`: "Peanuts could not save: the phone's storage is full. Free some storage space; your last save is kept."). The committed save is unchanged in every case.
+- **Check:** `packer/tests/test_android_savenotice.py` compiles `front_save_failed` as it is and calls it from four threads (one callback, the first errno), checks that the launcher's callback never waits, and runs the notice text on the JVM. On a phone: `DM_TEST_FS_FAIL=write:1` in the test app's `env.txt`, then save in the game.
+- **Found on:** the host's own save path; no device run yet.
+
 ### New save folders on Android shared storage
 
 - **Symptom:** Android, save on `/sdcard` (`/storage/emulated/0/Switch2/saves/<id>`): the first commit succeeds, then `fs mkdir name …/<id>.work/0 failed errno=95` and the game's saving icon spins forever while play goes on. Only a save that does not yet have the folder (a new game) hits it.

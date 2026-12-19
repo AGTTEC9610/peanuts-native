@@ -106,7 +106,7 @@ class Notice(unittest.TestCase):
     def test_plain_text(self):
         for e in (1, 5, 13, 28, 30, 122, 999):
             t = self.java(e)
-            self.assertIsNone(re.search('[—–]', t), t)   # no dashes of the long kind
+            self.assertIsNone(re.search('[' + chr(0x2014) + chr(0x2013) + ']', t), t)   # no dashes of the long kind
             self.assertTrue(t.endswith('Your last save is kept.') or t.endswith('your last save is kept.'), t)
 
 
