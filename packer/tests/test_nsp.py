@@ -303,13 +303,20 @@ class InPlace(Base):
         with self.assertRaises(nup.Error): nup.open_nup(self.write('bad.nsp', bytes(raw)))
 
 
-@unittest.skipUnless(shutil.which('clang') and shutil.which('make'), 'no C compiler')
+def clang_targets_the_host():
+    """engine/host builds only for Android arm64 (plat/plat.h stops any other target), so t_nup_dump builds only with a clang that targets it"""
+    if not (shutil.which('clang') and shutil.which('make')): return False
+    r = subprocess.run(['clang', '-dM', '-E', '-x', 'c', '-'], input='', capture_output=True, text=True)
+    return r.returncode == 0 and '#define __ANDROID__ ' in r.stdout and '#define __aarch64__ ' in r.stdout
+
+
+@unittest.skipUnless(clang_targets_the_host(), 'the C host builds only for Android arm64 (engine/host/plat/plat.h), and clang here targets another platform')
 class Host(Base):
     """The C host's reader (engine/host/nsp_toc.h through nup_image.h) mounts an NSP's RomFS as the folder nsp_extract.py unpacks it to: engine/host/tests t_nup_dump reads every
     file through hle_fs.c and compares it with the folder's (a second reader of the NSP, written separately)"""
     def test_every_file_equal(self):
         tests = REPO / 'engine/host/tests'
-        subprocess.run(['make', '-C', str(tests), 'GAME=040074A01BF12000', 'build/t_nup_dump'], check=True, capture_output=True, text=True)
+        subprocess.run(['make', '-C', str(tests), 'GAME=01007BB017812000', 'build/t_nup_dump'], check=True, capture_output=True, text=True)
         big = dict(GAME1, **{'big.bin': bytes(range(251)) * 9000, 'sub/more/e.bin': b'e' * 33})
         g = self.write('game.nsp', build('game', TID, 131072, big))
         out = self.dir / 'dump'
