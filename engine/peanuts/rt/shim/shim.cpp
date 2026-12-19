@@ -129,6 +129,16 @@ std::vector<u8> VfsFile::ReadAllBytes() const {
     return ReadBytes(GetSize(), 0);
 }
 
+namespace {
+// One step of a path inside a VFS folder: a name of that folder, never one that leads out of it. Refused: empty, ".", "..", and a
+// name holding '/', '\' or NUL. A package's "file:", "romfs:", "base:" or "aoc:" path, and a RomFS overlay, must stay under its
+// root; ".." or an absolute name in a step would open any file the app may read.
+bool IsPlainName(std::string_view name) {
+    return !name.empty() && name != "." && name != ".." &&
+           name.find_first_of(std::string_view{"/\\\0", 3}) == std::string_view::npos;
+}
+} // namespace
+
 VirtualFile VfsDirectory::GetFileRelative(std::string_view path) const {
     VirtualDir dir;
     std::string_view rest = path;
@@ -138,10 +148,14 @@ VirtualFile VfsDirectory::GetFileRelative(std::string_view path) const {
     const VfsDirectory* at = this;
     for (;;) {
         const auto slash = rest.find('/');
-        if (slash == std::string_view::npos) {
-            return at->GetFile(rest);
+        const auto part = rest.substr(0, slash);
+        if (!IsPlainName(part)) {
+            return nullptr;
         }
-        dir = at->GetSubdirectory(rest.substr(0, slash));
+        if (slash == std::string_view::npos) {
+            return at->GetFile(part);
+        }
+        dir = at->GetSubdirectory(part);
         if (!dir) {
             return nullptr;
         }
@@ -160,6 +174,9 @@ VirtualDir VfsDirectory::GetDirectoryRelative(std::string_view path) const {
         if (rest.empty()) break;
         const auto slash = rest.find('/');
         const auto part = rest.substr(0, slash);
+        if (!IsPlainName(part)) {
+            return nullptr;
+        }
         dir = at->GetSubdirectory(part);
         if (!dir) {
             return nullptr;
@@ -224,10 +241,10 @@ public:
         return out;
     }
     VirtualFile GetFile(std::string_view name) const override {
-        return OpenHostFile(path / std::string{name});
+        return IsPlainName(name) ? OpenHostFile(path / std::string{name}) : nullptr;
     }
     VirtualDir GetSubdirectory(std::string_view name) const override {
-        return OpenHostDirectory(path / std::string{name});
+        return IsPlainName(name) ? OpenHostDirectory(path / std::string{name}) : nullptr;
     }
     std::string GetFullPath() const override {
         return path.string();
@@ -432,6 +449,9 @@ public:
         return out;
     }
     VirtualFile GetFile(std::string_view name) const override {
+        if (!IsPlainName(name)) {
+            return nullptr;
+        }
         const std::string full = ProviderJoin(path, name);
         u64 size = 0;
         const int handle = state->cb.open(state->cb.user, full.c_str(), &size);
@@ -441,7 +461,7 @@ public:
         return std::make_shared<ProviderFile>(state, full, handle, size);
     }
     VirtualDir GetSubdirectory(std::string_view name) const override {
-        if (state->cb.list == nullptr) {
+        if (state->cb.list == nullptr || !IsPlainName(name)) {
             return nullptr;
         }
         const std::string full = ProviderJoin(path, name);
