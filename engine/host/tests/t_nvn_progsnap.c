@@ -12,7 +12,7 @@ static int fails;
 // a BindProgram record as nvn_record.c lays it out: the record, then the copy
 typedef struct { p_bind_program r; prog_snap_t s; } snap_rec;
 static void record_bind(snap_rec *b, const prog_t *p, const uint8_t (*key)[8], uint8_t ok) { b->r.prog = nvn_prog_snap(&b->s, p, key, ok); b->r.stages = 0x1f; }
-// a queue's program bindings as vka_dstate holds them (vka.h: bst, cprog, pown) and the replay's bind (vka_draw.c own_prog, vka_state_op OP_BIND_PROGRAM)
+// a queue's program bindings as vka_dstate holds them (vka.h: bst, cprog, pown) and the replay's bind (vka_dstate.c own_prog, vka_state_op OP_BIND_PROGRAM)
 typedef struct { const prog_t *bst[8], *cprog; prog_snap_t pown[10]; } qstate_t;
 static void q_bind(qstate_t *q, const prog_t *p, unsigned stages) {
     const prog_t *refs[9]; for (unsigned st = 0; st < 8; st++) refs[st] = q->bst[st]; refs[8] = q->cprog;
@@ -42,7 +42,7 @@ int main(void) {
     // stage 1's at 0x4000000003, a stage count of 6)
     game->magic = 0; memset(game, 0, sizeof *game); game->nstage = 6; game->serial = 0x4000000003ull; game->sd[1].control = (const void *)(uintptr_t)0x4000000003ull;
 
-    const prog_t *p = b.r.prog;   // what the replay reads (vka_draw.c vka_state_op OP_BIND_PROGRAM, vka_shader.c vka_prog_shaders)
+    const prog_t *p = b.r.prog;   // what the replay reads (vka_dstate.c vka_state_op OP_BIND_PROGRAM, vka_shader.c vka_prog_shaders)
     CHECK(p != game, "the record binds the game's program object: the replay reads its reused memory");
     CHECK(nvn_prog_is_program(p), "the record's program is not a program (magic %08x)", p->magic);
     CHECK(p->serial == 7 && p->nstage == 2, "the record's program has serial %llu and %u stages, not 7 and 2", (unsigned long long)p->serial, p->nstage);
@@ -68,7 +68,7 @@ int main(void) {
     CHECK(!nvn_prog_bound_gone(NULL, game, 7), "an empty binding was dropped");
 
     // the queue's bindings last into later submissions, but a record lives in the game's command memory, which the game reuses once the submission's fence has passed
-    // (vka_draw.c vka_state_op OP_BIND_PROGRAM): the queue binds its own copy (nvn_prog_own), one per bind, shared by the stages that bind binds
+    // (vka_dstate.c vka_state_op OP_BIND_PROGRAM): the queue binds its own copy (nvn_prog_own), one per bind, shared by the stages that bind binds
     qstate_t q; memset(&q, 0, sizeof q);
     prog_t other = {.magic = PROG_MAGIC, .nstage = 1, .serial = 11}; other.sd[0] = (NVNshaderData){0x4045555000, ctl0};
     snap_rec r1, r2; record_bind(&r1, &(prog_t){.magic = PROG_MAGIC, .nstage = 2, .serial = 7, .sd = {{0x4045554e00, ctl0}, {0x4045554f00, ctl1}}}, (const uint8_t (*)[8])key, 3);

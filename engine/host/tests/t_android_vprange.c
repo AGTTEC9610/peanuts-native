@@ -1,4 +1,4 @@
-// The viewport range of SetViewports and SetViewportSwizzles records (engine/gfx/nvn/nvn_vprange.h; nvn_record.c, vka_draw.c vka_state_op).
+// The viewport range of SetViewports and SetViewportSwizzles records (engine/gfx/nvn/nvn_vprange.h; nvn_record.c, vka_dstate.c vka_state_op).
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>

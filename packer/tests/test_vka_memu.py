@@ -61,9 +61,10 @@ class Memu(unittest.TestCase):
 #include <string.h>
 static int formats, g_skipped;
 #define snprintf(...) (formats++, snprintf(__VA_ARGS__))
-static void draw(unsigned long long key) {
+static int draw(unsigned long long key) {   // (draw_shaders: a skipped draw returns 0)
     struct shader { unsigned long long key; } mesh = {key}, *sh[] = {[7] = &mesh};
 ''' + source[start:source.index('{ int c = mesh_cut(', start)] + r'''
+    return 1;
 }
 int main(void) {
     draw(0xaf);

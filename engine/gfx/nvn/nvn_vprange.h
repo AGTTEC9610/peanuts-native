@@ -1,5 +1,5 @@
 // The viewport range of a SetViewports or SetViewportSwizzles record: first and n inside NVN's 16 viewports. Checked where the game records (nvn_record.c) and again
-// at replay (vka_draw.c vka_state_op), since a record lives in the game's own command memory, which the game may overwrite after recording, and captures replay it
+// at replay (vka_dstate.c vka_state_op), since a record lives in the game's own command memory, which the game may overwrite after recording, and captures replay it
 // (engine/host/tests/t_android_vprange.c). Unsigned, so first + n cannot overflow.
 #pragma once
 

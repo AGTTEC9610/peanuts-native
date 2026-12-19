@@ -781,7 +781,7 @@ void nxhost_drs_set(int min_pct, int max_pct);   // probe.c: Donkey Kong Bananza
 JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_drsSet(JNIEnv *env, jclass cls, jint lo, jint hi) { (void)env; (void)cls; if (nxhost_drs_set) nxhost_drs_set(lo, hi); }
 // The in-game panel's Upscaler rows (SidePanel, GameUpscaler.shown): whether the running game dispatched a network DM_VK_NDSR can replace; -1 when this host cannot say
 #pragma weak nxhost_ndsr_status
-int nxhost_ndsr_status(void);   // vka_draw.c
+int nxhost_ndsr_status(void);   // vka_ndsr.c
 JNIEXPORT jint JNICALL Java_dev_peanuts_app_Native_ndsrStatus(JNIEnv *env, jclass cls) { (void)env; (void)cls; return nxhost_ndsr_status ? nxhost_ndsr_status() : -1; }
 // startup shader progress
 JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_prewarmSkip(JNIEnv *env, jclass cls) { (void)env; (void)cls; if (nxhost_prewarm_skip) nxhost_prewarm_skip(); }
