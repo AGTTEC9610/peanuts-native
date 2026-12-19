@@ -937,7 +937,7 @@ Finding, keying and translating shaders (`packer/shader_split.py`, `dmsh_build.p
 ### iOS math mode (relaxed)
 
 - **Cause:** the translated shaders reproduce Maxwell's NaN behaviour with `isnan` selects (8,337 of 12,809 use them), and the default fast mode allows the GPU compiler to assume there is no NaN.
-- **Fix:** the iOS libraries are compiled with `-fmetal-math-mode=relaxed` (`packer/ios_metal.py`; the Vulkan and GL libraries in `vk_shaders.py` and `gl_shaders.py` too). Relaxed keeps fast math's reassociation but not that assumption.
+- **Fix:** the iOS libraries are compiled with `-fmetal-math-mode=relaxed` (`packer/ios_metal.py`; the Vulkan and GL libraries of the Mac's Vulkan and GL shader translators too; all since removed with the Apple shader tools). Relaxed keeps fast math's reassociation but not that assumption.
 - **Found on:** listed among the mechanisms first met in [Super Mario Bros. Wonder](../../games/010015100B514000/README.md); the source gives the 8,337 of 12,809 count without naming the game.
 
 ### Front end at -O1: Apple's control-flow lowering
@@ -952,7 +952,7 @@ Finding, keying and translating shaders (`packer/shader_split.py`, `dmsh_build.p
 
 - **Symptom:** the half of Mario facing the camera's left was white (GitHub issue 72, on an iPhone).
 - **Cause:** spirv-cross writes `FMin` / `FMax` / `FClamp` as `fast::min` / `max` / `clamp`, which leave a NaN operand's result to the GPU. Maxwell's `FMNMX` returns the other operand and its saturation gives 0, as Metal's `precise::` functions (IEEE `fmin` / `fmax`) do. Plain `max` / `min` / `clamp` compile to the `fast_` intrinsics in every Metal math mode, relaxed included ([iOS math mode (relaxed)](#ios-math-mode-relaxed)). Galaxy's GX lighting normalizes light directions the game leaves at (0, 0, 0) (the key and fill lights of its characters) and takes `max(0, dot(ldir, NaN))` as the spot term: 0 on the M4 Pro with either function, so the attenuation is 1. The fill light sits at the camera's left in view space, so its terminator runs down the middle of a character facing the camera.
-- **Fix:** `dmsh_build.py` (`precise`), `vk_shaders.py` and `gl_shaders.py` write the `precise::` functions instead (every game).
+- **Fix:** `dmsh_build.py` (`precise`) and the Mac's Vulkan and GL shader translators (since removed) write the `precise::` functions instead (every game).
 - **Found on:** [Super Mario Galaxy 2](../../games/0100FD8022DAA000/README.md) (GitHub issue 72). The NVN chain had about 124,000 `fast::max`, 98,000 `fast::clamp` and 41,000 `fast::min` in [Paper Mario: The Thousand-Year Door](../../games/0100ECD018EBE000/README.md), none guarded by its `isnan` selects.
 
 ### Integer fragment outputs declared by hand
@@ -1872,16 +1872,16 @@ Finding, keying and translating shaders (`packer/shader_split.py`, `dmsh_build.p
 
 ### GLSL ES 1.00 sources without a `#version` line
 
-- **Symptom:** `gl_shaders.py` failed on the captured sources: `ES shaders for SPIR-V require version 310 or higher`.
+- **Symptom:** the Mac's GL shader translator failed on the captured sources: `ES shaders for SPIR-V require version 310 or higher`.
 - **Cause:** GameMaker's runner writes each shader variant as **GLSL ES 1.00 with the version statement left out** (`attribute`, `varying`, `texture2D`, `gl_FragColor`, `precision mediump float;`), and uses `sample` as a variable name, a reserved word since ES 3.00.
-- **Fix:** `gl_shaders.py`'s `es100()` pass, run when the source has no `#version` line or says `#version 100` (that line is dropped): drop `precision <p> <t>;` lines (the pattern has to accept `\r`, the captured files mix CRLF and LF), strip `lowp`/`mediump`/`highp` (GameMaker has `#define LOWPREC lowp`, so a macro would otherwise expand to nothing useful), rename `attribute`→`in`, `varying`→`out` (vertex) / `in` (fragment), declare `out vec4 gm_FragColor;` and rename `gl_FragColor`, rename `sample`→`gm_sample`, then prepend `#version 310 es` with `precision highp float; precision highp int;`. Texture functions stay with the existing `fixups()` so the rename happens after `glslangValidator -E` and a macro cannot hide one.
+- **Fix:** the Mac's GL shader translator (since removed with the Apple shader tools) gained an `es100()` pass, run when the source has no `#version` line or says `#version 100` (that line is dropped): drop `precision <p> <t>;` lines (the pattern has to accept `\r`, the captured files mix CRLF and LF), strip `lowp`/`mediump`/`highp` (GameMaker has `#define LOWPREC lowp`, so a macro would otherwise expand to nothing useful), rename `attribute`→`in`, `varying`→`out` (vertex) / `in` (fragment), declare `out vec4 gm_FragColor;` and rename `gl_FragColor`, rename `sample`→`gm_sample`, then prepend `#version 310 es` with `precision highp float; precision highp int;`. Texture functions stay with the existing `fixups()` so the rename happens after `glslangValidator -E` and a macro cannot hide one.
 - **Found on:** [Well Dweller](../../games/0100217023F6C000/README.md) (93 run-time shaders; see its [`gl_capture.tsv`](../../games/0100217023F6C000/gl_capture.tsv)).
 
 ### Struct uniforms become member rows
 
 - **Symptom:** `uniform LightEnv { … };` failed with `uniform u_LightEnv: type LightEnv (structs are not implemented)`, so every program that used one was missing from the library.
 - **Cause:** GameMaker declares several uniform blocks as struct uniforms, and the layer's `glGetUniformLocation` compares the name the game asks for (minus a `[n]` suffix) against the table's rows, whose name field is 48 bytes — the game asks for `u_LightEnv.m_dirLights_dir` and similar dotted member names.
-- **Fix:** `gl_shaders.py` gained `uni_members()`, which walks a struct type's members and emits one row per member with the dotted name (`u:u_LightEnv.m_dirLights_dir[0]`), adding each member's offset to its parent's (the reflection gives a nested member's offset relative to its parent); arrays of structs return an error.
+- **Fix:** the Mac's GL shader translator (since removed with the Apple shader tools) gained `uni_members()`, which walks a struct type's members and emits one row per member with the dotted name (`u:u_LightEnv.m_dirLights_dir[0]`), adding each member's offset to its parent's (the reflection gives a nested member's offset relative to its parent); arrays of structs return an error.
 - **Found on:** [Well Dweller](../../games/0100217023F6C000/README.md), whose lighting programs were the missing ones.
 
 ## Pipelines and caches

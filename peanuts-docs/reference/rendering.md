@@ -1430,7 +1430,7 @@ The Vulkan layer (`engine/gfx/vk/hle_vk.m`) was written for Hades; Super Mario G
 
 - **Symptom:** no SPIR-V file in the RomFS; SPIRV-Cross refuses a module with "Struct member does not have ArrayStride set".
 - **Cause:** Hagi emits SPIR-V for each GX configuration and creates every pipeline of its pipeline database at boot. Its SPIR-V puts `ArrayStride` on the struct member (`OpMemberDecorate`) instead of the array type, which NVIDIA's driver accepts and SPIRV-Cross refuses.
-- **Fix:** `DM_VK_CAPTURE=<dir>` writes the modules; `vk_shaders.py` reads capture folders like a RomFS; `fix_strides` copies the stride onto the type before translating.
+- **Fix:** `DM_VK_CAPTURE=<dir>` writes the modules; the Mac's Vulkan shader translator (since removed with the Apple shader tools) read capture folders like a RomFS and copied the stride onto the type before translating.
 - **Found on:** [Super Mario Galaxy](../../games/010099C022B96000/README.md) (3,089 modules, 4,535 pipelines).
 
 ### Push constants in the next free buffer slot
@@ -1471,7 +1471,7 @@ The Vulkan layer (`engine/gfx/vk/hle_vk.m`) was written for Hades; Super Mario G
 
 - **Symptom:** Metal refuses the pipeline: "Fragment shader does not write to render target color(0), index(1)".
 - **Cause:** the GX shaders write the second blend source as an ordinary output at location 1 (no `Index` decoration), and pipelines blend with `SRC1` factors; NVIDIA's hardware feeds MRT 1 to source 1.
-- **Fix:** `vk_shaders.py` builds a variant `vk_<key>_d` with that output at `[[color(0), index(1)]]`, which the host takes for pipelines whose blend reads source 1.
+- **Fix:** the Mac's Vulkan shader translator (since removed with the Apple shader tools) built a variant `vk_<key>_d` with that output at `[[color(0), index(1)]]`, which the host took for pipelines whose blend reads source 1.
 - **Found on:** [Super Mario Galaxy](../../games/010099C022B96000/README.md).
 
 ### A NaN kept in a target by ONE, ZERO blending (Android)
@@ -1702,7 +1702,7 @@ Digimon Story Cyber Sleuth: Complete Edition (Media.Vision's MVGL engine, SDK 6.
 
 ### GLSL source translated offline and found by hash
 
-- Shaders are GLSL source compiled at run time with `glShaderSource` / `glCompileShader`. `gl_shaders.py` translates them offline: glslang (`-V -R`: relaxed Vulkan rules gather the loose uniforms into one `gl_DefaultUniformBlock`, whose member offsets the table lists) → SPIR-V → SPIRV-Cross. The host finds each shader by the hash of its text and its stage. Varyings are matched by name, as GL links them: `[[user(locnN)]]` becomes `[[user(<name>)]]`, so a vertex and a fragment shader translated apart still meet. `--fixup-clipspace` maps GL's clip z to Metal's.
+- Shaders are GLSL source compiled at run time with `glShaderSource` / `glCompileShader`. The Mac's GL shader translator (since removed with the Apple shader tools) translated them offline: glslang (`-V -R`: relaxed Vulkan rules gather the loose uniforms into one `gl_DefaultUniformBlock`, whose member offsets the table lists) → SPIR-V → SPIRV-Cross. The host finds each shader by the hash of its text and its stage. Varyings are matched by name, as GL links them: `[[user(locnN)]]` becomes `[[user(<name>)]]`, so a vertex and a fragment shader translated apart still meet. `--fixup-clipspace` maps GL's clip z to Metal's.
 - **Found on:** [Digimon Story Cyber Sleuth: Complete Edition](../../games/010014E00DB56000/README.md): GLSL ES 3.20 source, 1,682 `.shad` files in the MVGL archives (615 distinct) and 37 strings in `main` (post effects, FXAA, shadows, the movie's YUV).
 
 ### GLSL that NVIDIA's compiler accepts and glslang does not
@@ -1724,7 +1724,7 @@ Digimon Story Cyber Sleuth: Complete Edition (Media.Vision's MVGL engine, SDK 6.
 ### GL uniforms, pipelines and attributes
 
 - Uniforms are CPU copies per stage, set as bytes at a draw after they change; pipelines are cached per program by vertex layout, attachment formats, blend and colour mask; disabled vertex arrays read the attribute's current value (GL's default (0, 0, 0, 1) until `glVertexAttrib4f`) through a constant-step buffer. Without `glBindAttribLocation` the game's attribute index is the Metal one: `glGetAttribLocation` returns the shader's own attribute numbers. With it, the layer maps each Metal input to the game's index at the link.
-- A GLSL `bool` is a `uint` in the SPIR-V block; `gl_shaders.py` keeps the declared type, as LÖVE's `Shader:send` takes only a boolean for a bool.
+- A GLSL `bool` is a `uint` in the SPIR-V block; the Mac's GL shader translator kept the declared type, as LÖVE's `Shader:send` takes only a boolean for a bool.
 - **Found on:** [Digimon Story Cyber Sleuth: Complete Edition](../../games/010014E00DB56000/README.md) (no `glBindAttribLocation`); [Balatro](../../games/0100CD801CE5E000/README.md): LÖVE binds VertexPosition, VertexTexCoord, VertexColor and ConstantColor to 0–3 with `glBindAttribLocation` before each link, keeps VertexColor and ConstantColor as disabled arrays and sets their values with `glVertexAttrib4f` (the draw colour); it lists uniforms with `glGetActiveUniform` (types as GL enums, arrays as `name[0]`) and reads their initial values back with `glGetUniformfv` / `iv`.
 
 ### GL textures, swizzles and uploads

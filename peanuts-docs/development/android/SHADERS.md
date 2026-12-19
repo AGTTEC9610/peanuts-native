@@ -174,7 +174,7 @@ A files mod laid over the game's RomFS (`DM_ROMFS_OVERLAY`) can bring models and
 
 The Apple half is no longer in this tree: it was removed after the Mac and iOS hosts. `packer/dmsh_build.py` now holds only the functions the rows below call kept
 (`job_for` and its helpers, which `vk_android_build.py` takes by name), and `dmsh_fetch.py`, `dmsh_vin.py`, `dmsh_pull.py`, `dmsh_logic.py`, `dmsh_alpha.py`,
-`dmsh_mesh.py`, `dmsh_mtlcache.py`, `ios_metal.py`, `own_compilers.py` and `pso_offline.py` are gone. The table stays as the record of what each Metal step became on
+`dmsh_mesh.py`, `dmsh_mtlcache.py`, `ios_metal.py`, `own_compilers.py`, `pso_offline.py`, `c1_guard.py`, `cb_extent.py`, `gl_shaders.py` and `vk_shaders.py` are gone. The table stays as the record of what each Metal step became on
 Vulkan; a step it names as skipped or changed is in the history of the repository, not in its files. `dmsh_geometry.py` and `dmsh_atomic.py` stay for the
 translator tests that read their result as Metal source, and are no longer among `DMSH_CHAIN`'s files.
 
@@ -199,7 +199,7 @@ translator tests that read their result as Metal source, and are no longer among
 | `dmsh_alpha` (`_ba`) | changed: a uint specialization constant in the base module, the reference in the support buffer | [Variants](#variants) |
 | `dmsh_vin` (`_bv`) | changed: integer formats into float inputs are rewritten by the replay (`vka_spvpatch.c`); float formats into integer inputs not yet (no DKB input is integer) | Maxwell hands an integer attribute's bits to the register the shader bit-casts |
 | `dmsh_fetch` (`_bf`), `dmsh_pull` (`_bp`), `dmsh_logic` (`_bl`), `raster_facts`, the TBDR passes (`tbdr_*.py`) | skipped | Metal tile memory, vertex pulling and logic operations; Vulkan has vertex input dynamic state and `logicOp`. The TBDR passes are Mac pass analyses, off by default |
-| `c1_guard.py`, `cb_extent.py` profile tables | not made | they come from the Mac's MSL; a replay that defers uniform updates as `nvn_mtl.m` does can read the same tables from a Mac build of the same chain |
+| `c1_full.tsv`, `cb_extent.tsv` profile tables | not made | they came from the Mac's MSL, and the tools that wrote them are gone; a replay that defers uniform updates would need its own read extents |
 
 Capabilities the translator declares in every module whatever it uses are dropped where nothing uses them (`strip_unused_caps`): `Float64`, the fragment shader interlock capabilities with their extension, and the subgroup capabilities. Storage images declared without a format get `StorageImageRead/WriteWithoutFormat` when they are read or written (the translator leaves them out).
 
