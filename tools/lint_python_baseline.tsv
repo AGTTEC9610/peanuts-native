@@ -140,9 +140,6 @@ pyright	packer/tests/test_nsp_alias.py	reportAttributeAccessIssue	1	Cannot assig
 pyright	packer/tests/test_nsp_alias.py	reportOptionalMemberAccess	1	"exec_module" is not a known attribute of "None"
 pyright	packer/tests/test_nsp_alias.py	reportOptionalMemberAccess	1	"id" is not a known attribute of "None"
 pyright	packer/tests/test_nsp_alias.py	reportOptionalMemberAccess	1	"loader" is not a known attribute of "None"
-pyright	packer/tests/test_nsp_chain.py	reportArgumentType	1	Argument of type "ModuleSpec | None" cannot be assigned to parameter "spec" of type "ModuleSpec" in function "module_from_spec" Type "ModuleSpec | None" is not assignable to type "ModuleSpec" "None" is not assignable to "ModuleSpec"
-pyright	packer/tests/test_nsp_chain.py	reportOptionalMemberAccess	1	"exec_module" is not a known attribute of "None"
-pyright	packer/tests/test_nsp_chain.py	reportOptionalMemberAccess	1	"loader" is not a known attribute of "None"
 pyright	packer/tests/test_nsp_dotnet.py	reportArgumentType	1	Argument of type "ModuleSpec | None" cannot be assigned to parameter "spec" of type "ModuleSpec" in function "module_from_spec" Type "ModuleSpec | None" is not assignable to type "ModuleSpec" "None" is not assignable to "ModuleSpec"
 pyright	packer/tests/test_nsp_dotnet.py	reportArgumentType	1	Argument of type "OSError | TimeoutExpired | CalledProcessError | CompletedProcess[str]" cannot be assigned to parameter "create" of type "bool" in function "object" Type "OSError | TimeoutExpired | CalledProcessError | CompletedProcess[str]" is not assignable to type "bool" "CalledProcessError" is not assignable to "bool"
 pyright	packer/tests/test_nsp_dotnet.py	reportArgumentType	1	Argument of type "OSError | TimeoutExpired | CalledProcessError | CompletedProcess[str]" cannot be assigned to parameter "new_callable" of type "None" in function "object" Type "OSError | TimeoutExpired | CalledProcessError | CompletedProcess[str]" is not assignable to type "None" "CalledProcessError" is not assignable to "None"
@@ -182,15 +179,11 @@ pyright	packer/tests/test_patches.py	reportIndexIssue	8	Object of type "Module("
 pyright	packer/tests/test_patches.py	reportIndexIssue	8	Object of type "Module("os")" is not subscriptable
 pyright	packer/tests/test_patches.py	reportOptionalMemberAccess	3	"exec_module" is not a known attribute of "None"
 pyright	packer/tests/test_patches.py	reportOptionalMemberAccess	3	"loader" is not a known attribute of "None"
-pyright	packer/tests/test_shader_regressions.py	reportArgumentType	2	Argument of type "ModuleSpec | None" cannot be assigned to parameter "spec" of type "ModuleSpec" in function "module_from_spec" Type "ModuleSpec | None" is not assignable to type "ModuleSpec" "None" is not assignable to "ModuleSpec"
-pyright	packer/tests/test_shader_regressions.py	reportOptionalMemberAccess	2	"exec_module" is not a known attribute of "None"
-pyright	packer/tests/test_shader_regressions.py	reportOptionalMemberAccess	2	"loader" is not a known attribute of "None"
+pyright	packer/tests/test_shader_regressions.py	reportArgumentType	1	Argument of type "ModuleSpec | None" cannot be assigned to parameter "spec" of type "ModuleSpec" in function "module_from_spec" Type "ModuleSpec | None" is not assignable to type "ModuleSpec" "None" is not assignable to "ModuleSpec"
+pyright	packer/tests/test_shader_regressions.py	reportOptionalMemberAccess	1	"exec_module" is not a known attribute of "None"
+pyright	packer/tests/test_shader_regressions.py	reportOptionalMemberAccess	1	"loader" is not a known attribute of "None"
 pyright	packer/tests/test_spin_waits.py	reportArgumentType	1	Argument of type "list[FunctionDef | ClassDef | Assign]" cannot be assigned to parameter "body" of type "list[stmt]" in function "__init__" "list[FunctionDef | ClassDef | Assign]" is not assignable to "list[stmt]" Type parameter "_T@list" is invariant, but "FunctionDef | ClassDef | Assign" is not the same as "stmt" Consider switching from "list" to "Sequence" which is covariant
 pyright	packer/tests/test_tail_call.py	reportCallIssue	3	Object of type "ModuleType" is not callable Attribute "__call__" is unknown
-pyright	scripts/build_ipa_from_nsp.py	reportArgumentType	1	Argument of type "str | ((n: Unknown) -> (Unknown | None))" cannot be assigned to parameter "func" of type "(_T1@__new__) -> _S@map" in function "__new__" Type "str | ((n: Unknown) -> (Unknown | None))" is not assignable to type "(Unknown) -> _S@map" Type "str" is not assignable to type "(Unknown) -> _S@map"
-pyright	scripts/build_ipa_from_nsp.py	reportArgumentType	1	Argument of type "str | ((n: Unknown) -> (Unknown | None))" cannot be assigned to parameter "func" of type "(_T1@__new__) -> _S@map" in function "__new__" Type "str | ((n: Unknown) -> (Unknown | None))" is not assignable to type "(_T1@__new__) -> _S@map" Type "str" is not assignable to type "(_T1@__new__) -> _S@map"
-pyright	scripts/build_ipa_from_nsp.py	reportCallIssue	1	Argument expression after ** must be a mapping with a "str" key type
-pyright	scripts/build_ipa_from_nsp.py	reportCallIssue	1	No overloads for "__init__" match the provided arguments Argument types: (Unknown, str, str, str, str, **dict[str | ((n: Unknown) -> (Unknown | None)), str])
 pyright	scripts/build_ipa_from_nsp.py	reportOptionalIterable	1	Object of type "None" cannot be used as iterable value
 pyright	scripts/build_ipa_from_nsp.py	reportOptionalMemberAccess	1	"close" is not a known attribute of "None"
 pyright	scripts/build_ipa_from_nsp.py	reportOptionalOperand	1	Operator "-" not supported for "None"
@@ -211,9 +204,5 @@ ruff	tools/sdis.py	F841	1	Local variable `lo` is assigned to but never used
 ruff	packer/tests/test_gpuprof.py	F401	1	`os` imported but unused
 ruff	packer/tests/test_gpuprof.py	F401	1	`sys` imported but unused
 ruff	packer/tests/test_image_atomic_bounds.py	B023	1	Function definition does not bind loop variable `dependencies`
-ruff	packer/tests/test_nsp_incremental.py	B023	1	Function definition does not bind loop variable `build`
-ruff	packer/tests/test_nsp_incremental.py	B023	1	Function definition does not bind loop variable `own`
-ruff	packer/tests/test_nsp_incremental.py	B023	1	Function definition does not bind loop variable `roots`
-ruff	packer/tests/test_nsp_incremental.py	B023	1	Function definition does not bind loop variable `sh`
 ruff	packer/tests/test_spin_waits.py	F401	1	`sys` imported but unused
 ruff	scripts/build_ipa_from_nsp.py	B020	1	Loop control variable `note` overrides iterable it iterates
