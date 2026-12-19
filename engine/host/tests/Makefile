@@ -733,6 +733,14 @@ $(B)/t_android_pend_race: t_android_pend_race.c $(VKA)/vka_pend.h | $(B)
 .PHONY: android-pend-race
 android-pend-race: $(B)/t_android_pend_race
 	$(B)/t_android_pend_race
+# Placed memory's diagnostics (vka_placediag.h; vka_mem.c "N placements" and "N give-backs" lines): asks by reason, ranges placed again after a give-back, waits for
+# give-backs. Built with run; android-placediag builds and runs it
+run: $(B)/t_android_placediag
+$(B)/t_android_placediag: t_android_placediag.c $(VKA)/vka_placediag.h $(VKA)/vka_pend.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -pthread -o $@ t_android_placediag.c
+.PHONY: android-placediag
+android-placediag: $(B)/t_android_placediag
+	$(B)/t_android_placediag
 # the resolution scale's arithmetic (vka_resscale.h; vka_tex.c vka_resscale.inc, DM_RES_SCALE): the factor, image sizes, rectangles, the table of
 # shapes kept at 1x and the scan of a module for the translator's scale code. Built with run; android-resscale builds and runs it
 run: $(B)/t_android_resscale

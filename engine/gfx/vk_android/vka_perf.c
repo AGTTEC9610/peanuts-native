@@ -306,10 +306,12 @@ void dm_perf_time_constraint(uint64_t period_ns) {
 // pipeline cache (off the frame path since 2026-11-03, listed to rule it out); "waited for prewarm" the frame path waiting for a prewarm thread that was making the same
 // pipeline; "pool placement" the time memory pools took to become placed Vulkan memory on any thread (vka_mem.c; the work only, not the wait for another placement),
 // "give-back" the time finalized pools took to become anonymous memory again (with the wait for the GPU to be done with them), and "the pool table's lock waited for"
-// the lookups that waited for the segment table meanwhile, on the replay thread and on the others (the game's NVN calls). gpb_gpu_extra, when the line is printed (8 frames later): the GPU's span against its busy time (vka_exec.c): a span far above the busy time is GPU time spent
+// the lookups that waited for the segment table meanwhile, on the replay thread and on the others (the game's NVN calls); "waited for give-backs" (only when some did) the
+// placements and releases that waited for a give-back over their range to end (vka_mem.c pend_wait), the time and the number of waits. gpb_gpu_extra, when the line is printed (8 frames later): the GPU's span against its busy time (vka_exec.c): a span far above the busy time is GPU time spent
 // waiting for the recording, i.e. a CPU stall on the replay thread, not GPU work
 void vka_worker_waits(uint64_t *room_ns, uint64_t *sub_ns); uint64_t vka_enc_waits(void); uint64_t vka_worker_sub_cpu(void);
 void vka_mem_waits(uint64_t *place_ns, uint64_t *place_bytes, uint64_t *place_n, uint64_t *give_ns, uint64_t *wait_rec_ns, uint64_t *wait_other_ns);
+void vka_mem_pend_waits(uint64_t *ns, uint64_t *n);   // vka_mem.c: the waits for give-backs (pend_wait), for "waited for give-backs" below
 void vka_tex_new_stats(uint64_t *n, uint64_t *ns);   // vka_tex.c: new images and the time they took on the replay thread (with their first content), for "new images" below
 void vka_pso_frame_waits(uint64_t *kept_ns, uint64_t *skips, uint64_t *fill_ns);   // vka_pso.c: "kept-result pipelines", "skipped draws", "pipeline states" below
 // The busiest threads of a long frame. A sampler thread (dm-lfthreads) reads every thread's run time (/proc/self/task/<tid>/schedstat, ns; else stat's utime + stime in
@@ -393,6 +395,7 @@ static void *ts_main(void *a) {
 void gpb_frame_extra(uint64_t f, char *out, size_t n) {
     static uint64_t proom, psub, penc, psave, ppw, ppl, pplb, ppln, pgv, pwr, pwo, pt, psc, pnn, pnns; static int init;
     static uint64_t pkept, pskip, pfill; uint64_t kept = 0, skip = 0, fill = 0; vka_pso_frame_waits(&kept, &skip, &fill);
+    static uint64_t ppwn, ppwns; uint64_t pwns = 0, pwn = 0; vka_mem_pend_waits(&pwns, &pwn);
     uint64_t nn = 0, nns = 0; vka_tex_new_stats(&nn, &nns);
     uint64_t room = 0, sub = 0, enc = vka_enc_waits(), save = 0, pw = 0, pl = 0, plb = 0, pln = 0, gv = 0, wr = 0, wo = 0, t = ts_now(), sc = vka_worker_sub_cpu(); vka_worker_waits(&room, &sub); vka_pso_waits(&save, &pw);
     vka_mem_waits(&pl, &plb, &pln, &gv, &wr, &wo);
@@ -406,6 +409,8 @@ void gpb_frame_extra(uint64_t f, char *out, size_t n) {
         size_t o = strlen(out);   // the pipelines' share the replay recording holds: kept-result draws' pipelines waited for, pipeline states filled, draws skipped
         if (o < n) snprintf(out + o, n - o, "; kept-result pipelines waited for %.1f ms, pipeline states filled %.1f ms, skipped draws %llu",
                             (kept - pkept) / 1e6, (fill - pfill) / 1e6, (unsigned long long)(skip - pskip));
+        o = strlen(out);
+        if (pwn != ppwn && o < n) snprintf(out + o, n - o, "; waited for give-backs %.1f ms (%llu)", (pwns - ppwns) / 1e6, (unsigned long long)(pwn - ppwn));
         if (ts_on && t - pt >= 100000000ull) {   // a long frame: the sampler names its busiest threads (read back at print time, gpb_gpu_extra)
             pthread_mutex_lock(&g_tsmu);
             int q = (int)(f % TS_REQ); g_tsq[q].f = f; g_tsq[q].since = pt; g_tsq[q].state = 1; g_tsq[q].s[0] = 0;
@@ -414,7 +419,7 @@ void gpb_frame_extra(uint64_t f, char *out, size_t n) {
         }
     } else if (n) out[0] = 0;
     proom = room; psub = sub; penc = enc; psave = save; ppw = pw; ppl = pl; pplb = plb; ppln = pln; pgv = gv; pwr = wr; pwo = wo; pt = t; psc = sc; pnn = nn; pnns = nns; init = 1;
-    pkept = kept; pskip = skip; pfill = fill;
+    pkept = kept; pskip = skip; pfill = fill; ppwn = pwn; ppwns = pwns;
 }
 void gpb_gpu_extra(uint64_t f, char *out, size_t n) {
     double s = vka_gpu_span_ms(f), b = gpb_gpu_ms(f);
