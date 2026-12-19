@@ -452,10 +452,11 @@ static uint64_t rt_code_block_find(size_t size);
 // The block is guest code for the host's thread pause from now on (hle_thread.c dm_guest_code_range): a game thread running the helper is stopped as one running the game
 void dm_guest_code_range(uint64_t lo, uint64_t hi);
 __attribute__((weak)) int dm_account_start_save_dir(const char *base, char *out, size_t cap);   // hle_account.c; absent in this file's PC test
+static _Atomic uint64_t g_helper_lo, g_helper_hi;   // the block handed out last (the load plan's mailbox is in it): companions may read, write and point into it
 static uint64_t rt_code_block(void *u, size_t size) {
     (void)u;
     uint64_t at = rt_code_block_find(size);
-    if (at) dm_guest_code_range(at, at + size);
+    if (at) { dm_guest_code_range(at, at + size); atomic_store(&g_helper_hi, at + size); atomic_store(&g_helper_lo, at); }
     return at;
 }
 static uint64_t rt_code_block_find(size_t size) {
@@ -482,6 +483,31 @@ static uint64_t rt_code_block_find(size_t size) {
     }
     return 0;
 }
+// What a companion may reach: the game's memory and nothing else. A package names addresses (a manifest point can start from an absolute one and follow pointers), and
+// the reads and writes below go through the kernel, which would copy to and from any page of the process. So a range must lie in
+//   - the guest block (hle_svc.c dm_guest_as_contains: the reservation itself, so a segment the GPU side placed in it stays reachable), and for a write or a direct pointer
+//     only on pages the host's bookkeeping says are mapped now (dm_guest_unmapped: the heap's open size, the alias region's page bitmap): the read cache is up to 2 s old,
+//     a heap the game shrank or alias pages it unmapped are inaccessible host pages at once, and a module's loads through a pointer are its own (no fault hook takes them);
+//   - a loaded module's image, or the package's helper block (rt_code_block: the load plan's mailbox);
+//   - for a read or a write only: the game's Unreal heap when the host runs it (hle_uemalloc.c: Unreal's allocator on the host's malloc, outside the guest block; Octopath
+//     Traveler 0's and Dragon Quest III's companions read and write their objects there). That heap is not told apart from the host's other malloc memory, so for those
+//     games this part stays as wide as before; no direct pointer into it is handed out
+// Anything else is refused: the read and the write fail, the pointer is NULL, and every caller skips the value or the page
+int dm_guest_as_contains(uintptr_t a);   // hle_svc.c
+__attribute__((weak)) int dm_ue_heap_live(void);   // hle_uemalloc.c
+enum { RT_READ, RT_WRITE, RT_POINTER };
+static int rt_mem_allowed(uint64_t addr, size_t len, int how) {
+    if (!len || addr + (len - 1) < addr) return 0;
+    uint64_t last = addr + (len - 1);
+    if (dm_guest_as_contains((uintptr_t)addr)) return dm_guest_as_contains((uintptr_t)last) && (how == RT_READ || !dm_guest_unmapped((uintptr_t)addr, len));
+    for (int i = 0; i < g_nmod; i++) {
+        uint64_t b = (uint64_t)(uintptr_t)g_mod[i].base;
+        if (g_mod[i].loaded && b && addr >= b && last - b < g_mod[i].size) return 1;
+    }
+    uint64_t lo = atomic_load(&g_helper_lo), hi = atomic_load(&g_helper_hi);
+    if (lo && addr >= lo && last < hi) return 1;
+    return how != RT_POINTER && dm_ue_heap_live && dm_ue_heap_live() && !dm_guest_as_contains((uintptr_t)last);
+}
 static int rt_range_has(uint64_t addr, size_t len) {   // [addr, addr+len) inside one cached readable range
     pthread_mutex_lock(&g_rd_mu);
     int lo = 0, hi = g_nrd - 1, ok = 0;
@@ -494,7 +520,8 @@ static int rt_range_has(uint64_t addr, size_t len) {   // [addr, addr+len) insid
 // dm_fault_hook_register), and rt_read_fault takes a read fault of a thread that is inside rt_copy back to rt_copy, which answers "not readable"; the caller then asks
 // the kernel (plat_mem_read), which says how it is now, and the cache is read again. Per thread (g_rd_guard), so a fault of any other thread, or of this one elsewhere, is
 // not ours. _setjmp keeps no signal mask (no system call per read); the two signals are unblocked on the rare way back.
-// Not covered: memory a package's module reads through a pointer it was handed (rt_mem_pointer, the module's get_read_pointer): those loads are the module's own
+// Not covered: memory a package's module reads through a pointer it was handed (rt_mem_pointer, the module's get_read_pointer): those loads are the module's own, so
+// rt_mem_pointer hands out pointers only into pages the host knows are mapped (rt_mem_allowed)
 static __thread jmp_buf *g_rd_guard;
 static _Atomic uint64_t g_rd_faults;
 static int rt_read_fault(void *addr, int is_write, void *uc) {
@@ -524,6 +551,7 @@ static void rd_note(_Atomic uint64_t *ring, _Atomic unsigned *n, uint64_t addr) 
 }
 static int rt_mem_read(void *u, uint64_t addr, void *buf, size_t len) {
     (void)u;
+    if (!rt_mem_allowed(addr, len, RT_READ)) { atomic_fetch_add_explicit(&g_rdn_refused, 1, memory_order_relaxed); rd_note(g_rd_bad, &g_rd_bad_n, addr); return 0; }
     if (rt_range_has(addr, len)) {
         if (rt_copy(buf, addr, len)) { rt_orig_apply(addr, buf, len); atomic_fetch_add_explicit(&g_rdn_cached, 1, memory_order_relaxed); return 1; }
         rt_ranges_refresh();   // the cache was wrong: read it again, and let the kernel answer this read
@@ -580,6 +608,10 @@ static int rt_pipe_write(uint64_t addr, const void *buf, size_t len) {
 }
 static int rt_mem_write(void *u, uint64_t addr, const void *buf, size_t len) {
     (void)u;
+    if (!rt_mem_allowed(addr, len, RT_WRITE)) {
+        static atomic_int said; if (!atomic_exchange(&said, 1)) __android_log_print(ANDROID_LOG_WARN, "peanuts", "companion guest write of %zu bytes at 0x%" PRIx64 " refused: not the game's mapped memory (logged once)", len, addr);
+        return 0;
+    }
     // The host's rule for its own writes of guest memory (dm.h dm_guest_write_prepare): a page the GPU's dirty tracking holds read-only is given back first and marked as
     // written, since a system call into it fails with EFAULT where the game's own store would fault and be let through. A companion's write into such a page (a value in
     // a block the game also hands the GPU) failed until now. The hooks take no lock: table lookups, atomics and mprotect (crash.c), also with the game's threads stopped
@@ -596,10 +628,9 @@ static int rt_mem_write(void *u, uint64_t addr, const void *buf, size_t len) {
 }
 static uint8_t *rt_mem_pointer(void *u, uint64_t addr, size_t len) {
     (void)u; uint8_t b;
-    if (!len) return NULL;
+    if (!rt_mem_allowed(addr, len, RT_POINTER)) return NULL;   // (also an empty or wrapping span)
     if (g_nor && addr < g_or_hi && addr + len > (g_or_lo & ~(uint64_t)0xfff)) return NULL;   // main's rewritten part: read through rt_mem_read (rt_orig_apply)
     if (rt_range_has(addr, len)) return (uint8_t *)(uintptr_t)addr;
-    if (addr + (len - 1) < addr) return NULL;   // the span wraps
     if (plat_mem_read(addr, &b, 1) || plat_mem_read(addr + len - 1, &b, 1)) return NULL;   // both ends read: the guest block is contiguous between
     return (uint8_t *)(uintptr_t)addr;
 }
