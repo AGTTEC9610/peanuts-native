@@ -655,7 +655,19 @@ DM_XBOX_LABELS	developer	Input			text			both
 DM_ZBIC_LIB	developer	Diagnostics			text			both						
 NXIMPORT_THREADS	developer	Performance			text			both						
 NX_DEBUG	developer	Diagnostics			text			both						
+PN_AMIIBO	developer	Game			text			both						
+PN_AUDIO_FOLLOW	developer	Audio			text			both						
 PN_BUILD_ID	developer	Diagnostics			text			both						
+PN_COMPANION	developer	Game			text			both						
 PN_GPU_FLOOR_BEAT	developer	Graphics			text			both						
 PN_GPU_FLOOR_BEAT_MS	developer	Graphics			text			both						
+PN_LOCK_SPIN	developer	Performance			text			both						
+PN_NET_TRACE	developer	Diagnostics			text			both						
+PN_NEXTENDO_COUNTRY	internal	Game			text			both						the launcher's alone; an env.txt line is dropped
+PN_NEXTENDO_NAT	internal	Game			text			both						the launcher's alone; an env.txt line is dropped
+PN_NEXTENDO_PID	internal	Game			text			both						the launcher's alone; an env.txt line is dropped
+PN_NEXTENDO_PIN	internal	Game			text			both						the launcher's alone; an env.txt line is dropped
+PN_NEXTENDO_SERVER	internal	Game			text			both						the launcher's alone; an env.txt line is dropped
+PN_NEXTENDO_TOKEN	internal	Game			text			both						the launcher's alone; an env.txt line is dropped
+PN_ONLINE	internal	Game			text			both						the launcher's alone; an env.txt line is dropped
 PN_SHADERWATCH	developer	Graphics			text		off	both						

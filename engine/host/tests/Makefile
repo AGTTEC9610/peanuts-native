@@ -1072,6 +1072,14 @@ peanuts-lockspin: $(B)/t_peanuts_lockspin
 peanuts-host: peanuts-lockspin
 $(B)/t_peanuts_lockspin: t_lockspin.c t_peanuts_lockspin_host.c ../hle_thread.c ../dm.h $(GAME_H) | $(B)
 	$(CLANG) -O1 -g -Wall -Wno-format -Wno-unused-function -Wno-unused-variable $(PN_ASIF) -DDM_TEST_HOOKS -DDM_TEST_THREAD_ENTER -I.. $(GINC) -o $@ t_lockspin.c t_peanuts_lockspin_host.c -lpthread -lm
+# t_peanuts_kernel: Horizon's rules for single thread SVCs (SignalToAddress types 1 and 2, a thread closed before StartThread, pause and context of a thread
+# not running, core masks), hle_thread.c through t_peanuts_lockspin_host.c
+.PHONY: peanuts-kernel
+peanuts-kernel: $(B)/t_peanuts_kernel
+	$(B)/t_peanuts_kernel
+peanuts-host: peanuts-kernel
+$(B)/t_peanuts_kernel: t_peanuts_kernel.c t_peanuts_lockspin_host.c ../hle_thread.c ../dm.h $(GAME_H) | $(B)
+	$(CLANG) -O1 -g -Wall -Wno-format -Wno-unused-function -Wno-unused-variable $(PN_ASIF) -DDM_TEST_THREAD_ENTER -I.. $(GINC) -o $@ t_peanuts_kernel.c -lpthread -lm
 # t_peanuts_yieldpace: yield pacing (hle_thread.c yield_wait) with the clock, nanosleep and sched_yield replaced: the 2 ms start beside a working thread, the early start
 # when no other guest thread works, yields that move on, and a frame limiter's wait that ends on time once its period is learned
 .PHONY: peanuts-yieldpace

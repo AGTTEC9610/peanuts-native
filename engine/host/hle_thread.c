@@ -25,6 +25,9 @@
 #define R_BAD_HANDLE  0xE401u   // 114
 #define R_BAD_STATE   0xFA01u   // 125
 #define R_OUT_OF_RES  0xCE01u   // 103
+#define R_BAD_CORE    0xE201u   // 113 InvalidCoreId
+#define R_BAD_COMBO   0xE801u   // 116 InvalidCombination
+#define PROC_CORES    7ull      // the process's cores, as GetInfo CoreMask reports them (hle_svc.c)
 #define WAITERS_BIT   0x40000000u
 #define H_CUR_THREAD  0xFFFF8000u
 
@@ -76,6 +79,7 @@ typedef struct thr {
     struct thr *all;           // All-threads chain (for the state dump)
     int last_svc; uint64_t last_lr;
     uint8_t svcs[8]; unsigned nsvcs;   // the last eight SVCs of any kind, for the crash dump's thread line (svc_thread_crashed)
+    int pins;                  // SetThreadActivity waits on pcv: until it is done neither CloseHandle nor the exit frees the object (under G)
     int closed;                // Handle closed: the object is freed only when this holds together with exited (Horizon: the thread object goes away with the last reference)
     uint64_t nsvc;             // SVC count (for the state dump)
     uint64_t nyield, nyield_seen, nbackoff, nbackoff_seen;   // Yields (SleepThread 0/-1/-2) and those the back-off turned into short sleeps, with both counts at the last power report (dm_yield_top)
@@ -691,7 +695,6 @@ static void qos_map_init(void) {
     if (d) sscanf(d, "%d,%d", &g_qos_e1, &g_qos_e2);
     if (g_qos_map) LOG("DM_QOS_MAP=1: guest threads get QoS by priority (≤%d interactive, ≤%d user-initiated, the rest utility)", g_qos_e1, g_qos_e2);
 }
-int dm_qos_map_on(void) { return g_qos_map; }
 static plat_qos_t prio_qos(int prio) {
     if (!g_qos_map) return PLAT_QOS_USER_INTERACTIVE;
     return prio <= g_qos_e1 ? PLAT_QOS_USER_INTERACTIVE : prio <= g_qos_e2 ? PLAT_QOS_USER_INITIATED : PLAT_QOS_UTILITY;
@@ -730,6 +733,7 @@ static void core_lock_give(thr_t *t) {
     int c = t->clk; t->clk = -1;
     pthread_mutex_lock(&g_core_lk[c].m); g_core_lk[c].owner = NULL; g_core_lk[c].serving++; pthread_cond_broadcast(&g_core_lk[c].c); pthread_mutex_unlock(&g_core_lk[c].m);
 }
+static void thr_free(thr_t *t);
 static void *thread_main(void *p) {
     thr_t *t = p;
     pthread_setspecific(g_keythr, t);
@@ -743,7 +747,9 @@ static void *thread_main(void *p) {
     guest_thread_init(); guest_thread_set_id(t->id);
     t->clk = -1;   // core lock, no core lock held yet
     guest_gate_stack(1);   // the guest runs on its own stack from dm_thread_enter on: this pthread's stack below this frame is where its SVCs run
-    pthread_mutex_lock(&G); while (!t->started) pthread_cond_wait(&t->cv, &G); t->entered = 1; pthread_mutex_unlock(&G);
+    pthread_mutex_lock(&G); while (!t->started && !t->exited) pthread_cond_wait(&t->cv, &G);
+    if (!t->started) { pthread_setspecific(g_keythr, NULL); thr_free(t); pthread_mutex_unlock(&G); return NULL; }   // closed before StartThread (CloseHandle)
+    t->entered = 1; pthread_mutex_unlock(&G);
     { char nb[48], hn[64]; snprintf(hn, sizeof hn, "%#x %s", t->handle, thr_name(t, nb, sizeof nb)); plat_thread_set_name(hn); }   // the guest's name (set before StartThread) for sample / Instruments
     core_lock_take(t);   // core lock
     dm_thread_enter(t->entry, t->arg, t->stack_top);   // Does not return: the guest must exit through ExitThread
@@ -764,11 +770,14 @@ static void thread_exit(thr_t *t) {
     t->exit_ns = now_ns(); t->exit_tick = dm_thread_tick_fn ? dm_thread_tick_fn() : 0;
     // No logging here: the exit happens on the guest thread's own stack (some are only a dozen or so KiB), and a printf with floating point would blow the stack (real-device smoke test: SIGBUS when LibcurlResolver exits, backtrace fprintf → __dtoa). Only the time is recorded, and it is printed later in the state dump
     pthread_mutex_lock(&G);
+    // a paused thread does not exit until it is resumed, as on Horizon (the resume of an exited thread is InvalidState, which nn::os aborts on); as thr_svc_leave
+    while (atomic_load(&t->pause_req)) { t->paused = 1; pthread_cond_broadcast(&t->pcv); pthread_cond_wait(&t->pcv, &G); }
     t->exited = 1;
     main_handoff_notify(t);
     wake_sync_waiters(t);   // Synchronization waiters on this thread re-check
+    atomic_store(&t->svc_regs, NULL);   // the gate frame is on this pthread's stack, which goes away
     pthread_setspecific(g_keythr, NULL);
-    if (t->closed) thr_free(t);
+    if (t->closed && !t->pins) thr_free(t);
     pthread_mutex_unlock(&G);
     pthread_exit(NULL);
 }
@@ -1165,14 +1174,6 @@ int dm_guest_wait_take(uint64_t *total_ns, uint64_t *max_ns, uint64_t *sleep_ns,
     pthread_mutex_unlock(&G);
     return 1;
 }
-// All live guest threads (used by the sampler DM_SAMPLE=ms:*): fill the pthreads into out, return the count
-int thr_list(pthread_t *out, int max) {
-    int n = 0;
-    pthread_mutex_lock(&G);
-    for (thr_t *t = g_all; t && n < max; t = t->all) if (!t->exited && t->started) out[n++] = t->pt;
-    pthread_mutex_unlock(&G);
-    return n;
-}
 // Soak readings (DM_SOAK): handle table usage, live guest threads, total thread objects (including exited but not yet freed)
 void thr_counts(int *handles, int *live, int *objs) {
     int nh = 0, nl = 0, no = 0;
@@ -1191,23 +1192,7 @@ int thr_limit_used(void) {
     pthread_mutex_unlock(&G);
     return n;
 }
-// Get the guest thread name by pthread (used by per-thread CPU sampling DM_THRCPU, memstat.m): returns 0 if not a guest thread
-int thr_name_of(pthread_t pt, char *out, size_t n) {
-    int ok = 0; char nb[64];
-    pthread_mutex_lock(&G);
-    for (thr_t *t = g_all; t; t = t->all) if (t->pt == pt && !t->exited) { snprintf(out, n, "%#x %s", t->handle, thr_name(t, nb, sizeof nb)); ok = 1; break; }
-    pthread_mutex_unlock(&G);
-    return ok;
-}
 uint32_t thr_cur_handle(void) { thr_t *t = pthread_getspecific(g_keythr); return t ? t->handle : 0; }   // Only reads TSD, usable in a signal handler
-// Find a live guest thread by thread name (used by the sampler); returns 0 if not found
-int thr_find_by_name(const char *name, pthread_t *out) {
-    char nb[32]; int ok = 0;
-    pthread_mutex_lock(&G);
-    for (thr_t *t = g_all; t; t = t->all) if (!t->exited && !strcmp(thr_name(t, nb, sizeof nb), name)) { *out = t->pt; ok = 1; break; }
-    pthread_mutex_unlock(&G);
-    return ok;
-}
 // State dump (called from crash.c on watchdog / crash; read-only, takes no lock): what each guest thread is waiting on and where its most recent SVC was issued from
 // During a state dump, take the backtrace of other guest threads: suspend → read registers → walk the frame pointer chain (both guest code and gate blocks keep the x29 chain) → resume; only main / sdk frames are printed
 static void thr_bt(thr_t *t) {
@@ -1652,12 +1637,14 @@ static int svc_thread_impl(int num, uint64_t *regs) {
     if (g_flag.thr && num != 0x0B) { thr_t *me = pthread_getspecific(g_keythr); LOG("[%#x] svc %#x x0=%#llx x1=%#llx x2=%#llx x3=%#llx", me ? me->handle : 0, num, regs[0], regs[1], regs[2], regs[3]); }
     switch (num) {
     case 0x08: {  // CreateThread(→w1 handle; x1 entry, x2 argument, x3 stack top, w4 priority, w5 core)
+        int core = (int)regs[5] == -2 ? 0 : (int)regs[5];
+        if (core < 0 || core > 3 || !(PROC_CORES >> core & 1)) { regs[0] = R_BAD_CORE; return 1; }   // Horizon: -1 and -3 too
         thr_t *t = calloc(1, sizeof *t);
         wait_cv_init(&t->cv); pthread_cond_init(&t->pcv, NULL);   // wait_cv_init (WAIT_CLOCK)
         t->entry = regs[1]; t->arg = regs[2]; t->stack_top = regs[3] & ~0xFull;
         // Core -2 (IdealCoreUseProcessValue) = the process's default ideal core (0 for this game), with an affinity mask of just that core - as in the Horizon kernel. It used to be recorded as -2 and GetCurrentProcessorNumber answered -2;
         //   SMBW's font engine picks its per-core engine slot by the current core number and crashed indexing with -2 (main +0x107dbc0, SequenceBackgroundWorker thread)
-        t->prio = (int)regs[4]; t->core = (int)regs[5] >= 0 ? (int)regs[5] : 0; t->mask = 1ull << t->core;
+        t->prio = (int)regs[4]; t->core = core; t->mask = 1ull << t->core;
         t->born_ns = now_ns(); t->born_tick = dm_thread_tick_fn ? dm_thread_tick_fn() : 0;
         pthread_mutex_lock(&G); t->handle = h_new(O_THREAD, t); t->id = g_next_id++; pthread_mutex_unlock(&G);
         pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, 1 << 20);
@@ -1698,15 +1685,24 @@ static int svc_thread_impl(int num, uint64_t *regs) {
     case 0x0D: { pthread_mutex_lock(&G); thr_t *t = h_get((uint32_t)regs[0], O_THREAD);   // SetThreadPriority; under DM_QOS_MAP the class follows (now on the calling thread, else at the target's next SVC)
         if (t) { t->prio = (int)regs[1]; if (g_qos_map) { if (t == cur()) qos_apply(t); else atomic_store(&t->qos_pending, 1); } }
         regs[0] = t ? 0 : R_BAD_HANDLE; pthread_mutex_unlock(&G); return 1; }
-    case 0x0E: { thr_t *t = h_get((uint32_t)regs[2], O_THREAD);
-                 regs[0] = t ? 0 : R_BAD_HANDLE; regs[1] = t ? (uint64_t)(uint32_t)t->core : 0; regs[2] = t ? t->mask : 0; return 1; }
+    case 0x0E: { pthread_mutex_lock(&G); thr_t *t = h_get((uint32_t)regs[2], O_THREAD);
+                 regs[0] = t ? 0 : R_BAD_HANDLE; regs[1] = t ? (uint64_t)(uint32_t)t->core : 0; regs[2] = t ? t->mask : 0; pthread_mutex_unlock(&G); return 1; }
     case 0x0F: {  // SetThreadCoreMask(w0, w1 ideal core, x2 mask): -2 = use the process default (ideal core 0, mask of just that core), -1 = don't care, -3 = leave the ideal core unchanged (as in the Horizon kernel); the host only keeps the bookkeeping
-        thr_t *t = h_get((uint32_t)regs[0], O_THREAD);
-        if (t) { int c = (int)regs[1]; if (c >= 0) t->core = c; if (c == -2) { t->core = 0; t->mask = 1; } else if (regs[2]) t->mask = regs[2];
+        // Refused as Horizon does: a mask outside the process's cores or a core that is none of 0-3, -1, -3 (InvalidCoreId); an empty mask or one without its ideal core (InvalidCombination)
+        pthread_mutex_lock(&G);
+        thr_t *t = h_get((uint32_t)regs[0], O_THREAD); int c = (int)regs[1]; uint64_t m = regs[2]; int64_t r = 0;
+        if (c == -2) { c = 0; m = 1; }
+        if (!t) r = R_BAD_HANDLE;
+        else if (m & ~PROC_CORES) r = R_BAD_CORE;
+        else if (!m) r = R_BAD_COMBO;
+        else if (c > 3 || c < -3) r = R_BAD_CORE;
+        else if (c >= 0 && !(m >> c & 1)) r = R_BAD_COMBO;
+        else { if (c >= 0) t->core = c; t->mask = m;
             // The ideal core is not in the new mask (-2/-3 keep the ideal core but pin the thread to other cores): as in Horizon, move the ideal core to the lowest core in the mask.
             // Otherwise GetCurrentProcessorNumber reports core 0 even for threads pinned to cores 1 / 2, and a job system with per-core queues (SMBW's BaseProcExecutor) takes core 0's work while nobody drains the queues of cores 1 / 2
-            if (t->mask && (t->core < 0 || !(t->mask >> t->core & 1))) t->core = __builtin_ctzll(t->mask); }
-        regs[0] = t ? 0 : R_BAD_HANDLE; return 1;
+            if (t->core < 0 || !(t->mask >> t->core & 1)) t->core = __builtin_ctzll(t->mask); }
+        pthread_mutex_unlock(&G);
+        regs[0] = (uint64_t)r; return 1;
     }
     case 0x10: { thr_t *t = cur(); int c = t->core;   // The current core number is always 0..2 (never negative); a thread with no ideal core reports the lowest core its mask allows, not core 0 outside it
                  regs[0] = (uint64_t)(uint32_t)(c >= 0 ? c : t->mask ? __builtin_ctzll(t->mask) : 0); return 1; }
@@ -1715,7 +1711,7 @@ static int svc_thread_impl(int num, uint64_t *regs) {
         pthread_mutex_lock(&G);
         thr_t *t = h_get((uint32_t)regs[0], O_THREAD); int64_t r = 0;
         if (!t) r = R_BAD_HANDLE;
-        else if (t == me) r = R_BAD_STATE;
+        else if (t == me || !t->started || t->exited) r = R_BAD_STATE;   // Horizon: only a runnable or waiting thread
         else if (act == 1) {
             atomic_store(&t->pause_req, 1);
             t->world = 0;   // the game's own pause takes the thread over from a stop of all threads under way (dm_guest_stop_all), whose end then leaves it paused
@@ -1724,15 +1720,16 @@ static int svc_thread_impl(int num, uint64_t *regs) {
             // the flag is set from what holds now, not left as an earlier pause had it. An SVC's exit clears it only on its slow path
             // (thr_svc_leave), so after "paused inside an SVC, resumed before the SVC ended" it stayed 1 and the next pause took a running thread for a stopped one.
             // ctx_ok: still held in the pause signal's handler (a stop of all threads that is ending, or one that just handed the thread over)
-            t->paused = !t->started || t->exited || (st & 1) || t->ctx_ok || (t->native_wait > 0 && t->nat_ctx_ok);   // a native wait with an exact (big-stack) context counts as paused
+            t->paused = (st & 1) || t->ctx_ok || (t->native_wait > 0 && t->nat_ctx_ok);   // a native wait with an exact (big-stack) context counts as paused
             uint64_t t0 = now_ns(); int warned = 0;
+            t->pins++;
             while (!t->paused && !t->exited) {
-                pthread_mutex_unlock(&G); pthread_kill(t->pt, SIGUSR2); pthread_mutex_lock(&G);
-                if (t->paused || t->exited) break;
+                pthread_kill(t->pt, SIGUSR2);   // holding G: a thread not yet exited under G is still there to signal (as dm_guest_stop_all)
                 struct timespec dl; clock_gettime(CLOCK_REALTIME, &dl); dl.tv_nsec += 100000; if (dl.tv_nsec >= 1000000000) { dl.tv_sec++; dl.tv_nsec -= 1000000000; }
                 pthread_cond_timedwait(&t->pcv, &G, &dl);
                 if (!warned && now_ns() - t0 > 1000000000ull) { warned = 1; LOG("[RED] thread %#x still not suspended after more than 1 second (stuck in host code?)", t->handle); }
             }
+            if (!--t->pins && t->closed && t->exited) thr_free(t);
         } else { atomic_store(&t->pause_req, 0); atomic_fetch_and(&t->svc_state, ~2); if (!t->ctx_ok) t->paused = 0; pthread_cond_broadcast(&t->pcv); }   // clear paused for SVC/native-wait threads on resume
         pthread_mutex_unlock(&G);
         { static int n; if (n++ < 4) LOG("SetThreadActivity %#x → %s (%s)", (uint32_t)regs[0], act ? "pause" : "resume", r ? "failed" : "ok"); }
@@ -1742,12 +1739,12 @@ static int svc_thread_impl(int num, uint64_t *regs) {
         pthread_mutex_lock(&G);
         thr_t *t = h_get((uint32_t)regs[1], O_THREAD); int64_t r = 0;
         if (!t) r = R_BAD_HANDLE;
-        else if (!t->paused) r = R_BAD_STATE;
+        else if (!t->paused || !t->started || t->exited) r = R_BAD_STATE;
         else ctx_fill(t, (hz_ctx_t *)regs[0]);
         pthread_mutex_unlock(&G);
         regs[0] = (uint64_t)r; return 1;
     }
-    case 0x25: { thr_t *t = h_get((uint32_t)regs[1], O_THREAD); regs[0] = t ? 0 : R_BAD_HANDLE; regs[1] = t ? t->id : 0; return 1; }
+    case 0x25: { pthread_mutex_lock(&G); thr_t *t = h_get((uint32_t)regs[1], O_THREAD); regs[0] = t ? 0 : R_BAD_HANDLE; regs[1] = t ? t->id : 0; pthread_mutex_unlock(&G); return 1; }
 
     case 0x1A: {  // ArbitrateLock(w0 owner handle, x1 address, w2 this thread's tag)
         thr_t *t = cur(); uint64_t addr = regs[1];
@@ -1899,7 +1896,8 @@ static int svc_thread_impl(int num, uint64_t *regs) {
             thr_t *t = g_h[i].obj;
             g_h[i].type = O_FREE; g_h[i].obj = NULL;
             t->closed = 1;
-            if (t->exited) thr_free(t);
+            if (t->exited) { if (!t->pins) thr_free(t); }
+            else if (!t->started) { t->exited = 1; pthread_cond_signal(&t->cv); }   // never started: its pthread frees it (thread_main)
         }
         pthread_mutex_unlock(&G);
         regs[0] = 0; return 1;
