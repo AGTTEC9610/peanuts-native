@@ -161,6 +161,12 @@ if(PEANUTS_RT_TEST)
   target_link_libraries(aux_sink_test PRIVATE peanuts_rt)
   target_include_directories(aux_sink_test PRIVATE ${PNRT_DIR}/shim ${PNRT_INC_ROOT} ${PNRT_THIRD_PARTY})
   target_compile_definitions(aux_sink_test PRIVATE PNRT=1 EDEN_DSMOD_BUILD_DEV_TOOLS=0)
+  # The caps a package meets: manifest numbers, a wide image blit, deep JSON, an MSBT bomb, image headers larger than their data
+  add_executable(limits_test test/limits_test.cpp)
+  target_link_libraries(limits_test PRIVATE peanuts_rt)
+  target_include_directories(limits_test PRIVATE ${PNRT_DIR}/shim ${PNRT_INC_ROOT} ${PNRT_THIRD_PARTY})
+  target_compile_definitions(limits_test PRIVATE PNRT=1 EDEN_DSMOD_BUILD_DEV_TOOLS=0)
+  add_test(NAME limits_test COMMAND limits_test)
   # R6: the host's .nup RomFS provider (engine/peanuts/peanuts_nup.c over engine/host/nup_image.h) read on this PC. nup_image.h
   # includes engine/host/plat/plat.h, which refuses any target but Apple / Android arm64: the provider unit alone is compiled
   # as if for Android (declarations only; nothing of plat.h is called but plat_sha256, which nup_test defines over the

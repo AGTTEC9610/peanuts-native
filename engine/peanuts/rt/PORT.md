@@ -120,6 +120,23 @@ lines that work had reworded in `mod_map.cpp` ("FOG (cheap, per reveal/fade stat
 trailing comment of the `MaskUnvisited` call) were put back to Eden Duo's words, since the fade is
 still drawn there.
 
+### Package limits (2026-12-19)
+
+A package is data from outside the app; these PNRT hunks cap what its numbers and files can make the runtime allocate or
+loop over (33 hunks, `test/limits_test.cpp` checks them; `check_pnrt_marks.py --list` gives the per-file counts). The same
+fixes, without the marks, are offered to Eden Duo. Every value of the 33 published packages stays under the caps.
+
+| File | Hunks added | What |
+|---|---|---|
+| `mods/mod_manifest.cpp` | 9 | the caps (`PnrtMax*`): rect coordinates and repeat offsets +-(1 << 20) in `ParseCoordinate` and the scroll region rect, canvas_w/h and canvas_alt 8192, widget repeat 65536, point and dynamic marker count 4096 |
+| `mods/mod_map.cpp` | 1 | `map:<area>@WxH` at most 8192 a side |
+| `mods/mod_ui_image.cpp` | 3 | `DrawImageRegion` under `#if PNRT`: its column table covers only the clip's columns (Eden Duo's function under `#else`); `DrawImageRegionRotated` clamps its box before the integer cast |
+| `mods/mod_redraw.cpp` | 5 | `RepeatTemplateUnionRect` adds in 64 bits |
+| `mods/mod_actions.cpp` | 3 | a counter press queue holds at most 255 presses (two loops); an indexed point name stays within the parsed count also with a `count_bind` |
+| `mods/mod_assets.cpp`, `mods/mod_nx_assets.cpp`, `mods/engine_mercury.cpp`, `mods/engine_ichigo.cpp` | 1, 1, 1, 0 (`engine_ichigo.cpp`'s joins its 16384 hunk) | a DDS, BNTX, bctex or XTX texture with less data than its header's blocks or texels is refused before the image is allocated |
+| `mods/mod_msbt.cpp` | 6 | duplicate label names dropped while collecting LBL1, each TXT2 entry decoded once, decoded text at most 4 x TXT2 + 4096 bytes |
+| `mods/mod_package_io.h`, `mods/mod_module.cpp` | 2, 1 | `ParsePackageJsonBytes`: more than 512 levels of JSON refused (nlohmann's parser callback counts them), used by `ReadPackageJson` and the module loader |
+
 ## The tick rate and the map lock (R8, 2026-11-16)
 
 The host ticks the runtime at 60 Hz (`PN_RT_TICK_HZ` in `peanuts_rt.h`), the rate the runtime
