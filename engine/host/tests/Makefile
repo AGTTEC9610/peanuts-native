@@ -625,7 +625,7 @@ $(B)/t_nvn_levelof: t_nvn_levelof.c ../../gfx/nvn/nvn_tex.c ../../gfx/nvn/nvn_te
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_nvn_levelof.c ../../gfx/nvn/nvn_tex.c
 run: $(B)/t_nvn_levelof
 # The background pipeline compiles' gate: slots by MemAvailable and the maps' headroom, the frame's compiles before prewarm's and the optimizer's (vka_psogate.h; vka_pso.c gate_enter)
-# A tracked texture the GPU wrote follows the CPU's writes again once its copy-back into the storage has run (vka_wbfollow.h; vka_tex.c, the prepare's scan)
+# A tracked texture the GPU wrote follows the CPU's writes again once its copy-back into the storage has run (vka_wbfollow.h; vka_tex_sync.c, the prepare's scan)
 $(B)/t_android_wbfollow: t_android_wbfollow.c $(VKA)/vka_wbfollow.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_wbfollow.c
 run: $(B)/t_android_wbfollow
@@ -633,7 +633,7 @@ run: $(B)/t_android_wbfollow
 $(B)/t_android_acqwait: t_android_acqwait.c $(VKA)/vka_acqwait.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_acqwait.c
 run: $(B)/t_android_acqwait
-# which shader image bindings are viewed as their texel's raw bits, R32_UINT / R32_SINT (vka_raw32.h; vka_tex.c id_view, profile image_raw32)
+# which shader image bindings are viewed as their texel's raw bits, R32_UINT / R32_SINT (vka_raw32.h; vka_tex_desc.c id_view, profile image_raw32)
 $(B)/t_android_raw32: t_android_raw32.c $(VKA)/vka_raw32.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_raw32.c
 run: $(B)/t_android_raw32
@@ -666,10 +666,10 @@ $(B)/t_android_pckeep: t_android_pckeep.c $(VKA)/vka_pckeep.h | $(B)
 # The prewarm list's records and the profiles' seed lists (vka_pwlist.h; vka_pso.c pw_*): a seed of another key layout fails here, not silently on the phone
 $(B)/t_android_pwlist: t_android_pwlist.c $(VKA)/vka_pwlist.h $(VKA)/vka_gkey.h $(wildcard ../../games/*/vk_prewarm.bin) | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -DGAMES_DIR='"$(abspath ../../../games)"' -o $@ t_android_pwlist.c
-# An image's format list (vka_fmtlist.h; vka_tex.c img_create, img_lists, img_storage_upgrade)
+# An image's format list (vka_fmtlist.h; vka_tex.c img_create, vka_tex_int.h img_lists, vka_tex_desc.c img_storage_upgrade)
 $(B)/t_android_fmtlist: t_android_fmtlist.c $(VKA)/vka_fmtlist.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_fmtlist.c
-# A sampled view in a format the image's list lacks: the image remade with it, once per format; freed and untried entries let go (vka_relist.h; vka_tex.c img_relist, relist_step, unref_locked)
+# A sampled view in a format the image's list lacks: the image remade with it, once per format; freed and untried entries let go (vka_relist.h; vka_tex_desc.c img_relist, relist_step, vka_tex.c unref_locked)
 run: $(B)/t_android_relist
 $(B)/t_android_relist: t_android_relist.c $(VKA)/vka_relist.h $(VKA)/vka_fmtlist.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_relist.c
@@ -677,7 +677,7 @@ $(B)/t_android_relist: t_android_relist.c $(VKA)/vka_relist.h $(VKA)/vka_fmtlist
 run: $(B)/t_android_csalias
 $(B)/t_android_csalias: t_android_csalias.c $(VKA)/vka_csalias.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ $<
-# a cube view's layer range, NVN cubes as Vulkan faces (vka_cubeview.h; vka_tex.c cube_view_layers)
+# a cube view's layer range, NVN cubes as Vulkan faces (vka_cubeview.h; vka_tex_desc.c cube_view_layers)
 run: $(B)/t_android_cubeview
 $(B)/t_android_cubeview: t_android_cubeview.c $(VKA)/vka_cubeview.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_cubeview.c
@@ -781,7 +781,7 @@ $(B)/t_android_tbstatic: t_android_tbstatic.c $(VKA)/vka_tbuf.h | $(B)
 .PHONY: android-tbstatic
 android-tbstatic: $(B)/t_android_tbstatic
 	$(B)/t_android_tbstatic
-# the address index over the pending GPU writes (vka_spanix.h; vka_tex.c g_gw): its lookups against the linear scans they replace, over random runs of
+# the address index over the pending GPU writes (vka_spanix.h; vka_tex_gw.c g_gw): its lookups against the linear scans they replace, over random runs of
 # the list's changes. Built with run; android-spanix builds and runs it
 run: $(B)/t_android_spanix
 $(B)/t_android_spanix: t_android_spanix.c $(VKA)/vka_spanix.h $(VKA)/vka_tbuf.h | $(B)

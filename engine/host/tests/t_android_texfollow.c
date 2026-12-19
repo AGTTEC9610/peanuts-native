@@ -1,4 +1,4 @@
-// Texture follow (engine/gfx/vk_android/vka_texfollow.h; vka_tex.c storage_mode, gpb_tex_flushed, the prepare's scan): the modes and which profile key keeps its old path,
+// Texture follow (engine/gfx/vk_android/vka_texfollow.h; vka_tex.c storage_mode, vka_tex_sync.c gpb_tex_flushed, the prepare's scan): the modes and which profile key keeps its old path,
 // the first-use shape tex_dirty_upload tracked, the GPU-written range set (overlap, edges, owners moving and leaving, owners that do not count), the re-upload decision, and the block-linear write-back of rendered mips, the same in every mode.
 #include <stdio.h>
 #include "../../gfx/vk_android/vka_texfollow.h"

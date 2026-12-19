@@ -85,7 +85,7 @@ static void rs_event(const vka_img *im, int up, int why, uint32_t ow, uint32_t o
 // The image made again at the other scale (up: scaled; else 1x, why = RS_WHY_*), its content kept, swapped in place. self: the holds the caller itself has on im
 // (id_view's). Caller holds g_tmu; no render pass may be open in cb. 1 = done (or it is at that scale already), 0 = not, and not later either (up: it cannot be
 // scaled; down: no image could be made), -1 = not this time (a holder is reading it)
-static int rs_set_locked(vka_img *im, VkCommandBuffer cb, int up, int why, int self) {
+int rs_set_locked(vka_img *im, VkCommandBuffer cb, int up, int why, int self) {
     if (!!im->rsc == !!up) return 1;
     if (!cb) return 0;
     if (up && !rs_can_locked(im)) return 0;
@@ -177,7 +177,7 @@ void vka_rs_stats(char *b, size_t n, double frames) {
 }
 // A 1x scratch image for a texel read of a scaled image (rt_gpu): transfer use only, kept and grown; under g_rtmu, whose holder waits for its copy before returning
 static struct { VkImage img; VkDeviceMemory dm; VkFormat f; uint32_t w, h; } g_rs_rt;
-static VkImage rs_rt_scratch(VkFormat f, uint32_t w, uint32_t h) {
+VkImage rs_rt_scratch(VkFormat f, uint32_t w, uint32_t h) {
     if (g_rs_rt.img && g_rs_rt.f == f && g_rs_rt.w >= w && g_rs_rt.h >= h) return g_rs_rt.img;
     if (g_rs_rt.img) { vk.vkDestroyImage(V.dev, g_rs_rt.img, NULL); vk.vkFreeMemory(V.dev, g_rs_rt.dm, NULL); g_rs_rt.img = VK_NULL_HANDLE; g_rs_rt.dm = VK_NULL_HANDLE; }
     VkImageCreateInfo ci = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D, .format = f, .extent = {w, h, 1}, .mipLevels = 1, .arrayLayers = 1,

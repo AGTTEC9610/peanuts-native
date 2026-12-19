@@ -227,7 +227,7 @@ void vka_ctl_shot_record(VkCommandBuffer cb, vka_img *im, VkFormat fmt, int cx, 
     g_rec_shot.on = 0;
     if (!atomic_load_explicit(&g_shot_want, memory_order_relaxed) || !im || !im->inited) return;
     atomic_store(&g_shot_want, 0);
-    { char sp[64]; void vka_tex_dump_record(VkCommandBuffer, const char *); if (vka_env_str("DM_VK_IMG_DUMP", sp, sizeof sp)) vka_tex_dump_record(cb, sp); }   // DM_VK_IMG_DUMP (vka_tex.c)
+    { char sp[64]; void vka_tex_dump_record(VkCommandBuffer, const char *); if (vka_env_str("DM_VK_IMG_DUMP", sp, sizeof sp)) vka_tex_dump_record(cb, sp); }   // DM_VK_IMG_DUMP (vka_tex_desc.c)
     if (!fmt) fmt = im->f.vk;   // the window texture's format (vka_present.c present_fmt): the copy gives the bits, read in that format
     int bpp = shot_bpp(fmt);
     if (!bpp || im->samples != 1 || im->aspect != VK_IMAGE_ASPECT_COLOR_BIT) { VLOG("ctl: screenshot: the window texture's format %d is not one the writer takes (RGBA8, BGRA8, RGB10A2, RGBA16F)", im->f.vk); return; }

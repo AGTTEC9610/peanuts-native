@@ -716,7 +716,7 @@ static void chunk(void) {
     vka_gbar_settle(g_cb);   // a game barrier left pending (vka_gbar.c), in this part: it covers the parts after it
     vka_ub_flush();          // flush outside-pass deferred inline uniform updates before part submit
     vka_up_flush(); vka_up_throttle();   // the upload batch goes first: the part may use what it made (vka_dev.c "Upload batches")
-    vka_tex_gw_part();   // the part's GPU writes are on the queue from here (vka_tex.c gw_src_overwritten)
+    vka_tex_gw_part();   // the part's GPU writes are on the queue from here (vka_tex_gw.c gw_src_overwritten)
     // With the encoder the part's end, its submit and the next part's reset and begin are made on its thread, in order with the calls before: the replay thread goes on
     if (vka_enc_call(part_submit, &pe, sizeof pe)) { vka_enc_call(part_begin, &pb, sizeof pb); vka_enc_switch(next); }
     else { part_submit(&pe); part_begin(&pb); }

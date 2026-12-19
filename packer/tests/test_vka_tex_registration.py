@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 REPO = Path(__file__).resolve().parents[2]
-SOURCE = REPO / 'engine/gfx/vk_android/vka_tex.c'
+SOURCE = REPO / 'engine/gfx/vk_android/vka_tex_desc.c'
 PRELUDE = r'''
 #include <assert.h>
 #include <pthread.h>

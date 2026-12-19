@@ -1,6 +1,6 @@
 """ReadTexels refuses regions outside the texture, and reads a GPU-written image only with a region Vulkan's copy takes.
 
-Compiles vka_tex.c's gpb_read_texels with the real texture layout and swizzle code under AddressSanitizer (the image copy
+Compiles vka_tex_sync.c's gpb_read_texels with the real texture layout and swizzle code under AddressSanitizer (the image copy
 stubbed), one process per case: a region outside the level, its depth or the texture's layers reads nothing and leaves
 zeros in the destination; an in-range one, also at a block-compressed level's edge, is read.
 """
@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VKA_TEX = ROOT / 'engine/gfx/vk_android/vka_tex.c'
+VKA_TEX = ROOT / 'engine/gfx/vk_android/vka_tex_sync.c'
 SOURCES = [ROOT / 'engine/gfx/nvn/nvn_tex.c', ROOT / 'engine/gfx/tex/nvn_deswizzle.c']
 
 PRELUDE = r'''

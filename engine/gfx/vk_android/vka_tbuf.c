@@ -6,7 +6,7 @@
 //   - a sampled image: the translator reads a 1D fetch it cannot tell from a buffer read as 2D at (x & 0x3FFF, x >> 14) (third_party/ryujinx/README.md, the Mac host's
 //     tbuf_as_2d), or as a 1D image. Vulkan cannot sample a buffer through an image descriptor, so the buffer is copied into an image of 16384-texel rows (or a 1D image) on
 //     the GPU, from the same guest memory, outside the render pass and between full barriers: at its first use in a frame and again after a GPU write into its memory was
-//     recorded since its last copy (vka_tbuf_wrote, from the texture code's write tracking, vka_tex.c gw_add), so it reads what the work before it wrote
+//     recorded since its last copy (vka_tbuf_wrote, from the texture code's write tracking, vka_tex_gw.c gw_add), so it reads what the work before it wrote
 // Unreal Engine 5 reads its per-object data in vertex shaders this way (Orbitals: the title screen's one plane read zeros and was never drawn, the background stayed black).
 // Not done: a buffer texture bound as a storage image (its writes would have to go back to the memory); it reads and writes nothing (logged)
 #include "vka.h"
@@ -64,7 +64,7 @@ VkBufferView vka_tbuf_view(int id, int writes) {
             VRED("buffer texture ID %d: VkFormat %d is not a %s texel buffer format on this device: not bound", id, fmt, writes ? "storage" : "uniform");
         return VK_NULL_HANDLE;
     }
-    if (writes) vka_tex_gw_opaque(t.addr, range);   // the shader may store into the memory: images over it are uploaded again (vka_tex.c)
+    if (writes) vka_tex_gw_opaque(t.addr, range);   // the shader may store into the memory: images over it are uploaded again (vka_tex_gw.c)
     uint64_t now = vka_frame();
     pthread_mutex_lock(&g_mu);
     uint32_t gen = atomic_load(&vka_seg_gen);

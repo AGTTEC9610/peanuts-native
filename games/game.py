@@ -306,7 +306,7 @@ def header(g):
     if ikbwg not in ('on', 'off'): sys.exit(f'{g.id}: ikb_word_guard must be on or off: {ikbwg}')   # PEANUTS
     mncs = g.get('movie_nv12_colorspace', '0')   # PEANUTS: override nv12-colorspace (1..5) in hle_movie.c md_format; 0 = from stream VUI
     if mncs not in ('0', '1', '2', '3', '4', '5'): sys.exit(f'{g.id}: movie_nv12_colorspace must be 0..5: {mncs}')   # PEANUTS
-    # PEANUTS: Android, an integer-class shader image over a 4-byte texture of another class viewed as R32_UINT / R32_SINT (vka_tex.c id_view; DM_VK_RAW32 overrides): on / off
+    # PEANUTS: Android, an integer-class shader image over a 4-byte texture of another class viewed as R32_UINT / R32_SINT (vka_tex_desc.c id_view; DM_VK_RAW32 overrides): on / off
     ir32 = g.get('image_raw32', 'off')
     if ir32 not in ('on', 'off'): sys.exit(f'{g.id}: image_raw32 must be on or off: {ir32}')
     # PEANUTS: Android, track uncompressed SPARSE plain-pool textures and mirror 2D_ARRAY / SPARSE plain mip copies (vka_tex.c; DM_VK_SPARSE_PLAIN_ALL overrides): unset = the

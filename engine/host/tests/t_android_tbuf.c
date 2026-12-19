@@ -1,6 +1,6 @@
 // how a texel buffer is read (engine/gfx/vk_android/vka_tbuf.h; vka_draw.c tbuf_view): the choice between a view in place, the CPU's copy and a copy the GPU makes,
 // for every combination of its inputs against the rules written out here; without a pending GPU write (or with DM_VK_TBUF_GW=0) it is the choice the replay made
-// before; then which writes count as pending, over a small model of the tracker (vka_tex.c g_gw): the sequence of Final Fantasy Resonance's first frame of a scene
+// before; then which writes count as pending, over a small model of the tracker (vka_tex_gw.c g_gw): the sequence of Final Fantasy Resonance's first frame of a scene
 // (a clear and a count through storage texel buffers, then the read of the counts in the same submission), the frames after it, and the writes that must not count;
 // then which image a buffer texture read through an image binding takes (vka_tbuf_img_choice) and how one draw keeps its answer (vktb_memo)
 #include <stdio.h>
@@ -94,7 +94,7 @@ int main(void) {
         if (!sw || !shape || !cls || !fits || !placed || !grid) CHECK(!c, "a copy that cannot be made or read is never chosen (%#x)", m);
         if (m == 127) CHECK(c, "a pending store, and the copy can be made and read: the copy");
     }
-    // The answers of one draw. The tracker's answer is latched at the submission's prepare (done_ here: vka_tex.c g_gw_done), so between two asks of one draw it
+    // The answers of one draw. The tracker's answer is latched at the submission's prepare (done_ here: vka_tex_gw.c g_gw_done), so between two asks of one draw it
     // can only go from 0 to 1, by a store an earlier binding of the same draw records; the first answer holds
     vktb_memo M; vktb_memo_reset(&M); nw = 0; done_ = 20;
     #define ASK(tid, dim, a, n) ({ int k_ = vktb_memo_find(&M, tid, dim); if (k_ < 0) k_ = vktb_memo_put(&M, tid, dim, vka_tbuf_img_choice(1, 1, 1, 1, pending(a, n), 1, 1)); k_ >= 0 && M.e[k_].gpu; })

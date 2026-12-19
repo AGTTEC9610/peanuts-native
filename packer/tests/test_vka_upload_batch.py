@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-SOURCE = Path(__file__).resolve().parents[2] / "engine/gfx/vk_android/vka_tex.c"
+SOURCE = Path(__file__).resolve().parents[2] / "engine/gfx/vk_android/vka_tex_upload.c"
 
 PRELUDE = r"""
 #define _GNU_SOURCE

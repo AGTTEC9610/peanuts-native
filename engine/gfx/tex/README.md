@@ -4,7 +4,7 @@ The part of the graphics layer that unpacks the Switch's "block-linear" texture 
 
 Block linear is how the Tegra X1 GPU stores textures: the data is not one row after another, but interleaved in small blocks of 64 bytes × 8 rows (GOBs), and several GOBs are then stacked into larger blocks according to a "block height" and a "block depth". The game's packaged texture files are in exactly this layout, and Vulkan's optimal tiling is not, so it must be undone before the copy into the Vulkan image. Games built for the Switch 2 order the 16-byte pieces inside a GOB differently (`nvn_gob_switch2`, set by the NVN layer).
 
-NVN format numbers become Vulkan formats in the replay (`fmt_ent_of` in `../vk_android/vka_tex.c`); block-compressed formats (BC1 to BC7, ASTC) are uploaded and sampled as they are, with no decompression.
+NVN format numbers become Vulkan formats in the replay (`fmt_ent_of` in `../vk_android/vka_tex_fmt.c`); block-compressed formats (BC1 to BC7, ASTC) are uploaded and sampled as they are, with no decompression.
 
 ## Files
 

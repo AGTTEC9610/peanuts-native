@@ -6,7 +6,7 @@
 // the particle system's instance counts are cleared and counted by compute dispatches through storage texel buffers, and the dispatch that turns them into indirect
 // draw arguments (544e80ec57b3a10b) read them through such a copy: in a scene's first frame it held leftover memory, the draws got a huge instance count and the GPU
 // timed out in 40-50 % of the loads (0 in 12 with DM_VK_TBUF_COPY=0).
-// So a store through a storage texel buffer is kept as a GPU write of that range (vka_tex.c vka_tex_gw_tbuf: an opaque write, flagged), and while such a write is not
+// So a store through a storage texel buffer is kept as a GPU write of that range (vka_tex_gw.c vka_tex_gw_tbuf: an opaque write, flagged), and while such a write is not
 // done (its submission has not completed: vka_tbuf_gw_pending) a read-only texel buffer over the range is not read through the CPU's copy (DM_VK_TBUF_GW, default 1):
 //   - viewed where it is, when the device can view it there (placed memory, the offset a multiple of minTexelBufferOffsetAlignment: 64 on Adreno);
 //   - else, outside a draw pass (a dispatch), through a copy the GPU makes before the dispatch (vkCmdCopyBuffer into scratch memory, a full barrier before the first
@@ -28,7 +28,7 @@
 enum { VKTB_NONE, VKTB_PLACE, VKTB_CPU, VKTB_GPU };   // an empty texel buffer; a view of guest memory; a view of the CPU's copy; a view of a copy the GPU makes
 #define VKTB_COPY_MAX (1u << 20)                      // the largest buffer read through a copy where it could be viewed in place
 
-// One GPU write as the tracker keeps it (vka_tex.c gw_t): [lo, hi), its submission's fence (0: the submission being recorded), tb: a storage texel buffer's stores.
+// One GPU write as the tracker keeps it (vka_tex_int.h gw_t): [lo, hi), its submission's fence (0: the submission being recorded), tb: a storage texel buffer's stores.
 // 1 = it is such a write, overlaps [a, b) and is not done (done: the newest completed fence)
 static inline int vka_tbuf_gw_pending(uint64_t lo, uint64_t hi, uint64_t fence, int tb, uint64_t a, uint64_t b, uint64_t done) {
     return tb && (!fence || fence > done) && lo < b && hi > a;
@@ -86,7 +86,7 @@ static inline int vka_tbuf_copy_live(uint64_t made_sub, uint64_t cur_sub) { retu
 enum { VKTS_WATCH, VKTS_STATIC, VKTS_DYNAMIC };
 #define VKTS_QUIET 8
 #define VKTS_WRITES 4
-// gseq: the GPU writes' sequence number at its last binding (vka_tex.c vka_tex_gw_seq): a GPU write recorded since then over the range counts as a write (vka_draw.c tbuf_static)
+// gseq: the GPU writes' sequence number at its last binding (vka_tex_gw.c vka_tex_gw_seq): a GPU write recorded since then over the range counts as a write (vka_draw.c tbuf_static)
 typedef struct { uint64_t addr, n, stamp, sub, gseq; uint16_t quiet; uint8_t writes, state; } vktb_static;
 // A range seen for the first time in submission sub: watched from now on. 1 = the caller stamps it and protects its pages
 static inline int vktb_static_start(vktb_static *e, uint64_t addr, uint64_t n, uint64_t sub) {

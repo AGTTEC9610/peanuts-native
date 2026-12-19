@@ -1,5 +1,5 @@
 // Texture follow (DM_VK_TEX_FOLLOW): the rule behind the profile keys tex_flush_upload and tex_dirty_upload, for every game, as pure logic free of Android and Vulkan
-// so a unit test on Linux can check it (engine/host/tests/t_android_texfollow.c). vka_tex.c storage_mode, gpb_tex_flushed and the prepare's scan use it.
+// so a unit test on Linux can check it (engine/host/tests/t_android_texfollow.c). vka_tex.c storage_mode, vka_tex_sync.c gpb_tex_flushed and the prepare's scan use it.
 // On a Switch a texture is its storage. The replay keeps an image of its own and must know who wrote the storage last: the CPU (then the storage is the content and the
 // image is uploaded from it) or the GPU (then the image is the content, and an upload from the storage would replace what the GPU drew with stale bytes). The two keys
 // answered "the CPU" for every texture a game registered: tex_flush_upload at an nvnMemoryPoolFlushMappedRange over it, tex_dirty_upload at its first use as a sample or
@@ -38,7 +38,7 @@ static inline int vka_tf_first_shape(unsigned texflags, unsigned poolflags, int 
 // its storage, 0 none; up: the epoch counter at its last upload)
 static inline int vka_tf_reupload_ok(uint64_t gpu_over, uint64_t up) { return gpu_over <= up; }
 
-// What the rule changes is whether a texture follows its storage, never what is written back into it: the block-linear write-back of rendered mips (vka_tex.c tiled_wb_kind)
+// What the rule changes is whether a texture follows its storage, never what is written back into it: the block-linear write-back of rendered mips (vka_tex_sync.c tiled_wb_kind)
 // takes tracked images, so an image the rule alone tracks would gain a write-back mode 0 never makes (and can fail: Breath of the Wild, a render target flushed before its
 // first use), and an image mode 0 tracks that the rule stops following would lose one. So:
 //   - vka_tf_takes: a first use is the rule's (vka_img.tf) only when the rule's first-use track or flush mark tracked an image the mode-0 decisions would not track

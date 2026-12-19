@@ -12,10 +12,10 @@
 //   (nvn_dpool.c nvn_dpool_base_first: vka_bind.c ubo_tex_id / ubo_samp_id) instead of base + ID, which is in the previous pool's range.
 //   TODO: macOS (nvn_mtl.m ubo_tex_id / pool_gpu, nvn_record.c bind_handles / DrawTexture / BindTexture at recording) still adds base + ID there
 // - limit: the IDs the host table can address (textures NVN_DPOOL_TEX_IDS, the registry vka_treg.h holds; samplers 16,384, nvn_dpool.c g_spt); 0 for none.
-//   the Android sampler table holds up to 32,768 IDs (vka_tex.c gpb_reg_samp, g_nsamp_slots: 4096 * 8, capped by the device's limits); small pools keep the
+//   the Android sampler table holds up to 32,768 IDs (vka_tex_desc.c gpb_reg_samp, g_nsamp_slots: 4096 * 8, capped by the device's limits); small pools keep the
 //   16,384 limit on purpose, so their recycling is unchanged, and large pools (always at the table's end) use the rest
 //   Only small pools are held to it: a large pool always gets a range at the table's end, as before the small pools, and its IDs past the table are dropped where
-//   they are registered (vka_tex.c gpb_reg_samp, vka_treg.h treg). Trails through Daybreak II keeps three 1,048,576-entry texture pools live: bases 0, 1 M and 2 M
+//   they are registered (vka_tex_desc.c gpb_reg_samp, vka_treg.h treg). Trails through Daybreak II keeps three 1,048,576-entry texture pools live: bases 0, 1 M and 2 M
 // - When every slot or the table is taken, the small pool least recently initialized, registered into or bound gives its slot up to a new small pool (evicted
 //   counts them). Only small pools take part: a large pool is never given up and never takes a range given up, so the first pool and the scenes' pools keep
 //   their numbering. A pool given up registers nothing more (nvn_dpool_id: its IDs would be the first pool's). A command buffer recorded against a small

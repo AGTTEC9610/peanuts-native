@@ -2,7 +2,7 @@
 #pragma once
 #include "../nvn/nvn_obj.h"
 
-// VkFormatFeatureFlagBits, asserted by vka_tex.c so the host test doesn't need Vulkan headers.
+// VkFormatFeatureFlagBits, asserted by vka_tex_desc.c so the host test doesn't need Vulkan headers.
 enum { VKSF_LINEAR = 0x1000, VKSF_MINMAX = 0x10000 };
 
 static inline unsigned vksf_required(const samp_par *p, int device_minmax) {
