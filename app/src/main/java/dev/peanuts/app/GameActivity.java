@@ -1872,6 +1872,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
      * while the panel takes the controller (their releases go to the panel)
      */
     private void releaseGameInput() {
+        if (controls != null) controls.releaseTimed();
         if (!input) return;
         for (Map.Entry<Integer, HashSet<Integer>> d : gameKeys.entrySet()) for (int k : d.getValue()) Native.key(d.getKey(), k, false);
         gameKeys.clear();
@@ -1938,7 +1939,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (usbPads != null) usbPads.focus(hasFocus);
         if (hasFocus && controls != null) controls.refreshPrefs();   // back from Settings (on-screen controller page): its changes
         if (hasFocus) immersive();   // the bars come back after a dialog, the keyboard or the notification shade
-        else combo.reset();   // a dialog or the background: the combination's keys may come up elsewhere
+        else { combo.reset(); if (controls != null) controls.releaseTimed(); }   // a dialog or the background: the combination's keys may come up elsewhere
         // Gamepad sticks, triggers and a DualShock's d-pad (hat axes) come as joystick motion events, which Android batches by default and hands over at the window's next
         // frame (Choreographer): up to one display refresh late (16.7 ms at 60 Hz), later when the main thread is busy then. Unbuffered, each reaches onGenericMotionEvent
         // and the host (Native.axes) as it arrives; the game reads it at its next input read. Button presses (key events) were never batched. Asked of the window's root
@@ -2003,6 +2004,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         runningDisplayMode.clear(this);   // a background activity keeps no display request
         resumedNow = false;
         rotationWatch.pause();   // #811
+        if (controls != null) controls.releaseTimed();
         if (started) { Native.motionStop(); if (padMotion != null) padMotion.pause(); Native.lifecycle(0); }
         if (started && !isChangingConfigurations() && controls != null) GameCapture.keepFrame(this, gameSurface, controls.pictureRect(), titleId());   // the layout editor's background
         super.onPause();

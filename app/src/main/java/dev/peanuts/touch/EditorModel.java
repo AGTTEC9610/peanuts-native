@@ -134,9 +134,20 @@ public final class EditorModel {
         return k;
     }
 
+    /**
+     * How many of the host's controls this screen needs. A timed button (turbo, macro) is the launcher's own, but each Switch button any of them presses takes one
+     * (TouchControls parks it off the view); never less than hostCount, which a version without them sends
+     */
+    public int slots() {
+        int plain = 0;
+        long timed = 0;
+        for (ControlsDoc.Control c : controls) if (c.host()) { if (c.timed()) timed |= c.allBits(); else plain++; }
+        return Math.max(hostCount(), plain + Long.bitCount(timed));
+    }
+
     /** A button of the player's own (extra1, extra2 ...) pressing presses, at (x, y); its index, or -1 at the host's limit or with nothing to press */
     public int add(java.util.List<String> presses, float x, float y) {
-        if (presses == null || presses.isEmpty() || hostCount() >= ControlsDoc.HOST_MAX) return -1;
+        if (presses == null || presses.isEmpty() || slots() >= ControlsDoc.HOST_MAX) return -1;
         int k = 1;
         while (index("extra" + k) >= 0) k++;
         ControlsDoc.Control c = ControlsDoc.control("extra" + k, clamp01(x), clamp01(y));
@@ -153,11 +164,33 @@ public final class EditorModel {
         return true;
     }
 
-    /** What button i presses: one or more Switch buttons (their bits are ORed); nothing to press changes nothing */
-    public void setPresses(int i, java.util.List<String> presses) {
-        ControlsDoc.Control c = controls.get(i);
-        if (!ControlsDoc.BUTTON.equals(c.kind) || presses == null || presses.isEmpty()) return;
-        c.presses = new java.util.ArrayList<>(presses);
+    /** What button i presses: one or more Switch buttons (their bits are ORed); nothing to press changes nothing. False when the host has no room for it (slots) */
+    public boolean setPresses(int i, java.util.List<String> presses) {
+        if (presses == null || presses.isEmpty()) return true;
+        return change(i, c -> c.presses = new java.util.ArrayList<>(presses));
+    }
+
+    /** Button i presses times in seconds seconds while it is held (each brought into its range; toggle: from one tap to the next), 0: once, for as long as it is held; a macro goes. False when the host has no room for it (slots) */
+    public boolean setTurbo(int i, int times, int seconds, boolean toggle) {
+        int sec = times <= 0 ? 1 : Math.max(1, Math.min(ControlsDoc.TURBO_SECONDS_MAX, seconds));
+        return change(i, c -> { c.turbo = Math.max(0, Math.min(ControlsDoc.TURBO_MAX * sec, times)); c.turboSeconds = sec; c.toggle = toggle; c.macro = null; });
+    }
+
+    /** A press of button i plays these steps; none changes nothing; turbo goes. False when the host has no room for them (slots) */
+    public boolean setMacro(int i, java.util.List<ControlsDoc.Step> steps) {
+        if (steps == null || steps.isEmpty()) return true;
+        java.util.List<ControlsDoc.Step> s = steps.subList(0, Math.min(steps.size(), ControlsDoc.STEPS_MAX));
+        return change(i, c -> { c.macro = ControlsDoc.steps(s); c.turbo = 0; c.turboSeconds = 1; c.toggle = false; });
+    }
+
+    /** A change to button i (nothing for another control), put back when the screen then needs more of the host's controls than it has */
+    private boolean change(int i, java.util.function.Consumer<ControlsDoc.Control> edit) {
+        if (!ControlsDoc.BUTTON.equals(controls.get(i).kind)) return true;
+        ControlsDoc.Control before = controls.get(i).copy();
+        edit.accept(controls.get(i));
+        if (slots() <= ControlsDoc.HOST_MAX) return true;
+        controls.set(i, before);
+        return false;
     }
 
     /** Control i as the default has it (its place, size, presses and mode, shown); an added button keeps its place at the default's size */

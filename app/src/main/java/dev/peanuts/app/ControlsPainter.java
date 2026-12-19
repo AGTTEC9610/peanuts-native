@@ -124,6 +124,8 @@ final class ControlsPainter {
         }
         ink.setColor(col);
         ink.setTextSize(th);
+        float wide = ink.measureText(label), room = 1.64f * r;
+        if (wide > room) ink.setTextSize(th * room / wide);   // a macro's or a combination's long label stays inside its button
         c.drawText(label, x, y - (ink.descent() + ink.ascent()) / 2, ink);
     }
 

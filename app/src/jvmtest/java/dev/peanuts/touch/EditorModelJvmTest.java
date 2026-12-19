@@ -170,6 +170,23 @@ public final class EditorModelJvmTest {
         check(x.get(x.index("dpad")).presses == null, "the D-pad presses its directions only");
         check(ControlsDoc.label(Defaults.control("minus", true)).equals("−") && ControlsDoc.label(Defaults.control("l3", true)).equals("L3")
                 && ControlsDoc.label(Defaults.control("stick_l", true)).isEmpty() && ControlsDoc.label(Defaults.control("home", true)).isEmpty(), "labels as before");
+        // ---- Mode: turbo or a macro, one of them; each Switch button they press takes one of the host's controls
+        EditorModel tm = new EditorModel(Defaults.controls(true), false);
+        int ta = tm.index("a");
+        check(tm.slots() == 15 && tm.setTurbo(ta, 10, 1, false) && tm.get(ta).turbo == 10 && tm.slots() == 15, "turbo on A: its parked A for the A it was");
+        check(tm.setMacro(ta, java.util.List.of(new ControlsDoc.Step(java.util.List.of("a", "b")), new ControlsDoc.Step(java.util.List.of("x"))))
+                && tm.get(ta).turbo == 0 && tm.get(ta).macro.size() == 2 && tm.slots() == 17, "a macro instead: A, B and X parked: " + tm.slots());
+        check(tm.setMacro(ta, java.util.List.of()) && tm.get(ta).macro.size() == 2, "no steps change nothing");
+        check(tm.setTurbo(tm.index("dpad"), 10, 1, false) && tm.get(tm.index("dpad")).turbo == 0, "a button's only");
+        while (tm.add(java.util.List.of("y"), 0.5f, 0.5f) >= 0) { }
+        check(tm.slots() == ControlsDoc.HOST_MAX, "full with the parked ones: " + tm.slots());
+        java.util.List<ControlsDoc.Step> more = java.util.List.of(new ControlsDoc.Step(java.util.List.of("a", "b", "x", "y")));
+        check(!tm.setMacro(ta, more) && tm.get(ta).macro.size() == 2, "no room for one more: put back");
+        check(tm.setTurbo(ta, 5, 10, false) && tm.get(ta).turbo == 5 && tm.get(ta).turboSeconds == 10, "5 in 10 seconds");
+        check(tm.setTurbo(ta, 99, 2, false) && tm.get(ta).turbo == 60 && tm.setTurbo(ta, 1, 99, false) && tm.get(ta).turboSeconds == ControlsDoc.TURBO_SECONDS_MAX, "brought into range");
+        check(tm.setTurbo(ta, 0, 1, true) && tm.get(ta).timed() && tm.get(ta).toggle && tm.setMacro(ta, java.util.List.of(new ControlsDoc.Step(java.util.List.of("a")))) && !tm.get(ta).toggle, "held from tap to tap; a macro ends that");
+        tm.setTurbo(ta, 0, 1, false);
+        check(!tm.get(ta).timed() && tm.get(ta).bits() == 1, "held again");
         System.out.println("ok");
     }
 }

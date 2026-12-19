@@ -15,6 +15,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.inputmethod.EditorInfo;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
@@ -37,6 +38,7 @@ import dev.peanuts.touch.KitLayouts;
 import dev.peanuts.touch.LegacyLayout;
 import dev.peanuts.touch.Presets;
 import dev.peanuts.touch.PressFeel;
+import dev.peanuts.touch.TimedButtons;
 
 /**
  * The on-screen controls over the game's SurfaceView: a virtual Pro Controller drawn by the launcher and driven by the host. The view places each control from the
@@ -60,12 +62,15 @@ import dev.peanuts.touch.PressFeel;
  * (StickFloat.settle): moved, it is the stick; lifted first, it is a tap on the game's touchscreen where it came down (the host has the sticks parked off the view, PARK,
  * so that holds on a stick's own spot too), and a game's taps still land. A drag or a hold that starts in a zone is the stick's, not the game's (Hidden: anywhere off the
  * buttons and the D-pad while the controls show). In a portrait window (the controls in a band under the picture) a touch on the picture is floated only inside the grab of a stick moved onto it in the layout editor, in either mode, so the picture stays the game's touchscreen.
+ * Turbo and macro buttons (a button's Mode in the editor) are the launcher's own, as Home and Capture: TimedButtons says what they hold when, and each Switch button
+ * one of them presses is a control of the host's parked off the view (TIMED_X), pressed and let go with a pointer of its own (sendTimed). A toggle runs from one tap to
+ * the next; it stops with a new layout, the controls hidden, the game menu, a dialog and the game leaving the screen (releaseTimed).
  */
 final class TouchControls extends View implements dev.peanuts.companion.ArrangeScreens.Picture {
     // DM_BTN_* of the D-pad (engine/host/dm_input.h, nn::hid::NpadButton order; ControlsDoc.PRESS has them all)
     private static final long LEFT = 1 << 12, UP = 1 << 13, RIGHT = 1 << 14, DOWN = 1 << 15;
     private static final int BUTTON = 0, STICK = 1, DPAD = 2, MAX = 24;   // input_map.h NXT_*, NXT_MAX
-    private static final int HOME = 3, CAPTURE = 4, ALL = MAX + 2;   // Home and Capture: the launcher's own, after the host's controls, never sent to it
+    private static final int HOME = 3, CAPTURE = 4, ALL = MAX + 2;   // Home and Capture (and the timed buttons): the launcher's own, after the host's controls, never sent to it
     private static final int SHAPE_ROUND = 0, SHAPE_SHOULDER = 1;
 
     private final boolean input;   // the host takes touches (nxhost_input_touch)
@@ -95,8 +100,14 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
     private final float[] padArm = new float[ALL], padWide = new float[ALL], padTall = new float[ALL];   // a cross D-pad's shape (1: as round, and every other control)
     private final boolean[] padCentre = new boolean[ALL];   // a cross D-pad's centre presses too
     private final String[] label = new String[ALL];
-    private final boolean[] held = new boolean[ALL];   // Home and Capture pressed now (the host knows nothing of them)
-    private final java.util.HashMap<Integer, Integer> ownPtr = new java.util.HashMap<>();   // a finger on Home or Capture: the control
+    private final boolean[] held = new boolean[ALL];   // Home, Capture and the timed buttons pressed now (the host knows nothing of them)
+    private final java.util.HashMap<Integer, Integer> ownPtr = new java.util.HashMap<>();   // a finger on Home, Capture or a timed button: the control
+    // Turbo and macro buttons: what they hold, the Switch buttons parked for them (timedBits) and those pressed there now (timedDown)
+    private final TimedButtons timed = new TimedButtons();
+    private long timedBits, timedDown;
+    private static final float TIMED_X = -8;   // view widths, further off than the parked sticks (PARK); one every 2 widths, each Switch button at its bit
+    private static final int TIMED_ID = 40;    // their pointer ids, after Android's (to 31) and the stick taps' (tap)
+    private final Runnable timedTick = this::runTimed;
     /** What Home and Capture do (GameActivity: the game menu, a picture of the game) */
     Runnable onHome, onCapture;
     private float tx, ty, tr;      // the show / hide button
@@ -152,8 +163,8 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
     /** Run when the preview (no game, no editor) is tapped: Settings' page opens the full-screen editor */
     Runnable onTap;
     private final RectF bar = new RectF(), slider = new RectF();   // the control bar of the control tapped (editor.selected)
-    private final RectF[] barBtn = new RectF[9];
-    private static final String[] BAR = {"−", "+", "Hide", "Reset", "Cancel", "OK", "Mode", "Look", "Shape"};   // Mode: a stick's, named by the mode it has; the D-pad's style. Shape: a cross's
+    private final RectF[] barBtn = new RectF[10];
+    private static final String[] BAR = {"−", "+", "Hide", "Reset", "Cancel", "OK", "Mode", "Look", "Shape", "Mode"};   // the first Mode: a stick's, named by the mode it has; the D-pad's style. Shape: a cross's. The last: a button's
     private final DashPathEffect dash = new DashPathEffect(new float[] {6 * getResources().getDisplayMetrics().density, 4 * getResources().getDisplayMetrics().density}, 0);
 
     private final long[] pressed = new long[ALL], prev = new long[ALL];
@@ -350,6 +361,7 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
     }
 
     private void apply() {
+        stopTimed();
         if (input) Native.touchControlsEnable(active() && !editing);   // off: every touch in the picture is the game's touchscreen
         scheduleHide();
         Arrays.fill(pressed, 0); Arrays.fill(prev, 0); Arrays.fill(sticks, 0);
@@ -357,22 +369,60 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
         invalidate();
     }
 
-    /** Hide after no touch: checked when the time since the last touch is up (never while a finger is down: its lift checks again) */
+    /** Hide after no touch: checked when the time since the last touch is up (never while a finger is down or a toggle is on: the lift, or its stop, checks again) */
     private final Runnable hideCheck = () -> {
-        if (editing || !wouldShow()) return;
+        if (editing || !wouldShow() || timed.toggled()) return;
         if (rule.tick(android.os.SystemClock.uptimeMillis(), hideAfter * 1000L)) { note("on-screen controls hidden after " + hideAfter + " s without a touch"); apply(); }
         else if (!rule.idle() && !rule.fingers()) scheduleHide();
     };
     private void scheduleHide() {
         removeCallbacks(hideCheck);
-        if (host && hideAfter > 0 && !editing && wouldShow() && !rule.idle() && !rule.fingers())
+        if (host && hideAfter > 0 && !editing && wouldShow() && !rule.idle() && !rule.fingers() && !timed.toggled())
             postDelayed(hideCheck, Math.max(0, rule.due(hideAfter * 1000L) - android.os.SystemClock.uptimeMillis()) + 20);
     }
 
-    /** Home or Capture under a touch (the nearest within 1.2 radii), or -1 */
+    /** A turbo or macro button starts, stops or goes on: what they hold now to the host, and again when that changes */
+    private void runTimed() {
+        removeCallbacks(timedTick);
+        long now = android.os.SystemClock.uptimeMillis();
+        sendTimed(timed.tick(now));
+        long next = timed.next();
+        if (next >= 0) postDelayed(timedTick, Math.max(0, next - now));
+    }
+
+    private void stopTimed() {
+        timed.clear();
+        removeCallbacks(timedTick);
+        sendTimed(0);
+    }
+
+    /** The game menu or a dialog opens, or the game leaves the screen: no turbo, macro or toggle goes on behind it */
+    void releaseTimed() {
+        if (timed.next() < 0 && !timed.toggled()) return;
+        stopTimed();
+        scheduleHide();
+        invalidate();
+    }
+
+    /** The parked buttons of want pressed and every other let go, a pointer for each */
+    private void sendTimed(long want) {
+        want &= timedBits;
+        for (int down = 0; input && down < 2; down++)   // let go first, so a step never shows the one before with it
+            for (int k = 0; k < ControlsDoc.PRESS.length; k++)
+                if (((want ^ timedDown) >> k & 1) != 0 && (want >> k & 1) == down)
+                    Native.touch2(down == 1 ? MotionEvent.ACTION_POINTER_DOWN : MotionEvent.ACTION_POINTER_UP, TIMED_ID + k, TIMED_X - 2 * k, 0.5f, 0);
+        timedDown = want;
+    }
+
+    @Override protected void onDetachedFromWindow() { stopTimed(); super.onDetachedFromWindow(); }
+
+    /** Home or Capture under a touch (the nearest within 1.2 radii), or a timed button it is on and on no other control more; -1 for none */
     private int ownHit(float x, float y) {
+        int on = EditorModel.hit(cx, cy, r, n, x, y, 0);
+        if (on >= nHost && kind[on] == BUTTON) return on;
         int best = -1; float bd = 0;
         for (int i = nHost; i < n; i++) {
+            if (kind[i] == BUTTON) continue;
             float d = (float) Math.hypot(x - cx[i], y - cy[i]) / r[i];
             if (d <= 1.2f && (best < 0 || d < bd)) { best = i; bd = d; }
         }
@@ -469,38 +519,46 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
         }
         sticksRead = sticksNow();
         float[][] at = ControlsDoc.place(shifted(list, w >= h), w, h, d, !placed);
-        n = 0;
-        for (int pass = 0; pass < 2; pass++) {   // the host's controls first, then Home and Capture
+        stopTimed();
+        n = 0; timedBits = 0;
+        for (int pass = 0; pass < 2; pass++) {   // the host's controls first, then Home, Capture and the timed buttons
             for (int i = 0; i < list.size(); i++) {
                 ControlsDoc.Control c = list.get(i);
-                if (at[2][i] <= 0 || c.host() == (pass == 1)) continue;   // hidden
+                if (at[2][i] <= 0 || (c.host() && !c.timed()) == (pass == 1)) continue;   // hidden
                 int k = ControlsDoc.STICK.equals(c.kind) ? STICK : ControlsDoc.DPAD.equals(c.kind) ? DPAD : ControlsDoc.HOME.equals(c.kind) ? HOME
                         : ControlsDoc.CAPTURE.equals(c.kind) ? CAPTURE : BUTTON;
                 int sh = c.id.equals("zl") || c.id.equals("l") || c.id.equals("zr") || c.id.equals("r") ? SHAPE_SHOULDER : SHAPE_ROUND;
                 int j = add(k, c.bits(), c.id.equals("stick_r") ? 1 : 0, sh, at[0][i], at[1][i], at[2][i], ControlsDoc.label(c));
                 if (j >= 0) src[j] = i;
                 if (j >= 0 && k == DPAD && ControlsDoc.CROSS.equals(c.style)) { padArm[j] = c.arm; padWide[j] = c.wide; padTall[j] = c.tall; padCentre[j] = c.centre; }
+                if (j >= 0 && c.timed()) timedBits |= c.allBits();
             }
             if (pass == 0) nHost = n;
         }
         Arrays.fill(held, false); ownPtr.clear();
         tr = 10 * u; tx = w / 2f; ty = m + tr;   // small and faint (onDraw); its touch area is larger (onToggle)
         // The host's units: centres normalized to the view, radii in units of its height; a stick's grab ring is its own (input_map.c)
-        float[] f = new float[nHost * 6];
+        while (nHost + Long.bitCount(timedBits) > MAX) timedBits &= ~Long.highestOneBit(timedBits);   // a file can ask for more than the editor lets a screen have
+        float[] f = new float[(nHost + Long.bitCount(timedBits)) * 6];
         for (int i = 0; i < nHost; i++) {
             f[6 * i] = kind[i]; f[6 * i + 1] = buttons[i]; f[6 * i + 2] = stick[i];
             f[6 * i + 3] = cx[i] / w - (kind[i] == STICK && smode[stick[i]] != StickFloat.FIXED ? PARK : 0); f[6 * i + 4] = cy[i] / h; f[6 * i + 5] = r[i] / h;
         }
+        for (int k = 0, i = nHost; k < ControlsDoc.PRESS.length; k++) {   // the timed buttons' Switch buttons, parked
+            if ((timedBits >> k & 1) == 0) continue;
+            f[6 * i] = BUTTON; f[6 * i + 1] = 1 << k; f[6 * i + 3] = TIMED_X - 2 * k; f[6 * i + 4] = 0.5f; f[6 * i + 5] = 0.05f;
+            i++;
+        }
         if (tried != null) tried.set(w, h, f);
-        int kept = input ? Native.touchControlsSet(f) : host ? -1 : nHost;   // without a host everything is drawn
-        if (kept == nHost) for (int i = 0; i < nHost; i++) {   // a cross D-pad's shape; an older host keeps it round
+        int kept = input ? Native.touchControlsSet(f) : host ? -1 : f.length / 6;   // without a host everything is drawn
+        if (kept == f.length / 6) for (int i = 0; i < nHost; i++) {   // a cross D-pad's shape; an older host keeps it round
             if (kind[i] != DPAD || padWide[i] == 1 && padTall[i] == 1 && !padCentre[i]) continue;
             if (input) Native.touchDpadShape(i, padWide[i], padTall[i], padCentre[i]);
             else if (tried != null) tried.dpadShape(i, padWide[i], padTall[i], padCentre[i]);
         }
         Arrays.fill(floatId, -1);   // a new layout: the host let go of every pointer
         boolean was = available;
-        available = kept == nHost;
+        available = kept == f.length / 6;
         if (!available && was != available) note("on-screen controls: this host takes no layout (" + kept + "): not drawn");
         if (!editing) note(String.format(java.util.Locale.ROOT, "on-screen controls: %d in a %dx%d view (%.1f dp high, %.2f px a unit, screen %s, %s), picture x %.3f y %.3f, size %.2f, opacity %.2f, %s",
                 n, w, h, h / dp, u, prof, source, picX, picY, scale, opacity, active() ? "shown" : "hidden")
@@ -537,7 +595,10 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
     private static final String[] PRESS_NAMES = {"A", "B", "X", "Y", "L3", "R3", "L", "R", "ZL", "ZR", "+", "−", "Left", "Up", "Right", "Down"};
 
     /** Presses: the Switch buttons a button presses, several at once (their bits ORed); done gets them, never none */
-    private void pressesDialog(String title, List<String> now, java.util.function.Consumer<List<String>> done) {
+    private void pressesDialog(String title, List<String> now, java.util.function.Consumer<List<String>> done) { pressesDialog(title, now, done, null); }
+
+    /** As above; cancelled (or null) runs when it closes without any */
+    private void pressesDialog(String title, List<String> now, java.util.function.Consumer<List<String>> done, Runnable cancelled) {
         if (!(getContext() instanceof Activity)) return;
         boolean[] on = new boolean[ControlsDoc.PRESS.length];
         for (int k = 0; k < on.length; k++) on[k] = now != null && now.contains(ControlsDoc.PRESS[k]);
@@ -547,9 +608,158 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
                     List<String> got = new ArrayList<>();
                     for (int k = 0; k < on.length; k++) if (on[k]) got.add(ControlsDoc.PRESS[k]);
                     if (!got.isEmpty()) done.accept(got);
+                    else if (cancelled != null) cancelled.run();
                 })
-                .setNegativeButton("Cancel", null).show();
+                .setNegativeButton("Cancel", (d, b) -> { if (cancelled != null) cancelled.run(); })
+                .setOnCancelListener(d -> { if (cancelled != null) cancelled.run(); }).show();
     }
+
+    private static final int TURBO = 10;   // what the fields start with: this many presses in 1 second
+
+    /** A button's Mode in the bar: a button pressed as long as it is held or again and again (turbo), each also from one tap to the next, or a macro's steps */
+    private void modeDialog(int s) {
+        if (!(getContext() instanceof Activity)) return;
+        ControlsDoc.Control c = editor.get(s);
+        boolean tap = c.toggle, turbo = c.turbo > 0;
+        String[] items = {"Pressed while you hold it (default)",
+                "Stays pressed until you tap it again",
+                "Turbo: " + (turbo ? rate(c.turbo, c.turboSeconds) + (tap ? " until you tap it again" : " while you hold it") : "presses again and again"),
+                "Macro: " + (c.macro == null ? "one tap presses several buttons in turn" : c.macro.size() + (c.macro.size() == 1 ? " step" : " steps") + " played by one tap")};
+        new dev.peanuts.ui.Sheet(getContext()).setTitle(name(c) + ": how it presses").setSingleChoiceItems(items, c.macro != null ? 3 : turbo ? 2 : tap ? 1 : 0, (d, k) -> {
+            d.dismiss();
+            if (k < 2) { timing(() -> editor.setTurbo(s, 0, 1, k == 1)); return; }
+            if (k == 2) { turboDialog(s, turbo ? c.turbo : TURBO, c.turboSeconds, turbo && tap); return; }
+            List<ControlsDoc.Step> steps = c.macro == null ? new ArrayList<>() : ControlsDoc.steps(c.macro);
+            macroDialog(steps, () -> timing(() -> editor.setMacro(s, steps)));
+        }).show();   // no Close button (Back or a tap beside it closes it): in landscape it would hide the last row
+    }
+
+    /** "12 times a second", "once in 2 seconds" */
+    private static String rate(int times, int seconds) {
+        return (times == 1 ? "once" : times + " times") + (seconds == 1 ? " a second" : " in " + seconds + " seconds");
+    }
+
+    /** Turbo's presses and the seconds they are spread over, typed (a number outside its range is the nearest one inside, an empty field changes nothing), and whether it runs from one tap to the next rather than while held */
+    private void turboDialog(int s, int times, int seconds, boolean toggle) {
+        android.widget.EditText n = number(times, 4, EditorInfo.IME_ACTION_NEXT), sec = number(seconds, 2, EditorInfo.IME_ACTION_DONE);
+        android.widget.CheckBox tap = new android.widget.CheckBox(getContext());
+        tap.setText("Tap to start, tap again to stop (no need to hold)");
+        tap.setTextSize(16);
+        tap.setChecked(toggle);
+        Runnable set = () -> {
+            int a = typed(n), b = typed(sec);
+            if (a >= 0 && b >= 0) timing(() -> editor.setTurbo(s, Math.max(1, a), b, tap.isChecked()));
+        };
+        android.widget.Button ok = new android.widget.Button(getContext(), null, android.R.attr.buttonBarButtonStyle);
+        ok.setText("OK");
+        LinearLayout row = new LinearLayout(getContext());   // one row and the box under it, no title and no buttons below: in landscape the keyboard leaves room for no more
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        float dp = getResources().getDisplayMetrics().density;
+        boolean wide = getWidth() >= 480 * dp;
+        int wrap = LinearLayout.LayoutParams.WRAP_CONTENT, field = Math.round((wide ? 60 : 48) * dp);
+        if (wide) row.addView(words("Turbo: press", n), new LinearLayout.LayoutParams(wrap, wrap));
+        row.addView(n, new LinearLayout.LayoutParams(field, wrap));
+        row.addView(words("times in", sec), new LinearLayout.LayoutParams(wrap, wrap));
+        row.addView(sec, new LinearLayout.LayoutParams(field, wrap));
+        row.addView(words(wide ? "second(s)" : "s", null), new LinearLayout.LayoutParams(0, wrap, 1));
+        row.addView(ok, new LinearLayout.LayoutParams(wrap, Math.round(48 * dp)));
+        LinearLayout box = new LinearLayout(getContext());
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(row);
+        box.addView(tap, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.round(48 * dp)));
+        android.app.AlertDialog d = new dev.peanuts.ui.Sheet(getContext()).setView(box).create();
+        ok.setOnClickListener(v -> { set.run(); d.dismiss(); });
+        n.setOnEditorActionListener((v, id, ev) -> sec.requestFocus());   // the keyboard's Next, or Enter on a real one
+        sec.setOnEditorActionListener((v, id, ev) -> {
+            if (id != EditorInfo.IME_ACTION_DONE && ev == null) return false;
+            set.run(); d.dismiss();
+            return true;
+        });
+        if (d.getWindow() != null) d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);   // the keyboard comes with a tap on a number: the box is seen first
+        d.show();
+    }
+
+    /** A field for a whole number of at most digits digits; typing replaces what it has */
+    private android.widget.EditText number(int v, int digits, int action) {
+        android.widget.EditText e = new android.widget.EditText(getContext());
+        e.setId(View.generateViewId());
+        e.setGravity(android.view.Gravity.CENTER);
+        e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        e.setImeOptions(action | EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN);
+        e.setSingleLine(true);
+        e.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(digits)});
+        e.setSelectAllOnFocus(true);
+        e.setText(Integer.toString(v));
+        return e;
+    }
+
+    /** The number in a field, -1 for none */
+    private static int typed(android.widget.EditText e) {
+        String t = e.getText().toString();
+        return t.isEmpty() || !t.chars().allMatch(Character::isDigit) ? -1 : Integer.parseInt(t);
+    }
+
+    /** Words in the turbo row, the label of the field after them */
+    private TextView words(String s, View of) {
+        TextView t = new TextView(getContext());
+        t.setText(s);
+        t.setTextSize(16);
+        t.setSingleLine(true);
+        int pad = Math.round(6 * getResources().getDisplayMetrics().density);
+        t.setPadding(pad, 0, pad, 0);
+        if (of != null) t.setLabelFor(of.getId());
+        return t;
+    }
+
+    /** A change to the tapped button's presses or timing, drawn and kept; change is false when the screen has no room for it */
+    private void timing(java.util.function.BooleanSupplier change) {
+        if (editor == null || !editor.barOpen()) return;
+        if (!change.getAsBoolean()) full();
+        relayout(); saveEdits();
+    }
+
+    private void full() { android.widget.Toast.makeText(getContext(), "No room for this: a screen takes at most " + ControlsDoc.HOST_MAX + " buttons, sticks and D-pads, and each button that a turbo or macro presses counts too", android.widget.Toast.LENGTH_LONG).show(); }
+
+    /** A macro's steps: tap one to change it, add one at the end; OK runs done. Without any the first step is asked for at once */
+    private void macroDialog(List<ControlsDoc.Step> steps, Runnable done) {
+        if (steps.isEmpty()) { addStep(steps, done); return; }
+        String[] items = new String[steps.size()];
+        for (int k = 0; k < items.length; k++) {
+            ControlsDoc.Step p = steps.get(k);
+            items[k] = (k + 1) + ".  " + ControlsDoc.pressNames(p.presses) + ":  hold " + p.hold + " ms" + (k == items.length - 1 ? "" : p.pause == 0 ? ", then the next at once" : ", then wait " + p.pause + " ms");
+        }
+        dev.peanuts.ui.Sheet b = new dev.peanuts.ui.Sheet(getContext());
+        b.setTitle("Macro: tap a step to change it").setItems(items, (d, k) -> stepDialog(steps, k, done))
+                .setPositiveButton("OK", (d, w) -> done.run()).setNegativeButton("Cancel", null);
+        if (steps.size() < ControlsDoc.STEPS_MAX) b.setNeutralButton("Add a step", (d, w) -> addStep(steps, done));
+        b.show();
+    }
+
+    private void addStep(List<ControlsDoc.Step> steps, Runnable done) {
+        Runnable back = () -> { if (!steps.isEmpty()) macroDialog(steps, done); };
+        pressesDialog("Step " + (steps.size() + 1) + " presses", null, got -> { steps.add(new ControlsDoc.Step(got)); stepDialog(steps, steps.size() - 1, done); }, back);
+    }
+
+    private static final int[] HOLDS = {30, 50, 80, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000}, PAUSES = {0, 30, 50, 80, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000};
+
+    /** A step's press and pause; its buttons and Remove. A time of a file's that is not one of the sliders' stays until its slider moves */
+    private void stepDialog(List<ControlsDoc.Step> steps, int k, Runnable done) {
+        ControlsDoc.Step p = steps.get(k);
+        Context c = getContext();
+        dev.peanuts.ui.Sheet.Body box = new dev.peanuts.ui.Sheet.Body(c);
+        box.group(dev.peanuts.ui.Sheet.slider(c, "Hold the button for", ms(HOLDS), nearest(HOLDS, p.hold), null, null, v -> p.hold = HOLDS[v]));
+        box.group(dev.peanuts.ui.Sheet.slider(c, "Wait before the next step", ms(PAUSES), nearest(PAUSES, p.pause), null, null, v -> p.pause = PAUSES[v]));
+        box.note("1000 ms is 1 second. If the game misses a press, make the hold or the wait longer.");
+        Runnable list = () -> macroDialog(steps, done);
+        new dev.peanuts.ui.Sheet(c).setTitle("Step " + (k + 1) + ": " + ControlsDoc.pressNames(p.presses)).setView(box)
+                .setPositiveButton("OK", (d, w) -> list.run())
+                .setNeutralButton("Presses", (d, w) -> pressesDialog("Step " + (k + 1) + " presses", p.presses, got -> { p.presses = got; stepDialog(steps, k, done); }, () -> stepDialog(steps, k, done)))
+                .setNegativeButton("Remove", (d, w) -> { steps.remove(k); if (!steps.isEmpty()) list.run(); })
+                .setOnCancelListener(d -> list.run()).show();
+    }
+
+    private static String[] ms(int[] t) { String[] s = new String[t.length]; for (int k = 0; k < t.length; k++) s[k] = t[k] == 0 ? "None" : t[k] + " ms"; return s; }
+    private static int nearest(int[] t, int v) { int b = 0; for (int k = 1; k < t.length; k++) if (Math.abs(t[k] - v) < Math.abs(t[b] - v)) b = k; return b; }
 
     // ---- The player's layout, kept per screen shape ----
     /**
@@ -996,8 +1206,9 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
             case 6:
                 if (ControlsDoc.STICK.equals(editor.get(s).kind)) editor.nextMode(s);
                 else if (ControlsDoc.DPAD.equals(editor.get(s).kind)) editor.nextStyle(s);
-                else pressesDialog(name(editor.get(s)), editor.get(s).presses, got -> { if (editor.barOpen()) { editor.setPresses(s, got); relayout(); saveEdits(); } });
+                else pressesDialog(name(editor.get(s)), editor.get(s).presses, got -> timing(() -> editor.setPresses(s, got)));
                 break;
+            case 9: modeDialog(s); break;
             case 7: lookDialog(s); break;
             case 8: shapeDialog(s); break;
             default: editor.okBar();
@@ -1113,7 +1324,7 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
         if (closed == null)   // in the editor: a button of your own, in the middle, pressing what you pick
             b.setNegativeButton("Add a button", (d, w) -> pressesDialog("Add a button", null, got -> {
                 editor.begin();
-                if (editor.add(got, 0.5f, 0.5f) < 0) { editor.undo(); android.widget.Toast.makeText(getContext(), "A screen takes at most " + ControlsDoc.HOST_MAX + " buttons, sticks and D-pads", android.widget.Toast.LENGTH_LONG).show(); return; }
+                if (editor.add(got, 0.5f, 0.5f) < 0) { editor.undo(); full(); return; }
                 relayout(); saveEdits();
                 note("on-screen controls: a button of your own pressing " + got);
             }));
@@ -1249,8 +1460,9 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
                     return true;
                 }
                 int own = active() ? ownHit(e.getX(i), e.getY(i)) : -1;
-                if (own >= 0) {   // Home or Capture: pressed here, done when it lifts on it
+                if (own >= 0) {   // Home or Capture: pressed here, done when it lifts on it; a timed button starts
                     ownPtr.put(id, own); held[own] = true;
+                    if (kind[own] == BUTTON) { timed.press(own, list.get(src[own]), android.os.SystemClock.uptimeMillis()); runTimed(); }
                     if (haptics) pressFeel.play();
                     invalidate();
                     break;
@@ -1283,8 +1495,9 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
                 if (dropped.remove(id)) { scheduleHide(); return true; }
                 Integer own = ownPtr.remove(id);
                 if (own != null) {
-                    held[own] = false; invalidate();
-                    if (ownHit(e.getX(i), e.getY(i)) == own) {
+                    held[own] = ownPtr.containsValue(own); invalidate();   // a second finger may still be on it
+                    if (kind[own] == BUTTON) { if (!held[own]) { timed.release(own); runTimed(); } }
+                    else if (ownHit(e.getX(i), e.getY(i)) == own) {
                         note("on-screen controls: " + (kind[own] == HOME ? "Home" : "Capture") + " pressed");
                         Runnable r0 = kind[own] == HOME ? onHome : onCapture;
                         if (r0 != null) r0.run();
@@ -1297,7 +1510,7 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
                 break;
             }
             case MotionEvent.ACTION_CANCEL:
-                dropped.clear(); ownPtr.clear(); Arrays.fill(held, false);
+                dropped.clear(); ownPtr.clear(); Arrays.fill(held, false); stopTimed();
                 toggleId = -1;
                 removeCallbacks(longPress);
                 Arrays.fill(floatId, -1); invalidate();   // a floated stick goes back home, also at zero tilt
@@ -1316,6 +1529,7 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
         float s0 = sticks[0], s1 = sticks[1], s2 = sticks[2], s3 = sticks[3];
         if (host) Native.touchControlsState(pressed, sticks);
         else tried.state(pressed, sticks);
+        Arrays.fill(pressed, nHost, ALL, 0);   // the parked buttons, which are not drawn
         boolean changed = s0 != sticks[0] || s1 != sticks[1] || s2 != sticks[2] || s3 != sticks[3], tick = false;
         for (int s = 0; s < 2; s++) {   // a floated stick's first tilt past 0.3, as the host has it: the log says each mode works
             if (floatId[s] < 0) { tiltSaid[s] = false; continue; }
@@ -1397,7 +1611,7 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
                 for (int k = 0; k < 4; k++) dir[k] = (pressed[i] & dirs[k]) != 0;
                 painter.dpad(c, cx[i], cy[i], r[i], dir, rgb, ControlsDoc.CROSS.equals(list.get(src[i]).style), padArm[i], padWide[i], padTall[i]);
             } else if (kind[i] == HOME || kind[i] == CAPTURE) painter.icon(c, cx[i], cy[i], r[i], kind[i] == HOME, held[i], rgb);
-            else painter.button(c, list.get(src[i]).id, cx[i], cy[i], r[i], label[i], shape[i] == SHAPE_SHOULDER, pressed[i] != 0, rgb);
+            else painter.button(c, list.get(src[i]).id, cx[i], cy[i], r[i], label[i], shape[i] == SHAPE_SHOULDER, pressed[i] != 0 || (host && ct.toggle ? timed.on(i) : held[i]), rgb);   // a toggle is lit while it is on
         }
     }
 
@@ -1485,7 +1699,10 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
         float y1 = top + pad, nameW = 72 * u, valW = 52 * u, btnW = rowH;
         text.setTextSize(15 * u); text.setColor(Color.WHITE);
         text.setTextAlign(Paint.Align.LEFT);
+        float wide = text.measureText(name(ctl)), room = nameW - 6 * u;
+        if (wide > room) text.setTextSize(15 * u * room / wide);   // a long label ends before the − button
         c.drawText(name(ctl), left + pad, y1 + rowH / 2 - (text.descent() + text.ascent()) / 2, text);
+        text.setTextSize(15 * u);
         c.drawText(String.format(java.util.Locale.ROOT, "%.1f×", ctl.size), bar.right - pad - valW + 6 * u, y1 + rowH / 2 - (text.descent() + text.ascent()) / 2, text);
         text.setTextAlign(Paint.Align.CENTER);
         for (int b = 0; b < barBtn.length; b++) if (barBtn[b] == null) barBtn[b] = new RectF();
@@ -1500,10 +1717,11 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
         c.drawCircle(tx0, slider.centerY(), 10 * u, fill);
         boolean st = ControlsDoc.STICK.equals(ctl.kind), bt = ControlsDoc.BUTTON.equals(ctl.kind), dp = ControlsDoc.DPAD.equals(ctl.kind);   // a stick's bar has
         boolean cross = dp && ControlsDoc.CROSS.equals(ctl.style);
-        int[] row = cross ? new int[] {6, 8, 7, 2, 3, 4, 5} : st || bt || dp ? new int[] {6, 7, 2, 3, 4, 5} : new int[] {7, 2, 3, 4, 5};   // its Mode first (a tap: the next), a button's Presses, the D-pad's style (a cross: its Shape)
+        int[] row = cross ? new int[] {6, 8, 7, 2, 3, 4, 5} : bt ? new int[] {6, 9, 7, 2, 3, 4, 5} : st || dp ? new int[] {6, 7, 2, 3, 4, 5} : new int[] {7, 2, 3, 4, 5};   // its Mode first (a tap: the next), a button's Presses and Mode, the D-pad's style (a cross: its Shape)
         if (!cross) barBtn[8].setEmpty();
         float y2 = y1 + rowH + pad, bwn = (bw - 2 * pad - (row.length - 1) * gap) / row.length;
         if (!st && !bt && !dp) barBtn[6].setEmpty();
+        if (!bt) barBtn[9].setEmpty();
         for (int k = 0; k < row.length; k++) {
             int b = row[k];
             float x = left + pad + k * (bwn + gap);

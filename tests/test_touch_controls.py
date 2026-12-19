@@ -258,6 +258,7 @@ class Wiring(unittest.TestCase):
         # the painter draws a control's own picture, else the shared one with the label on it, else as without a skin
         self.assertIn('Bitmap own = pic(id), shared = own == null ? pic(shoulder ? "shoulder" : "button") : null;', painter)
         self.assertIn('if (own != null) { if (!own) label(c, x, y,', painter)
+        self.assertIn('if (wide > room) ink.setTextSize(th * room / wide);', painter)   # a long label stays inside its button
         # the zip: flat (no entry leaves the skin), names in skin.json plain, limits while it is read
         self.assertIn("String n = new File(e.getName().replace('\\\\', '/')).getName()", zipsrc)
         self.assertIn('if (!plain(file)) throw new Refused(', zipsrc)
@@ -294,9 +295,9 @@ class Wiring(unittest.TestCase):
     def test_home_capture_and_buttons_of_your_own(self):
         t = VIEW.read_text(encoding='utf-8')
         game = (VIEW.parent / 'GameActivity.java').read_text(encoding='utf-8')
-        # the host gets its own controls only: Home and Capture are drawn after them and handled in the launcher
-        self.assertIn('float[] f = new float[nHost * 6];', t)
-        self.assertIn('available = kept == nHost;', t)
+        # the host gets its own controls (and the timed buttons' parked ones): Home and Capture are drawn after them and handled in the launcher
+        self.assertIn('float[] f = new float[(nHost + Long.bitCount(timedBits)) * 6];', t)
+        self.assertIn('available = kept == f.length / 6;', t)
         self.assertIn('controls.onHome = () -> InGamePanel.toggle(this, false);', game)
         self.assertIn('controls.onCapture = () -> GameCapture.take(this, surface, controls.pictureRect(),', game)
         cap = (VIEW.parent / 'GameCapture.java').read_text(encoding='utf-8')
@@ -304,7 +305,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('PixelCopy.request(surface, src, bmp,', cap)   # src: the picture in the surface buffer's pixels
         self.assertIn('float sx = frame.width() / (float) surface.getWidth()', cap)
         # Presses and Add a button go through the editor model (its limit of 24 for the host)
-        self.assertIn('editor.setPresses(s, got);', t)
+        self.assertIn('editor.setPresses(s, got)', t)
         self.assertIn('if (editor.add(got, 0.5f, 0.5f) < 0)', t)
 
     def test_press_vibration(self):
@@ -337,6 +338,21 @@ class Wiring(unittest.TestCase):
         self.assertIn('PressFeel.FEEL, PressFeel.OWN, PressFeel.STRENGTH', cs)
         self.assertIn('PressFeel.FEEL, "s", PressFeel.OWN, "s", PressFeel.STRENGTH, "f"', pnc)
 
+    def test_timed_buttons_never_stay_held(self):
+        t = VIEW.read_text(encoding='utf-8')
+        # whatever makes the host let go of the fingers stops them too: a new layout, hiding or the editor (apply), a cancelled gesture, the view gone
+        for before in ('private void apply() {\n        stopTimed();', 'stopTimed();\n        n = 0; timedBits = 0;', 'Arrays.fill(held, false); stopTimed();',
+                       'protected void onDetachedFromWindow() { stopTimed();'):
+            self.assertIn(before, t)
+        # a toggle runs without a finger: the menus, a dialog and the game leaving the screen stop it, and Hide after no touch waits for it
+        g = (VIEW.parent / 'GameActivity.java').read_text(encoding='utf-8')
+        self.assertEqual(g.count('controls.releaseTimed();'), 3)
+        self.assertIn('if (editing || !wouldShow() || timed.toggled()) return;', t)
+        # parked off the view, with pointer ids Android (to 31) and the stick taps (32, 33) do not use, and never drawn or ticked
+        self.assertIn('TIMED_X = -8;', t)
+        self.assertIn('TIMED_ID = 40;', t)
+        self.assertIn('Arrays.fill(pressed, nHost, ALL, 0);', t)
+
     def test_snapshots_from_the_code_before(self):
         head = SNAPSHOTS.read_text(encoding='utf-8').splitlines()[0]
         self.assertIn('8f11b3190', head)
@@ -353,7 +369,7 @@ class TouchJvm(unittest.TestCase):
             src = [str(p) for p in sorted(TOUCH.glob('*.java'))] + [str(JSON)] + [str(p) for p in sorted(TESTS.glob('*.java'))]
             c = subprocess.run(['javac', '-Xlint:all', '-Werror', '-encoding', 'UTF-8', '-d', d, *src], capture_output=True, text=True)
             self.assertEqual(c.returncode, 0, c.stderr)
-            for name, args in (('ControlsDocJvmTest', []), ('LegacyLayoutJvmTest', [str(SNAPSHOTS)]), ('EditorModelJvmTest', []), ('ControllerSettingsJvmTest', []), ('GameLayoutsJvmTest', []), ('ColorsJvmTest', []), ('AutoHideJvmTest', []), ('OverlayImportJvmTest', []), ('Armsx2ImportJvmTest', []), ('PncJvmTest', []), ('PncRoundTripJvmTest', []), ('PresetsJvmTest', []), ('KitLayoutsJvmTest', []), ('SkinZipJvmTest', []), ('PressFeelJvmTest', [])):
+            for name, args in (('ControlsDocJvmTest', []), ('LegacyLayoutJvmTest', [str(SNAPSHOTS)]), ('EditorModelJvmTest', []), ('ControllerSettingsJvmTest', []), ('GameLayoutsJvmTest', []), ('ColorsJvmTest', []), ('AutoHideJvmTest', []), ('OverlayImportJvmTest', []), ('Armsx2ImportJvmTest', []), ('PncJvmTest', []), ('PncRoundTripJvmTest', []), ('PresetsJvmTest', []), ('KitLayoutsJvmTest', []), ('SkinZipJvmTest', []), ('PressFeelJvmTest', []), ('TimedButtonsJvmTest', [])):
                 with self.subTest(name):
                     r = subprocess.run(['java', '-cp', d, 'dev.peanuts.touch.' + name, *args], capture_output=True, text=True)
                     self.assertEqual(r.returncode, 0, r.stderr)

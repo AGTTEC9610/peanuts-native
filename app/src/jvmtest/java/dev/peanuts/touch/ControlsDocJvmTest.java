@@ -175,6 +175,29 @@ public final class ControlsDocJvmTest {
         List<ControlsDoc.Control> two = List.of(ControlsDoc.control("a", 0.5f, 0.5f), ControlsDoc.control("b", 0.5f, 0.5f));
         check(ControlsDoc.place(two, 1000, 1000, 3, false)[0][1] == 500f, "placed: left where it is");
         check(ControlsDoc.place(two, 1000, 1000, 3, true)[0][1] != 500f, "default: pushed apart");
+        // ---- Turbo and macro: read, written and kept; what they cannot be is refused
+        String timed = "{\"format\":\"peanuts-controls\",\"version\":1,\"screens\":{\"20x9\":{\"controls\":[{\"id\":\"a\",\"x\":0.5,\"y\":0.5,%s}]}}}";
+        ControlsDoc.Control tu = ControlsDoc.read(ControlsDoc.read(String.format(timed, "\"turbo\":10")).write()).screens.get("20x9").get(0);
+        check(tu.turbo == 10 && tu.timed() && tu.allBits() == 1 && ControlsDoc.label(tu).equals("A»") && tu.copy().equals(tu), "turbo kept");
+        String steps = "\"macro\":[{\"presses\":[\"a\",\"b\"],\"hold\":100,\"pause\":0,\"later\":1},{\"presses\":[\"x\"]},{\"presses\":[\"zl\"]}]";
+        ControlsDoc.Control ma = ControlsDoc.read(ControlsDoc.read(String.format(timed, steps)).write()).screens.get("20x9").get(0);
+        check(ma.macro.size() == 3 && ma.macro.get(0).hold == 100 && ma.macro.get(0).pause == 0 && ma.macro.get(1).hold == ControlsDoc.HOLD
+                && ma.macro.get(1).pause == ControlsDoc.PAUSE && ma.bits() == 1 && ma.allBits() == (1 | 2 | 4 | 1 << 8), "a macro kept, its presses aside");
+        check(Integer.valueOf(1).equals(ma.macro.get(0).extra.get("later")) && ControlsDoc.label(ma).equals("A+B›X…"), "a step's unknown field kept; its label: " + ControlsDoc.label(ma));
+        ControlsDoc.Control mc = ma.copy();
+        mc.macro.get(0).hold = 50;
+        check(ma.macro.get(0).hold == 100 && !mc.equals(ma), "a copy is its own");
+        ControlsDoc.Control sl = ControlsDoc.read(ControlsDoc.read(String.format(timed, "\"turbo\":5,\"turboSeconds\":10")).write()).screens.get("20x9").get(0);
+        check(sl.turbo == 5 && sl.turboSeconds == 10 && sl.copy().equals(sl) && !sl.equals(tu) && tu.turboSeconds == 1, "a turbo over several seconds kept");
+        check(!ControlsDoc.read(String.format(timed, "\"turbo\":10")).write().contains("turboSeconds"), "presses a second are written without the seconds");
+        ControlsDoc.Control tg = ControlsDoc.read(ControlsDoc.read(String.format(timed, "\"toggle\":true")).write()).screens.get("20x9").get(0);
+        check(tg.toggle && tg.timed() && tg.allBits() == 1 && tg.copy().equals(tg) && ControlsDoc.label(tg).equals("A\u2022"), "a toggle kept: " + ControlsDoc.label(tg));
+        check(!ControlsDoc.read(String.format(timed, "\"toggle\":true," + steps)).screens.get("20x9").get(0).toggle && !tu.toggle, "a macro has none");
+        check(!ControlsDoc.read(String.format(timed, "\"turbo\":10")).write().contains("toggle"), "written only when on");
+        check(!ControlsDoc.read(String.format(timed, "\"shown\":true")).write().contains("turbo"), "a button without them is written as before");
+        for (String bad : new String[] {"\"turbo\":31", "\"toggle\":1", "\"turbo\":61,\"turboSeconds\":2", "\"turbo\":1,\"turboSeconds\":0", "\"turbo\":1,\"turboSeconds\":61", "\"turbo\":-1", "\"turbo\":2.5", "\"turbo\":\"x\"", "\"macro\":[]", "\"macro\":{}", "\"macro\":[1]", "\"macro\":[{\"presses\":[]}]",
+                "\"macro\":[{\"presses\":[\"q\"]}]", "\"macro\":[{\"presses\":[\"a\"],\"hold\":0}]", "\"macro\":[{\"presses\":[\"a\"],\"pause\":10001}]"})
+            check(refused(String.format(timed, bad)).startsWith("This layout cannot be used"), "refused: " + bad);
         System.out.println("ok");
     }
 }
