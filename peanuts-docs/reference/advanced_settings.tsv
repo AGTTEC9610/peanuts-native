@@ -20,7 +20,6 @@ DMSH_VK_ZSTD_LEVEL	developer	Packing			text			both
 DM_ALIAS_SIZE	internal	Diagnostics			text			both						any platform (an iPhone: the profile's size at most)
 DM_ALIAS_WINDOWS	developer	Diagnostics			text			both						
 DM_ALLOC_BIG_ALIGN	developer	Memory			text			both						
-DM_ALLOW_OTHER_METAL	internal	Game			text			both						Mac or iOS only
 DM_AOC_DIR	internal	Diagnostics			text			both						set by the launcher
 DM_AOC_OVERLAY_<n>	internal	Diagnostics			text			both						numbered family
 DM_AOC_OWNED	developer	Game			text			both						
@@ -140,7 +139,6 @@ DM_LSFG_TARGET	developer	Performance			text			both
 DM_MAIN_HANDOFF_NOTIFY	internal	Game			text			both						Handoff notify: on (Android), off for Game owned.
 DM_MARK_DRAWS	developer	Diagnostics			text			both						
 DM_MARK_KEYS_STOP	developer	Input			text			both						
-DM_MEASURE_LOCK	developer	Diagnostics			text			both						
 DM_MEM_CAP_GB	developer	Memory			text			both						
 DM_MEM_FILEBACK	advanced	Memory	RAM saver		toggle			game		Game settings > RAM saver				
 DM_MEM_FILEBACK_KINDS	developer	Memory			text			both						
@@ -159,7 +157,6 @@ DM_MOTION_SENS	advanced	Input	Motion sensitivity		toggle			game		Game settings >
 DM_MOVIE_RGBA_NEON	developer	Diagnostics			text			both						
 DM_MOVIE_SKIP	developer	Diagnostics			text			both						
 DM_MOVIE_TRACE	developer	Diagnostics			text			both						
-DM_MSL_DIR	internal	Diagnostics			text			both						Mac or iOS only
 DM_NRO	developer	Game			text			both						
 DM_NRO_COLLECT_J	developer	Game			text			both						
 DM_NRO_DIR	developer	Diagnostics			text			both						
@@ -180,7 +177,6 @@ DM_NVN_PROGTRACE	developer	Diagnostics			text			both
 DM_NVN_REPORT_VALUE_TS	developer	Graphics			text			both						
 DM_NVN_SHDUMP	developer	Diagnostics			text			both						
 DM_NVN_SHDUMP_DIR	developer	Diagnostics			text			both						
-DM_NVN_SHMAP	internal	Diagnostics			text			both						Mac or iOS only
 DM_NVN_TEXINFO	developer	Diagnostics			text			both						
 DM_NVN_TEXPOOL_RANGE	developer	Memory			text			both						
 DM_NVN_TSV	developer	Diagnostics			text			both						
@@ -189,10 +185,10 @@ DM_NVN_VLOG	developer	Diagnostics			text			both
 DM_NXIMPORT_LIB	internal	Packing			text			both						libnximport path for direct NSP/XCI RomFS reads
 DM_NX_KEYS	developer	Diagnostics			text			both						
 DM_OE_SCRIPT	developer	Diagnostics			text			both						
-DM_OODLE_HOST	internal	Diagnostics			text			both						Mac or iOS only
+DM_OODLE_HOST	internal	Diagnostics			text			both						needs the removed Mac host
 DM_OODLE_JOB	developer	Diagnostics			text			both						
-DM_OODLE_MODULES	internal	Diagnostics			text			both						Mac or iOS only
-DM_OODLE_OOZ	internal	Diagnostics			text			both						Mac or iOS only
+DM_OODLE_MODULES	internal	Diagnostics			text			both						needs the removed Mac host
+DM_OODLE_OOZ	internal	Diagnostics			text			both						PC builder only (peanuts_build.py)
 DM_OODLE_OOZ_LIB	developer	Diagnostics			text			both						
 DM_OODLE_OOZ_USED	internal	Diagnostics			text			both						set by the shader split for its own workers
 DM_OODLE_SERVE	developer	Game			text			both						
@@ -231,20 +227,12 @@ DM_PROFILE_PATH	developer	Diagnostics			text			both
 DM_PROFILE_PROGRAMS	developer	Diagnostics			text			both						
 DM_PROFILE_SEED	developer	Diagnostics			text			both						
 DM_PROGRAM_ID	developer	Memory			text			both						
-DM_PSO_ARCHIVE	internal	Diagnostics			text			both						Mac or iOS only
-DM_PSO_BUNDLE	internal	Diagnostics			text			both						Mac or iOS only
-DM_PSO_PAIRS	developer	Diagnostics			text			both						
-DM_PSO_PREBUILD	internal	Performance			text			both						Mac or iOS only
-DM_PSO_PREBUILD_DEPTH	developer	Performance			text			both						
 DM_QOS_EDGES	developer	Game			text			both						
 DM_QOS_MAP	developer	Game			text			both						
 DM_REC	developer	Diagnostics			text			both						
 DM_REGIONS	developer	Diagnostics			text			both						
 DM_RENDER_COND	developer	Graphics			text			both						
 DM_RENDER_SCALE	developer	Graphics			text			both						
-DM_RESOURCE_AOC	internal	Diagnostics			text			both						Mac or iOS only
-DM_RESOURCE_MARKER	developer	Diagnostics			text			both						
-DM_RESOURCE_ROMFS	developer	Diagnostics			text			both						
 DM_RES_SCALE	developer	Game			text			both						
 DM_RES_SCALE_POT	developer	Diagnostics			text			both						
 DM_REWRITE_J	developer	Game			text			both						
@@ -282,7 +270,7 @@ DM_SPLIT_DIRECT	developer	Packing			text			both
 DM_SPLIT_FILES	developer	Diagnostics			text			both						
 DM_SPLIT_LARGE	developer	Diagnostics			text			both						
 DM_SPLIT_MAINS	internal	Packing			text			both						set by shader_split.py itself, not a setting
-DM_SPLIT_RESUME	internal	Diagnostics			text			both						Mac or iOS only
+DM_SPLIT_RESUME	internal	Diagnostics			text			both						set by the app's pack worker (PackService)
 DM_SPLIT_SELECTED	developer	Packing			text			both						
 DM_SPLIT_SPILL	developer	Diagnostics			text			both						
 DM_SPLIT_TARGETED	developer	Packing			text			both						
@@ -292,7 +280,6 @@ DM_SVC	developer	Diagnostics			text			both
 DM_SWKBD_INLINE_DELAY	developer	Game			text			both						
 DM_SYMCHECK	developer	Diagnostics			text			both						
 DM_TABLES_STORE	internal	Diagnostics			text			both						repository tools only (scripts/tables.py)
-DM_TEAM_ID	developer	Game			text			both						
 DM_TEMP	internal	Diagnostics			text			both						set by the launcher
 DM_TEST_BUILD	internal	Diagnostics			text			both						test harness
 DM_TEST_CRASH	developer	Diagnostics			text			both						
@@ -309,7 +296,7 @@ DM_THR	developer	Diagnostics			text			both
 DM_TIME	developer	Game			text			both						
 DM_TIME_OFFSET	developer	Game			text			both						
 DM_TOUCH_LOG	developer	Diagnostics			text			both						
-DM_UE_DECODE	internal	Diagnostics			text			both						Mac or iOS only
+DM_UE_DECODE	internal	Diagnostics			text			both						set by the pack worker and the PC builder
 DM_UE_FREE_CHECK	developer	Diagnostics			text			both						
 DM_UE_HOST	developer	Diagnostics			text			both						
 DM_UE_HOST_LIB	developer	Diagnostics			text			both						
@@ -338,7 +325,7 @@ DM_VK_BIND_LOG	developer	Diagnostics			text			both
 DM_VK_BIND_LOG_N	developer	Diagnostics			text			both						
 DM_VK_BISECT	developer	Diagnostics			text			both						
 DM_VK_BLEND_COPY	developer	Graphics			text			both						
-DM_VK_CAPTURE	internal	Diagnostics			text			both						Mac or iOS only
+DM_VK_CAPTURE	internal	Diagnostics			text			both						needs the removed Mac host
 DM_VK_CHUNK	developer	Graphics			text			both						
 DM_VK_CHUNK_PASS	developer	Graphics			text			both						
 DM_VK_CLASSIC_RP	advanced	Performance	Classic render passes		toggle			game		Game settings > Classic render passes				
@@ -649,7 +636,6 @@ DM_VK_ZSHARE_MAX_MB	developer	Graphics			text		No limit with Turnip, 32 MiB with
 DM_VSYNC_HZ	developer	Game			text			both						
 DM_WATCH	developer	Diagnostics			text			both						
 DM_WATCH_STALL	developer	Diagnostics			text			both						
-DM_WINDOW	internal	Graphics			text			both						Mac or iOS only
 DM_WINDOW_SIZE	developer	Graphics			text			both						
 DM_XBOX_LABELS	developer	Input			text			both						
 DM_ZBIC_LIB	developer	Diagnostics			text			both						

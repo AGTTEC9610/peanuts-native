@@ -71,12 +71,10 @@ It is not a dump. The survey and the provisional profile ([step 3](#3-the-provis
 ## 3. The provisional profile and the shader split
 
 ```sh
-python scripts/build_ipa_from_nsp.py "<work dir>/dump" --platform mac
+python scripts/build_ipa_from_nsp.py "<work dir>/dump"
 ```
 
-This writes `<work dir>/dump/<TITLE ID>_build/profile/<TITLE ID>/game.tsv`. It then stops at a removed stage, which is fine here.
-
-**On Linux, leave `--platform mac` out.** With it the script stops before the survey: `--platform mac runs the game in the Mac host … it needs a Mac with Apple silicon`. Without it the script surveys, writes the same provisional profile, and then stops at the first removed iPhone stage, which is fine too. The profile is there before the stop, with header-only shader tables, and the heap check that would correct its memory keys does not run: on Linux the memory keys stay the survey's guess, so take them from the closest profile of the same engine when its note says the guess failed there.
+This writes `<work dir>/dump/<TITLE ID>_build/profile/<TITLE ID>/game.tsv`. It then stops at the first removed iPhone stage, which is fine here. The profile is there before the stop, with header-only shader tables, and the heap check that would correct its memory keys does not run (it booted the game in the removed Mac host): the memory keys stay the survey's guess, so take them from the closest profile of the same engine when its note says the guess failed there.
 
 Then split the shaders into that profile. This is the command `build_ipa_from_nsp.py` runs (`split_shaders`); for a game with updates, `<romfs>` and `<main>` are comma-separated lists, one per version:
 

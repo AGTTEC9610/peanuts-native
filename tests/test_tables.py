@@ -314,9 +314,8 @@ class Tool(Base):
 
 class Guards(unittest.TestCase):
     # a direct path to one of the three tables of a profile folder bypasses the lookup (games/game.py table_path); these are the split's own OUTPUT tables,
-    # a regress copy that holds them, a test's fixture folder, and the tool itself
+    # a test's fixture folder, and the tool itself
     ALLOWED = {('scripts/pack_android.py', "map_keys(tmp / 'shader_map.tsv')"), ('scripts/pack_android.py', "str(tmp / f) for f in ('shader_map.tsv'"),
-               ('scripts/regress.py', "prof / 'shader_pairs.tsv'"), ('scripts/regress.py', "DM_NVN_SHMAP=str(prof / 'shader_map.tsv')"),
                ('engine/peanuts/mods/mod_shaders.py', "split_dir / 'shader_map.tsv'"), ('engine/peanuts/reuse/shader_reuse.py', "Path(argv[2]).parent / 'shader_map.tsv'"),
                ('scripts/build_ipa_from_nsp.py', "tables / 'shader_map.tsv'"), ('scripts/build_ipa_from_nsp.py', "tables / 'shader_pairs.tsv'")}
     PATH = re.compile(r"""(/\s*|join\([^)]*)['"](shader_map|shader_pairs|pso_manifest)\.tsv['"]""")

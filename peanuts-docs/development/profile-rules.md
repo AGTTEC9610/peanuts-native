@@ -22,7 +22,7 @@ meets every rule; a changed profile meets the rules of what the change touches.
 
 ## The smoke route
 
-`games/<title ID>/smoke.tsv` is the game's boot smoke test, the route the regression harness runs ([peanuts-docs/development/development.md](development.md#the-regression-harness)).
+`games/<title ID>/smoke.tsv` is the game's boot smoke test, the route `scripts/device_smoke.py` plays on a phone ([06-dev-loop.md](../agents/06-dev-loop.md#4-a-multi-game-check-on-the-phone-scriptsdevice_smokepy)).
 It is `key <TAB> value` lines under a `#` comment that says where the route goes:
 
 ```

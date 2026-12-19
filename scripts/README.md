@@ -12,7 +12,7 @@ maintainer's release steps.
 | `games_catalog.py`, `credits.py`, `issue_forms.py`, `beta-release.sh`, `check-apk-holes.py`, `check-min-api.py`, `check-profiles.sh`, `check-runtime-*.sh` | release work: the generated pages and lists, the beta channel, the checks of a release APK |
 | `device_smoke.py`, `smoke_halve.py`, `home_layout.py`, `incremental-check.py`, `cheat_log_check.py`, `log_digest.py`, `bug_report.py`, `fps-survey.sh` | runs on a phone and their logs |
 | `amiibo-db.py`, `icons.py`, `theme_unlock.py`, `touch_legacy_snapshots.py`, `mncf-vendor.sh`, `cheat_anchor.py`, `game_levels.py`, `dropped.py`, `repo_move.py`, `ondevice-stage.sh`, `optimize_android_shader.py` | single jobs: app data files, vendoring, reports, the repository move |
-| `bench.py`, `regress.py`, `build_ipa_from_nsp.py`, `push_romfs.sh` | tools of the Mac and iPhone hosts |
+| `build_ipa_from_nsp.py` | a new game's survey and provisional profile ([NEW-GAME.md](../peanuts-docs/development/NEW-GAME.md)); its iPhone and Mac stages are gone |
 
 ## When you touch it
 

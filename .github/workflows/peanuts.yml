@@ -58,7 +58,7 @@ jobs:
           PN_TABLES_REQUIRED: '1'
         run: |
           fail=0
-          for t in test_android_games.py test_android_shader_delta.py test_bench.py test_ooz_split.py test_pack_android_builds.py \
+          for t in test_android_games.py test_android_shader_delta.py test_ooz_split.py test_pack_android_builds.py \
                    test_split_gzip.py test_split_resume.py test_split_targeted.py test_split_unreadable.py test_split_viper.py; do
             echo "::group::packer/tests/$t"
             python -m unittest discover -s packer/tests -p "$t" || fail=1

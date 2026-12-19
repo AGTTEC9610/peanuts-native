@@ -1,6 +1,5 @@
 """scripts/pr_ready.py: the mechanical rules a pull request is sent back for, checked on made-up repositories (no game data)."""
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -1126,17 +1125,12 @@ class PrReady(unittest.TestCase):
         self.commit('a header line changed')
         self.assertIn(f'split: engine change ({tested}) with the profile of {gid}', self.run_it()[1])
 
-    def test_route_keys_are_the_harness_keys(self):
+    def test_route_keys(self):
         sys.path.insert(0, str(SCRIPT.parent))
         import pr_ready
-        src = (REPO / 'scripts/regress.py').read_text(encoding='utf-8')
-        read_route = src.split('def read_route(', 1)[1].split('\ndef ', 1)[0]
-        mac = set(re.findall(r"'(\w+)':", read_route.split('}', 1)[0]))
-        self.assertEqual(mac, {k for k in pr_ready.ROUTE_KEYS if not k.startswith('android_')})
+        plain = {k for k in pr_ready.ROUTE_KEYS if not k.startswith('android_')}
         self.assertEqual({k for k in pr_ready.ROUTE_KEYS if k.startswith('android_')}, {f'android_{k}' for k in pr_ready.ANDROID_ROUTE})
-        self.assertLessEqual(set(pr_ready.ANDROID_ROUTE), mac)
-        self.assertIn("if k.startswith('android_'): continue", read_route)   # the Mac harness reads a route with phone rows as it read it before,
-        self.assertIn('return r if mac else None', read_route)              # and a phone-only route as no route (the game is skipped)
+        self.assertLessEqual(set(pr_ready.ANDROID_ROUTE), plain)
         for route in sorted((REPO / 'games').glob('*/smoke.tsv')):
             self.assertEqual(pr_ready.route_problems(route.read_text(encoding='utf-8')), [], route)
 

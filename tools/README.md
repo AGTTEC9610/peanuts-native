@@ -10,7 +10,7 @@ this folder.
 | `gpuprof.py`, `longframes.py`, `passgpu_top.py`, `tbdr_*.py`, `library_caps.py`, `shader_regressions.py`, `dmsh_dryrun.py`, `fsr3_shaders.py` | graphics and frame time: GPU profiles, long frames, render passes, what a shader library needs of the GPU, shader regressions |
 | `android_replay.py`, `nxctl.sh`, `nxrun` | the phone: the frame replay loop, live control of a running game, one scripted test run |
 | `lint_python.py`, `lint_python_baseline.tsv`, `coverage_report.py` | the Python lint and type check with its ratchet, and the coverage summary |
-| `usage.py`, `impact_map.tsv`, `pr_risk.py`, `recommend.py` | what a change can reach, what a reviewer should read, the recommended settings per game and phone |
+| `pr_risk.py`, `recommend.py` | what a change can reach, what a reviewer should read, the recommended settings per game and phone |
 | `docs_gallery.py` | writes the games gallery of `peanuts-docs/reference/nxnative.md` |
 
 ## When you touch it

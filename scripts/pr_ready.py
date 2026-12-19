@@ -36,7 +36,7 @@ Must fix (exit 1):
               changes. A recommend row without a comment above it citing README.md or peanuts-docs/reference, a build row with an empty or '?' display version,
               iOS-only or unknown game.tsv keys (pad_layout, pso_mtl4, pso_gpu, present_snap, enc_thread, zip_store .metallib), a package that is not the
               highest build, frame-rate rows with no frame times in the note, a 0-byte or headerless profile table, a missing game note (README.md), or a
-              note whose Status says it plays while Open still lists device checks; a smoke route (smoke.tsv) that regress.py cannot read, or without save
+              note whose Status says it plays while Open still lists device checks; a smoke route (smoke.tsv) that device_smoke.py cannot read, or without save
               and reach (a phone-only route: android_save and android_reach); a change to what a release game's build kit carries without its next version in kits/games/<title ID>.tsv (who made it, and
               the pull request's number when known), or kit notes kits.py cannot read. A new profile also needs a Switch 1 title ID, name, build, package
               and shader_note rows, shader_files.tsv (unless every shader is captured at run time), a smoke route, a note with Status, Tested on, Builds and
@@ -99,7 +99,7 @@ NOTE_SECTIONS = ('Status', 'Tested on', 'Builds', 'Open')   # a new game's note 
 NEW_GAME_KEYS = ('name', 'build', 'package', 'shader_note')
 FPS_KEYS = re.compile(r'^(fps_limit|fps_target|fps_modes|fps_limit_present|fps_steps|fpslocker)\b')   # frame-rate rows: their caps need measured frame times
 FRAME_TIMES = re.compile(r'\d ?(ms|fps)\b')
-# the keys scripts/regress.py read_route reads from a smoke route (games/<id>/smoke.tsv): how each value is written, and an example; test_pr_ready keeps them in step
+# the keys of a smoke route (games/<id>/smoke.tsv), which scripts/device_smoke.py read_route takes: how each value is written, and an example
 SECS = (r'\d+(\.\d+)?', 'seconds, such as 90')
 ROUTE_KEYS = {'save': (r'\S.*', 'new, run or a folder beside the game'), 'keys': (r'.*', 'DM_KEYS steps, such as f1000:A,f1300:A'), 'secs': SECS, 'quick': SECS,
               'hang': SECS, 'reach': (r'\d+@\d+(\.\d+)?', '2400@60, the frame the game must have presented by that second'),
@@ -107,7 +107,7 @@ ROUTE_KEYS = {'save': (r'\S.*', 'new, run or a folder beside the game'), 'keys':
               'shots': (r'\d+(\.\d+)?(,\d+(\.\d+)?)*', '70,95, the seconds of the screenshots'), 'prebuild': (r'on|off', 'on or off'),
               'capture': (r'\d+', 'a frame number')}
 ANDROID_ROUTE = ('save', 'keys', 'secs', 'reach', 'window', 'shots', 'hang')   # android_<key>: the value scripts/device_smoke.py plays on a phone instead
-ROUTE_KEYS |= {f'android_{k}': ROUTE_KEYS[k] for k in ANDROID_ROUTE}           # (Android loads later than the Mac); regress.py skips these rows
+ROUTE_KEYS |= {f'android_{k}': ROUTE_KEYS[k] for k in ANDROID_ROUTE}           # (Android loads later than the Mac did)
 ROUTE_NEEDS = ('save', 'reach')   # where the run starts, and the frame it must have presented by when: without them a route checks nothing
 RUNTIME = re.compile(EVERY_GAME.pattern + r'|^app/src/main/|^games/[0-9A-Fa-f]{16}/')
 CODE = re.compile(r'\.(c|h|cc|cpp|hpp|m|mm|java|kt|py|sh|cs|glsl|comp|js|ps1|bat|cmd|command|cmake|gradle)$|(^|/)CMakeLists\.txt$')
@@ -313,7 +313,7 @@ def note_section(text, heading):
 
 
 def route_problems(text):
-    """What scripts/regress.py read_route would refuse in a smoke route, and the keys a route needs (ROUTE_NEEDS), as fix messages; [] for a good one"""
+    """What scripts/device_smoke.py read_route refuses in a smoke route, and the keys a route needs (ROUTE_NEEDS), as fix messages; [] for a good one"""
     out, seen = [], set()
     for n, line in enumerate(text.splitlines(), 1):
         if not line.strip() or line.startswith('#'): continue

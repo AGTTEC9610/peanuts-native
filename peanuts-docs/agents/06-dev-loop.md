@@ -15,7 +15,7 @@ Banana Native's target is Android: a change is checked with the unit tests, the 
 
 | Step | Tool | Details |
 |---|---|---|
-| Pack a game for the Mac | `scripts/build_ipa_from_nsp.py <dump folder> --platform mac` | Extraction, rewriter, shader split and chain, the Mac host; prints the command that runs the game. [A Mac-only build](../development/development.md#a-mac-only-build-for-development) |
+| A new game's survey and provisional profile | `scripts/build_ipa_from_nsp.py <dump folder>` | The survey and the provisional profile; the Mac-only build and the Mac host are gone. [NEW-GAME.md](../development/NEW-GAME.md) |
 | Rebuild only the shaders | `DM_GAME=<id> packer/dmsh_build.py` (after a chain change: `dmsh_chain.py --header` first) | the chain procedure in [AGENTS.md](../../AGENTS.md); [04](04-graphics.md) |
 | Run with scripted input | `DM_KEYS` (button presses at fixed seconds or frames), `DM_CTL` (presses, screenshots and dumps while it runs), `DM_REC` (records what the player does as `DM_KEYS` steps, to replay a bug report's path or make a route) | [05, Scripted input](05-debugging.md#scripted-input-and-thread-scheduling) |
 
@@ -36,15 +36,15 @@ A new title starts from the [checklist](README.md#checklist-for-a-new-title) and
 
 ## 3. Measuring
 
-`scripts/bench.py <id>_build --route <name>` runs a route of the profile's `bench.tsv` from a fixed save and gives frame-time percentiles, GPU time and screenshots; variants (`--variant`) compare two hosts, shader libraries or sets of switches in one invocation, which is the only comparison it supports ([A benchmark on the Mac](../development/development.md#a-benchmark-on-the-mac)). Power and energy per frame: [Power](../development/development.md#power). Pass `--lock <file>` when other agents or people measure on the same Mac: the lock is held only while a game runs, and heavy builds should wait for it.
+Frame times on the phone: [device_smoke.py](#4-a-multi-game-check-on-the-phone-scriptsdevice_smokepy) reports them per route. Power and energy per frame: [Power](../development/development.md#power).
 
-## 4. The upstream regression harness: `scripts/regress.py`
+## 4. A multi-game check on the phone: `scripts/device_smoke.py`
 
-nxnative's `scripts/regress.py` compares a baseline revision with a candidate on every game the Mac has a `--platform mac` build of: shader builds, a boot along each profile's `smoke.tsv` route, frame captures. It runs the Metal host, so it checks the Mac path, not Android: Banana Native does not require it for a pull request. `regress.py chain`, which compares each shader's translation, can still help after a change to the shared front half of the chain. Full description: [The regression harness](../development/development.md#the-regression-harness).
+`scripts/device_smoke.py` runs two builds of the app on one phone along each game's `smoke.tsv` route and compares them: the multi-game check a change to shared runtime code asks for. The Mac harness `scripts/regress.py` and the Mac benchmark `scripts/bench.py` were removed with the Mac host.
 
 ## 5. Which games a change can reach
 
-`python3 scripts/regress.py impact <base>..<head>` maps a change to the games whose usage manifests (`games/<id>/usage.tsv`) name what it touches. It reads only the repository's history and the committed manifests, so it needs no game files and no Mac build. Use it to choose which games to play on the phone.
+`python3 scripts/pr_impact.py` (also `pr_ready.py --impact`) lists the shared code a branch touches, how many profiles that reaches, and a shortlist of games to play on the phone. It needs no game files.
 
 ## 6. Continuous integration
 

@@ -327,7 +327,7 @@ static int cloud_file(const char *title, char *out, size_t n) {
     const char *v = getenv("DM_SAVE_SYNC"); char dir[PATH_MAX], id[24];
     if (!v || !*v || !strcmp(v, "0")) return 0;
     if (!strcmp(v, "icloud")) {
-        SLOG("off: DM_SAVE_SYNC=icloud is the Mac's iCloud Drive folder; on this device, choose the folder in the launcher (Cloud saves)");
+        SLOG("off: DM_SAVE_SYNC=icloud named the Mac's iCloud Drive folder; on this device, set DM_SAVE_SYNC to a folder path");
         return 0;
     } else snprintf(dir, sizeof dir, "%s", v);
     size_t L = strlen(dir); while (L > 1 && dir[L - 1] == '/') dir[--L] = 0;

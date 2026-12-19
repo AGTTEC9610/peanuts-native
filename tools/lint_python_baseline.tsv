@@ -122,9 +122,6 @@ pyright	packer/tests/test_astral_fps.py	reportOptionalMemberAccess	3	"UC_ARM64_R
 pyright	packer/tests/test_astral_fps.py	reportOptionalMemberAccess	4	"UC_ARM64_REG_X8" is not a known attribute of "None"
 pyright	packer/tests/test_astral_fps.py	reportOptionalMemberAccess	6	"UC_ARM64_REG_PC" is not a known attribute of "None"
 pyright	packer/tests/test_astral_fps.py	reportOptionalMemberAccess	6	"UC_ARM64_REG_W8" is not a known attribute of "None"
-pyright	packer/tests/test_bench.py	reportArgumentType	1	Argument of type "ModuleSpec | None" cannot be assigned to parameter "spec" of type "ModuleSpec" in function "module_from_spec" Type "ModuleSpec | None" is not assignable to type "ModuleSpec" "None" is not assignable to "ModuleSpec"
-pyright	packer/tests/test_bench.py	reportOptionalMemberAccess	1	"exec_module" is not a known attribute of "None"
-pyright	packer/tests/test_bench.py	reportOptionalMemberAccess	1	"loader" is not a known attribute of "None"
 pyright	packer/tests/test_gpuprof.py	reportArgumentType	1	Argument of type "ModuleSpec | None" cannot be assigned to parameter "spec" of type "ModuleSpec" in function "module_from_spec" Type "ModuleSpec | None" is not assignable to type "ModuleSpec" "None" is not assignable to "ModuleSpec"
 pyright	packer/tests/test_gpuprof.py	reportOptionalMemberAccess	1	"exec_module" is not a known attribute of "None"
 pyright	packer/tests/test_gpuprof.py	reportOptionalMemberAccess	1	"loader" is not a known attribute of "None"
@@ -190,10 +187,6 @@ pyright	packer/tests/test_shader_regressions.py	reportOptionalMemberAccess	2	"ex
 pyright	packer/tests/test_shader_regressions.py	reportOptionalMemberAccess	2	"loader" is not a known attribute of "None"
 pyright	packer/tests/test_spin_waits.py	reportArgumentType	1	Argument of type "list[FunctionDef | ClassDef | Assign]" cannot be assigned to parameter "body" of type "list[stmt]" in function "__init__" "list[FunctionDef | ClassDef | Assign]" is not assignable to "list[stmt]" Type parameter "_T@list" is invariant, but "FunctionDef | ClassDef | Assign" is not the same as "stmt" Consider switching from "list" to "Sequence" which is covariant
 pyright	packer/tests/test_tail_call.py	reportCallIssue	3	Object of type "ModuleType" is not callable Attribute "__call__" is unknown
-pyright	scripts/bench.py	reportArgumentType	1	Argument of type "Unknown | None" cannot be assigned to parameter "number" of type "_SupportsRound2[_T@round]" in function "round" Type "Unknown | None" is not assignable to type "_SupportsRound2[_T@round]" "None" is incompatible with protocol "_SupportsRound2[_T@round]" "__round__" is not present
-pyright	scripts/bench.py	reportArgumentType	1	Argument of type "float" cannot be assigned to parameter "value" of type "int" in function "__setitem__" "float" is not assignable to "int"
-pyright	scripts/bench.py	reportCallIssue	1	No overloads for "round" match the provided arguments
-pyright	scripts/bench.py	reportOptionalMemberAccess	1	"group" is not a known attribute of "None"
 pyright	scripts/build_ipa_from_nsp.py	reportArgumentType	1	Argument of type "str | ((n: Unknown) -> (Unknown | None))" cannot be assigned to parameter "func" of type "(_T1@__new__) -> _S@map" in function "__new__" Type "str | ((n: Unknown) -> (Unknown | None))" is not assignable to type "(Unknown) -> _S@map" Type "str" is not assignable to type "(Unknown) -> _S@map"
 pyright	scripts/build_ipa_from_nsp.py	reportArgumentType	1	Argument of type "str | ((n: Unknown) -> (Unknown | None))" cannot be assigned to parameter "func" of type "(_T1@__new__) -> _S@map" in function "__new__" Type "str | ((n: Unknown) -> (Unknown | None))" is not assignable to type "(_T1@__new__) -> _S@map" Type "str" is not assignable to type "(_T1@__new__) -> _S@map"
 pyright	scripts/build_ipa_from_nsp.py	reportCallIssue	1	Argument expression after ** must be a mapping with a "str" key type
@@ -223,5 +216,4 @@ ruff	packer/tests/test_nsp_incremental.py	B023	1	Function definition does not bi
 ruff	packer/tests/test_nsp_incremental.py	B023	1	Function definition does not bind loop variable `roots`
 ruff	packer/tests/test_nsp_incremental.py	B023	1	Function definition does not bind loop variable `sh`
 ruff	packer/tests/test_spin_waits.py	F401	1	`sys` imported but unused
-ruff	scripts/bench.py	B023	1	Function definition does not bind loop variable `ok`
 ruff	scripts/build_ipa_from_nsp.py	B020	1	Loop control variable `note` overrides iterable it iterates

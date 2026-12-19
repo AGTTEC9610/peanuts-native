@@ -282,8 +282,8 @@ class DeriveProfile(Base):
         self.assertTrue(key.is_file())
         nsp.set_keys(game.Game(self.pdir), {'mem_alias': ('0x80000000', '')}, 'Heap check')
         fam = {'base': self.tmp / 'base', 'updates': [], 'dlc': [], 'dump': True}
-        args = nsp.parse_args([str(self.tmp), '--platform', 'mac', '--provisional', '--profile-out', str(self.pdir.parent)])
-        with mock.patch.object(nsp, 'find_repo', return_value=REPO), mock.patch.object(nsp, 'apple_silicon', return_value=True), \
+        args = nsp.parse_args([str(self.tmp), '--provisional', '--profile-out', str(self.pdir.parent)])
+        with mock.patch.object(nsp, 'find_repo', return_value=REPO), \
              mock.patch.object(nsp, '_importable', return_value=True), mock.patch.object(nsp.shutil, 'which', return_value='/dotnet'), \
              mock.patch.object(nsp, 'scan_dump', return_value=(TID, fam)), \
              mock.patch.object(nsp, 'nsp_versions', side_effect=RuntimeError('profile selected')):
