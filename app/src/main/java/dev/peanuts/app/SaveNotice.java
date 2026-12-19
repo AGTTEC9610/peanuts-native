@@ -14,7 +14,7 @@ final class SaveNotice {
             case 28: case 122:   // ENOSPC, EDQUOT
                 return "Peanuts could not save: the phone's storage is full. Free some storage space; your last save is kept.";
             case 1: case 13:     // EPERM, EACCES
-                return "Peanuts could not save: it may not write to the save folder. Your last save is kept.";
+                return "Peanuts could not save: Peanuts is not allowed to write to the save folder. Your last save is kept.";
             case 30:             // EROFS
                 return "Peanuts could not save: the storage is read-only. Your last save is kept.";
             default:

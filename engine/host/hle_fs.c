@@ -237,14 +237,14 @@ static const char *envdir(const char *var, const char *rel, char *buf, size_t n)
 }
 
 // Steps that end in a failed write: test injection DM_TEST_FS_FAILAT=<point>[:<count>][,...] -- in a save transaction, mountclone (clone the work directory at mount),
-// reclone (reclone after a refused commit), guestname (write the guest name after a rename), renameback (rename rollback) fail with ENOSPC for the first <count> times (default 1),
+// reclone (reclone after a refused commit), clone (the commit's copy of what changed), guestname (write the guest name after a rename), renameback (rename rollback) fail with ENOSPC for the first <count> times (default 1),
 // to check "no exit, committed version unchanged, next commit works" (tests/t_fs.c 6). Without the variable it costs one getenv
 static int dm_fs_test_fail(const char *pt) {
     static char spec[256]; static int cnt[8]; const char *e = getenv("DM_TEST_FS_FAILAT"); if (!e || !e[0]) return 0;
     if (strcmp(spec, e)) { strlcpy(spec, e, sizeof spec); memset(cnt, 0, sizeof cnt); }   // a new set of injections starts counting from zero
     size_t L = strlen(pt); int k = 0;
     for (const char *q = spec; *q && k < 8; k++) { const char *end = strchr(q, ','); size_t n = end ? (size_t)(end - q) : strlen(q);
-        if (n >= L && !strncmp(q, pt, L) && (n == L || q[L] == ':')) { int lim = n > L ? atoi(q + L + 1) : 1; if (cnt[k] < lim) { cnt[k]++; errno = ENOSPC; LOG("DM_TEST_FS_FAILAT: %s fails with ENOSPC (#%d)", pt, cnt[k]); return 1; } return 0; }
+        if (n >= L && !strncmp(q, pt, L) && (n == L || q[L] == ':')) { int lim = n > L ? atoi(q + L + 1) : 1; if (cnt[k] < lim) { cnt[k]++; LOG("DM_TEST_FS_FAILAT: %s fails with ENOSPC (#%d)", pt, cnt[k]); errno = ENOSPC; return 1; } return 0; }
         q = end ? end + 1 : q + n; }
     return 0;
 }
@@ -1154,16 +1154,17 @@ static Result commit_mount_locked(int i, int *notify_error) {
         return RES_FAIL;
     }
     char neu[1100]; snprintf(neu, sizeof neu, "%s.new", g_mnt[i].commit);
-    Result r = RES_OK; int sr;
-    if (save_journal_pending(g_mnt[i].commit)) { LOG("[RED] save commit: an earlier commit's journal (%s.pend1 / .pend2) could not be finished; this commit is refused (it is finished at the next mount)", g_mnt[i].commit); r = RES_FAIL; }
-    else if (!access(neu, F_OK) && rm_tree(neu)) { LOG("[RED] save commit: cannot clear the %s left over errno=%d (committed version unchanged)", neu, errno); r = RES_FAIL; }
-    else if (plat_clone_changed(g_mnt[i].dir, g_mnt[i].commit, neu)) {   // a copy of what changed (#571)
-        LOG("[RED] save commit: clonefile %s failed errno=%d (committed version unchanged)", neu, errno); r = RES_FAIL; }
+    Result r = RES_OK; int sr, ce = 0;   // ce: the errno of a refused commit, for the front end's notice (a full storage fails here, in the clone, as often as in a write)
+    if (save_journal_pending(g_mnt[i].commit)) { ce = EIO; LOG("[RED] save commit: an earlier commit's journal (%s.pend1 / .pend2) could not be finished; this commit is refused (it is finished at the next mount)", g_mnt[i].commit); }
+    else if (!access(neu, F_OK) && rm_tree(neu)) { ce = errno ? errno : EIO; LOG("[RED] save commit: cannot clear the %s left over errno=%d (committed version unchanged)", neu, ce); }
+    else if (dm_fs_test_fail("clone") || plat_clone_changed(g_mnt[i].dir, g_mnt[i].commit, neu)) {   // a copy of what changed (#571)
+        ce = errno ? errno : EIO; LOG("[RED] save commit: clonefile %s failed errno=%d (committed version unchanged)", neu, ce); }
     else if ((sr = plat_rename_swap(neu, g_mnt[i].commit))) {   // -2: failed after the journal marker, so neu stays for the roll-forward
-        LOG("[RED] save commit: %s errno=%d", sr == -2 ? "the in-place update failed after its journal marker (it is finished at the next commit or mount)" : "atomic swap failed (committed version unchanged)", errno);
-        if (sr != -2) rm_tree(neu);
-        r = RES_FAIL; }
-    else rm_tree(neu);                                                  // what the swap left in .new (empty on Android, the old version on the Mac)
+        ce = errno ? errno : EIO;
+        LOG("[RED] save commit: %s errno=%d", sr == -2 ? "the in-place update failed after its journal marker (it is finished at the next commit or mount)" : "atomic swap failed (committed version unchanged)", ce);
+        if (sr != -2) rm_tree(neu); }
+    else rm_tree(neu);
+    if (ce) { r = RES_FAIL; *notify_error = ce; }                                                  // what the swap left in .new (empty on Android, the old version on the Mac)
     // Timing readouts (integer microseconds, no floating point): how long the clone + atomic swap took; how long in total from this transaction's first save write to the end of the commit (the game writing files + the commit; 0 = no save write in this transaction)
     static int n; if (r == RES_OK) { uint64_t tc2 = plat_clock_ns(CLOCK_MONOTONIC);
         LOG("save commit #%d: %s swapped atomically into %s (%d save writes so far) (clone + swap %llu us, since this transaction's first write %llu us)", ++n, g_mnt[i].dir, g_mnt[i].commit, atomic_load(&g_save_writes),

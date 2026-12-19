@@ -170,8 +170,9 @@ int main(void) {
     CHECK(dm_fs_commit_count() == n, "rejected/empty lists do not publish");
     if (geteuid() != 0) {
         CHECK(chmod(root, 0500) == 0, "refuse creation of commit snapshot");
-        Result denied = commit(one, 1); chmod(root, 0700);
+        int nf0 = g_nfail; Result denied = commit(one, 1); chmod(root, 0700);
         CHECK(denied != RES_OK && same(path, "post-alias") && dm_fs_commit_count() == n, "clone failure propagates; committed data unchanged");
+        CHECK(g_nfail == nf0 + 1, "the refused clone is reported to the front end once");
         CHECK(commit(one, 1) == RES_OK && same(path, "pending"), "retry after snapshot failure commits the same staged bytes");
     } else puts("SKIP permission failure injection when running as root");
     snprintf(bpath, sizeof bpath, "%s/temp", root); setenv("DM_TEMP", bpath, 1);

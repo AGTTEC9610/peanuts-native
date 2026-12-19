@@ -77,6 +77,75 @@ class HostOnce(unittest.TestCase):
             self.assertTrue(r.stdout.rstrip().endswith('calls=1 last=28'), r.stdout)
 
 
+COMMIT_HARNESS = r'''
+#include <dirent.h>
+#include <errno.h>
+#include <sys/stat.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+typedef int Result; enum { RES_OK = 0, RES_FAIL = 1, MAX_MOUNT = 4 };
+#define LOG(...) (printf(__VA_ARGS__), printf("\n"))
+typedef struct { char name[32], dir[256], commit[256]; int txn_root; _Atomic int poison; _Atomic uint64_t first_write_ns; } mount_t;
+static mount_t g_mnt[MAX_MOUNT]; static int g_nmnt = 1;
+static pthread_rwlock_t g_txn_lock[MAX_MOUNT]; static pthread_once_t g_txn_lock_once = PTHREAD_ONCE_INIT;
+static void txn_locks_init(void) { for (int i = 0; i < MAX_MOUNT; i++) pthread_rwlock_init(&g_txn_lock[i], NULL); }
+static void txn_unlock(pthread_rwlock_t **m) { if (*m) pthread_rwlock_unlock(*m); }
+static _Atomic uint16_t g_ftxn[65536]; static _Atomic int g_save_writes, g_save_commits; static _Atomic uint64_t g_last_commit_ns;
+static uint64_t plat_clock_ns(int c) { (void)c; return 0; }
+static void save_poison_txn(int t, int e) { (void)t; (void)e; }
+static void save_sync_committed(void) {}
+static int fail_journal, fail_clone, fail_swap;   // which step fails, and with which errno
+static int save_journal_pending(const char *d) { (void)d; return fail_journal; }
+static int rm_tree(const char *p) { (void)p; return 0; }
+static int dm_fs_test_fail(const char *pt) { (void)pt; return 0; }
+static int plat_clone_tree(const char *a, const char *b) { (void)a; (void)b; return 0; }
+static int plat_clone_changed(const char *a, const char *b, const char *c) { (void)a; (void)b; (void)c; if (fail_clone) { errno = fail_clone; return -1; } return 0; }
+static int plat_rename_swap(const char *a, const char *b) { (void)a; (void)b; if (fail_swap) { errno = fail_swap; return -2; } return 0; }
+#include "excerpt.c"
+static void one(const char *what) { int ne = 0; Result r = commit_mount_locked(0, &ne); printf("%s r=%d notify=%d\n", what, r, ne); fail_journal = fail_clone = fail_swap = 0; }
+int main(void) {
+    strcpy(g_mnt[0].dir, "/nonexistent/work"); strcpy(g_mnt[0].commit, "/nonexistent/save");
+    one("ok");
+    fail_journal = 1; one("journal");
+    fail_clone = 28; one("clone");
+    fail_swap = 13; one("swap");
+    atomic_store(&g_mnt[0].poison, 28); one("poison");
+    return 0;
+}
+'''
+
+
+def commit_excerpt():
+    s = (REPO / 'engine/host/hle_fs.c').read_text(encoding='utf-8')
+    a = s.index('static Result commit_mount_locked(int i, int *notify_error) {')
+    return s[a:s.index('\n}\n', a) + 3]
+
+
+@unittest.skipUnless(shutil.which('cc'), 'needs a C compiler')
+class CommitPaths(unittest.TestCase):
+    """hle_fs.c commit_mount_locked compiled as it is: every refused commit hands its errno on for the notice (h_fs_Commit and h_fs_CommitList call
+    front_save_failed with it), not only a refused write. A full storage shows up in the commit's clone as often as in a write"""
+    def test_every_refusal_notifies(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, 'excerpt.c').write_text(commit_excerpt())
+            Path(d, 'h.c').write_text(COMMIT_HARNESS)
+            exe = Path(d, 'h')
+            subprocess.run(['cc', '-std=gnu11', '-O1', '-w', '-pthread', '-o', str(exe), str(Path(d, 'h.c'))], check=True)
+            r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            got = [ln for ln in r.stdout.splitlines() if ' r=' in ln]
+            self.assertEqual(got, ['ok r=0 notify=0', 'journal r=1 notify=5', 'clone r=1 notify=28', 'swap r=1 notify=13', 'poison r=1 notify=28'], r.stdout)
+
+    def test_both_commits_pass_it_on(self):
+        s = (REPO / 'engine/host/hle_fs.c').read_text(encoding='utf-8')
+        self.assertEqual(s.count('if (notify_error) front_save_failed(notify_error);'), 2)
+
+
 @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')
 class Notice(unittest.TestCase):
     @classmethod
@@ -99,7 +168,7 @@ class Notice(unittest.TestCase):
         self.assertEqual(self.java(122), t)  # EDQUOT
 
     def test_other_reasons(self):
-        self.assertEqual(self.java(13), 'Peanuts could not save: it may not write to the save folder. Your last save is kept.')
+        self.assertEqual(self.java(13), 'Peanuts could not save: Peanuts is not allowed to write to the save folder. Your last save is kept.')
         self.assertEqual(self.java(30), 'Peanuts could not save: the storage is read-only. Your last save is kept.')
         self.assertEqual(self.java(5), 'Peanuts could not save: a storage error (errno 5). Your last save is kept.')
 
