@@ -1263,6 +1263,13 @@ void ModRuntime::PublishUi(const StateSnapshot& snapshot) {
         dispatch_page = current_page;
         dispatch_w = target_w;
         dispatch_h = target_h;
+        // PNRT: Eden Duo 57a1365da2 (runtime 27), taken early.
+        // This frame is drawn into worker_canvas, not canvas: canvas still holds whatever a
+        // transition or a synchronous redraw last put there (for a page entered by a transition,
+        // the page as it looked on ARRIVAL). Leaving canvas_page set let DrivePageTransition
+        // (mod_pages.cpp) reuse that canvas as its "from" frame, so every change made on the page
+        // snapped back while it animated out. Clear it, so the page being left is drawn fresh.
+        canvas_page = ~size_t{0};
     } else {
         if (!RenderPageRects(page, snapshot, dl, &animating, &map_draw_records,
                              groups_dirty || !render_extras.groups.empty() ? &render_extras

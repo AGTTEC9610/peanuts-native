@@ -180,4 +180,11 @@ if(PEANUTS_RT_TEST)
       COMPILE_OPTIONS "-Wno-unused-function;-std=gnu11")
     set_source_files_properties(${PNRT_DIR}/../../../third_party/zstd/zstddeclib.c PROPERTIES COMPILE_OPTIONS "-O2;-w")
   endif()
+  # The lift rule (PORT.md): given an exported Eden Duo v1.4.0 tree, -DPNRT_EDEN_TREE=<tree>, ctest also runs check_pnrt_marks.py.
+  # Off without it (CI has no Eden Duo tree and fetches nothing).
+  set(PNRT_EDEN_TREE "" CACHE PATH "Eden Duo source tree of the lifted release, for the PNRT marks check (optional)")
+  if(PNRT_EDEN_TREE)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME pnrt_marks COMMAND ${Python3_EXECUTABLE} ${PNRT_DIR}/test/check_pnrt_marks.py ${PNRT_EDEN_TREE})
+  endif()
 endif()
