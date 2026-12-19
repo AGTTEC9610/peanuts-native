@@ -21,6 +21,7 @@
 #include <vector>
 
 #include <sys/mman.h>
+#include <unistd.h>
 
 #include "core/core.h"
 #include "core/mods/mod_load_plan.h"
@@ -55,10 +56,12 @@ struct FakeGuest {
     int inside_answers{}; // stopped_in says 1 this many times, then 0
     int inside_calls{};
     u64 inside_lo{}, inside_hi{};
+    void (*on_stop)(){}; // runs at each stop that succeeds, before the stopped threads are looked at
     static int Stop(void* u, uint32_t) {
         auto& g = *static_cast<FakeGuest*>(u);
         ++g.stops;
         if (g.stop_answer) g.stopped = true;
+        if (g.stop_answer > 0 && g.on_stop) g.on_stop();
         return g.stop_answer;
     }
     static void Resume(void* u) {
@@ -267,7 +270,9 @@ u32 Word(u64 offset) {
 }
 
 /// A package whose load plan patches two instructions at main+0x100 with a call of the helper, and whose helper calls main+`calls`.
-std::string WritePlanPackage(const std::filesystem::path& dir, u64 calls) {
+/// With `second`, a second patch after it: one instruction at main+SecondAt (a return), written after the first.
+constexpr u64 SecondAt = 0x8000;
+std::string WritePlanPackage(const std::filesystem::path& dir, u64 calls, bool second = false) {
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir / "dualscreen" / "guest" / Build);
     std::ofstream(dir / "package.json") << R"({"format":1,"type":"dual-screen-mod","title_id":"01006BB00C6F0000","name":"gaps","version":"0.0.1","min_runtime":19})";
@@ -288,7 +293,11 @@ std::string WritePlanPackage(const std::filesystem::path& dir, u64 calls) {
       "layout": {"segments": [{"location": 0, "size": 65536}, {"location": 65536, "size": 65536}, {"location": 131072, "size": 65536}], "bss_size": 65536},
       "mailbox_size": 4096, "mailbox_epoch_offset": 8,
       "patches": [{"offset": 256, "expected": "1f2003d51f2003d5", "replacement": "000000941f2003d5",
-                   "relocations": [{"offset": 0, "target": "code", "kind": "aarch64_branch26", "addend": 0}]}],
+                   "relocations": [{"offset": 0, "target": "code", "kind": "aarch64_branch26", "addend": 0}]})"
+                                                                  << (second ? R"(,
+                  {"offset": )" + std::to_string(SecondAt) + R"(, "expected": "1f2003d5", "replacement": "c0035fd6"})"
+                                                                             : std::string{})
+                                                                  << R"(],
       "guest_code": {"bytes": "00000094c0035fd6",
                      "relocations": [{"offset": 0, "target": "main", "kind": "aarch64_branch26", "addend": )" << calls << R"(}]}})";
     return dir.string();
@@ -412,6 +421,29 @@ void TestPlan(const std::filesystem::path& scratch) {
               : why == 1 ? "a thread always stands inside the patch: refused the same way, every stop resumed"
                          : "a host that cannot stop the threads: refused, never written beside the running game");
         pn_rt_destroy(rt);
+    }
+    {
+        // The second patch's page cannot be made writable once the threads are stopped (unmapped under it): the first patch, already
+        // written then, gets main's own bytes back in the same stop, and nothing of the plan stays in main
+        ResetMain();
+        g_log.clear();
+        const std::string package = WritePlanPackage(scratch / "plan_half", 0x300, true);
+        FakeGuest guest;
+        guest.on_stop = [] {
+            static bool once;
+            if (!once) munmap(g_region + SecondAt, static_cast<size_t>(sysconf(_SC_PAGESIZE)));
+            once = true;
+        };
+        PnRtConfig c = PlanConfig(package, sites.c_str(), &guest);
+        PnRt* rt = pn_rt_create(&c);
+        Check(rt != nullptr && Word(0x100) == Nop && Word(0x104) == Nop && g_log.find("cannot be patched") != std::string::npos &&
+                  g_log.find("1 patch(es) written before it undone") != std::string::npos && g_log.find("load plan installed") == std::string::npos &&
+                  guest.stops == 1 && guest.resumes == 1,
+              "a plan that fails half way (its second patch's page cannot be made writable): the first patch is undone in the same stop, main "
+              "holds its own bytes, the package loads without its helper");
+        pn_rt_destroy(rt);
+        const size_t ps = static_cast<size_t>(sysconf(_SC_PAGESIZE));
+        mmap(g_region + SecondAt, ps, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
     }
     {
         ResetMain();
