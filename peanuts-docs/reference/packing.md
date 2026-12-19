@@ -102,7 +102,7 @@
 
 - **Symptom:** the NSP script stops at the shader split of a registered profile with `[RED] 13744 file(s) could not be read, their shaders are left out (first: AI/FileEntry/FileEntry.Product.100.byml.zs: CalledProcessError: Command ['zstd', '-d', '-c', '-q', '…/extract/v0/RomFS.img/AI/…'] returned non-zero exit status 1.)`.
 - **Cause:** `shader_split.py`'s `unzs` read a `.zs` file through `romfs.open`, which reads inside the image, but then handed its path to the `zstd` command, which can only open real files (`Not a directory`).
-- **Fix:** `unzs` feeds the command the bytes it read (`input=`). No other tool hands an external command a path inside the image. Test: `test_romfs_read.py` `test_zstd_file_inside_an_image`.
+- **Fix:** `unzs` decodes the bytes it read in Python, with no external command: `zstd_bounded` decodes every frame (with its dictionary from `ZsDic.pack.zs` where the frame names one) and refuses a stream that expands beyond max(`GZIP_FLOOR`, `NEST` times the file's size), as `ungzip` does for gzip. Before that, it fed the `zstd` command the bytes it read (`input=`). No other tool hands an external command a path inside the image. Tests: `test_romfs_read.py` `test_zstd_file_inside_an_image`, `test_split_memory_limits.py`.
 - **Found on:** [Super Mario Bros. Wonder](../../games/010015100B514000/README.md#shaders): every file of its RomFS is zstd-compressed, 13,744 left out in both versions; the first image-backed build after the folder extraction.
 
 ## Add-on content
