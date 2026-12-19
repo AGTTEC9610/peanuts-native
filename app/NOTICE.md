@@ -85,6 +85,52 @@ ZBIC implementation ([third_party/zstd-zbic](../third_party/zstd-zbic/README.md)
 [Atmosphère](https://github.com/Atmosphere-NX/Atmosphere) and Yannik Marchand's [zbic](https://github.com/kinnay/zbic) for discovering and documenting the format.
 On a PC or Mac the packer may instead use the zbic package from PyPI (GPL-2.0), which the user installs (`packer/environment.yml` lists it); it is not in the APK.
 
+The translator `libdmsh_xlate.so` is compiled ahead of time with the [.NET](https://github.com/dotnet/runtime) 10 runtime (MIT: "Copyright (c) .NET Foundation and
+Contributors"). `lib/arm64-v8a/libSPIRV-Tools-shared.so`, the packer's SPIR-V validator, is Khronos' [SPIRV-Tools](https://github.com/KhronosGroup/SPIRV-Tools) with
+[SPIRV-Headers](https://github.com/KhronosGroup/SPIRV-Headers), both at the tag `vulkan-sdk-1.4.363.0` and unmodified (SPIRV-Tools Apache-2.0, SPIRV-Headers MIT; built by
+`packer/dmsh_xlate_android/build_spirv_tools.sh`). Thanks to them.
+
+The host (`libnxhost.so`), the launcher and the packer also carry these libraries from [third_party/](../third_party/README.md), where each folder holds its licence and says
+what changed, if anything:
+
+- [dav1d](https://code.videolan.org/videolan/dav1d) 1.5.4, the AV1 movie decoder: "Copyright (c) 2018-2025, VideoLAN and dav1d authors", BSD-2-Clause
+  ([third_party/dav1d/COPYING](../third_party/dav1d/COPYING); contributors in `THANKS.md`).
+- [libvpx](https://chromium.googlesource.com/webm/libvpx) 1.17.0, the VP8 and VP9 movie decoders: "Copyright (c) 2010, The WebM Project authors", BSD-3-Clause
+  ([third_party/libvpx/LICENSE](../third_party/libvpx/LICENSE)), with Google's patent grant in [PATENTS](../third_party/libvpx/PATENTS).
+- [stb_vorbis](https://github.com/nothings/stb) 1.22, the movies' Vorbis sound: "Copyright (c) 2017 Sean Barrett", MIT or public domain
+  ([third_party/stb_vorbis/LICENSE](../third_party/stb_vorbis/LICENSE)).
+- [Zstandard](https://github.com/facebook/zstd) 1.5.6's decompressor, which unpacks the shader library: "Copyright (c) Meta Platforms, Inc. and affiliates", BSD
+  ([third_party/zstd/LICENSE](../third_party/zstd/LICENSE)).
+- [libadrenotools](https://github.com/bylaws/libadrenotools) with liblinkernsbypass, which load a custom GPU driver: "Copyright (c) 2021, Billy Laws", BSD-2-Clause
+  ([third_party/libadrenotools/LICENSE](../third_party/libadrenotools/LICENSE) and `lib/linkernsbypass/LICENSE`).
+- [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) 3.6.8, online play's TLS: "Copyright The Mbed TLS Contributors", Apache-2.0 or GPL-2.0-or-later
+  ([third_party/mbedtls/LICENSE](../third_party/mbedtls/LICENSE) holds both texts).
+- [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers) 1.4.363: "Copyright 2015-2026 The Khronos Group Inc.", Apache-2.0 or MIT
+  ([third_party/vulkan-headers/LICENSE.md](../third_party/vulkan-headers/LICENSE.md)).
+- In the companion runtime: [unordered_dense](https://github.com/martinus/unordered_dense) 4.8.1 ("Copyright (c) 2022 Martin Leitner-Ankerl", MIT, the notice at the
+  top of [third_party/ankerl/unordered_dense.h](../third_party/ankerl/unordered_dense.h)); [JSON for Modern C++](https://github.com/nlohmann/json) 3.12.0 ("2013 - 2025
+  Niels Lohmann", MIT, [third_party/nlohmann/json.hpp](../third_party/nlohmann/json.hpp)); [stb](https://github.com/nothings/stb)'s stb_image 2.28, stb_image_resize
+  0.97 and stb_image_write 1.16 ("Copyright (c) 2017 Sean Barrett", MIT or public domain, the text at the end of each file in [third_party/stb](../third_party/stb/);
+  stb_image also in the importer); and Skyline's BCn decoder, after SwiftShader's ("Copyright (c) 2022 Skyline Team and Contributors", "Copyright 2019 The SwiftShader
+  Authors", MPL-2.0: its source is [third_party/bc_decoder](../third_party/bc_decoder/) at the APK's commit).
+- In the companion runtime, the ASTC texture decoder in [third_party/astc](../third_party/astc/): `astc.h` ("Copyright 2018 yuzu Emulator Project",
+  GPL-2.0-or-later) and `astc.cpp` ("Copyright 2026 Eden Emulator Project", GPL-3.0-or-later, with a part under Apache-2.0: "2016 The University of North Carolina
+  at Chapel Hill", FasTC), and `boost/container/static_vector.hpp`, a small stand-in for the one Boost type `astc.cpp` uses.
+- The companion runtime itself, [`engine/peanuts/rt`](../engine/peanuts/rt/PORT.md), lifted from [Eden Duo](https://github.com/igawa6/eden-duo) and Eden:
+  GPL-3.0-or-later ("Copyright 2026 Eden DSMod fork", "Copyright 2025 Eden Emulator Project", "Copyright 2026 igawa6", by the SPDX lines of its files).
+  Both sit inside `libnxhost.so`, which is GPL-3.0-or-later as a whole (above).
+- [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) Regular, subset, the font games fall back to: "Copyright 2022 The Noto Project Authors", SIL Open Font
+  License 1.1 ([third_party/fonts/OFL.txt](../third_party/fonts/OFL.txt)); the APK carries the font with `OFL.txt` in `assets/fonts/`.
+- [MacNativeGames](https://github.com/ly05010419/MacNativeGames): the five-frame time sampling in `engine/host/fpslocker_rows.h` and the visibility-counter lowering in
+  the translator (`VertexCounterLowering`): "Copyright (c) 2026 MacNativeGames contributors", MIT ([third_party/macnativegames/LICENSE](../third_party/macnativegames/LICENSE));
+  the APK carries the notice in `assets/licenses/frame-step-clock-MIT.txt`.
+- The texture layout size algorithm in `engine/gfx/nvn/nvn_tex.c`, ported from [deko3d](https://github.com/devkitPro/deko3d)'s `source/dk_image.cpp`:
+  "Copyright (C) 2018-2020 fincs", zlib license.
+- `engine/gfx/nvn/include/nvn.h`: "Copyright (c) 2020 h1k421", MIT, the notice in the file. The occlusion queries in `engine/gfx/vk_android/vka_exec.c` follow
+  Swap2-Native's: "Copyright (c) 2026 Swap2-Native contributors", MIT, the notice in [NOTICE](../NOTICE).
+
+Thanks to them.
+
 The Upscaler choice **SGSR 1** (`DM_VK_NDSR=4`, and `DM_VK_PRESENT_SGSR=1` for the picture scaled to the screen) runs Qualcomm's [Snapdragon Game Super Resolution 1](https://github.com/SnapdragonStudios/snapdragon-gsr),
 ported to a compute shader in [`engine/gfx/vk_android/sgsr/ndsr_sgsr.comp`](../engine/gfx/vk_android/sgsr/ndsr_sgsr.comp) and to the present's fragment shader in
 [`engine/gfx/vk_android/sgsr/sgsr_present.frag`](../engine/gfx/vk_android/sgsr/sgsr_present.frag), and built into the host as SPIR-V
