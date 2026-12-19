@@ -28,7 +28,8 @@ static struct PnRt g_fake_rt;
 static _Atomic int n_create, n_tick, n_present_calls, last_present = -1, n_lifecycle, tick_ms;
 static _Atomic uint64_t create_thread, min_gap_ns = UINT64_MAX, last_tick_end;
 static PnRtConfig g_cfg;
-PnRt *pn_rt_create(const PnRtConfig *c) { g_cfg = *c; atomic_store(&create_thread, (uint64_t)pthread_self()); atomic_fetch_add(&n_create, 1); return &g_fake_rt; }
+static char g_cfg_pkg[768];   // the package folder it was given (the host's string is on its stack)
+PnRt *pn_rt_create(const PnRtConfig *c) { g_cfg = *c; snprintf(g_cfg_pkg, sizeof g_cfg_pkg, "%s", c->package_dir ? c->package_dir : ""); atomic_store(&create_thread, (uint64_t)pthread_self()); atomic_fetch_add(&n_create, 1); return &g_fake_rt; }
 void pn_rt_destroy(PnRt *rt) { (void)rt; }
 void pn_rt_tick(PnRt *rt) {
     (void)rt; uint64_t t = (uint64_t)mono_ns(), e = atomic_load(&last_tick_end);
@@ -49,6 +50,7 @@ size_t pn_rt_status(PnRt *rt, char *buf, size_t n) { (void)rt; return (size_t)sn
 // ---- the host (dm.h and friends) ----
 static module_t g_one_mod; module_t *g_mod = &g_one_mod; int g_nmod;
 static char g_pack[512];
+int dm_lang_index(void) { return 4; }   // hle_oe.c: the game is given German (DM_LANG=de)
 // The guest block (hle_svc.c) as the companion's memory gate asks after it: a block the test maps, whose first g_gb_open bytes are the heap's open part
 static uint8_t *g_gb; static size_t g_gb_len, g_gb_open;
 int dm_guest_as_contains(uintptr_t a) { return g_gb && a >= (uintptr_t)g_gb && a - (uintptr_t)g_gb < g_gb_len; }
@@ -94,8 +96,11 @@ static void *window(void *arg) { (void)arg; for (;;) { if (atomic_load(&g_poll))
 int main(int argc, char **argv) {
     const char *tmp = argc > 1 ? argv[1] : getenv("TMPDIR"); if (!tmp) tmp = "/tmp";
     char cmd[2048], root[400]; snprintf(root, sizeof root, "%s/t_peanuts_host.%d", tmp, (int)getpid());
-    snprintf(g_pack, sizeof g_pack, "%s/0100000000000001-work/android-pack", root);
-    snprintf(cmd, sizeof cmd, "mkdir -p '%s' '%s/0100000000000001-work/peanuts/Pkg/dualscreen' && printf '{\"title_id\": \"0100000000000001\"}' > '%s/0100000000000001-work/peanuts/Pkg/dualscreen/manifest.json'", g_pack, root, root);
+    // a code-mod build of the profile's title (<title>/mod-<hash>/pack), its companion beside the normal pack, and another title's package first in the same root
+    char tid[17]; snprintf(tid, sizeof tid, "%016" PRIX64, (uint64_t)DM_GAME_PROGRAM_ID);
+    snprintf(g_pack, sizeof g_pack, "%s/%s/mod-86c06ecc5c84/pack", root, tid);
+    snprintf(cmd, sizeof cmd, "mkdir -p '%s' '%s/%s/peanuts/Pkg/dualscreen' '%s/%s/peanuts/APkg/dualscreen' && printf '{\"title_id\": \"%s\"}' > '%s/%s/peanuts/Pkg/dualscreen/manifest.json'"
+             " && printf '{\"title_id\": \"0100000000000001\"}' > '%s/%s/peanuts/APkg/dualscreen/manifest.json'", g_pack, root, tid, root, tid, tid, root, tid, root, tid);
     if (system(cmd)) { printf("FAIL cannot make the scratch folders\n"); return 2; }
     setenv("HOME", root, 1); unsetenv("DM_ROMFS"); unsetenv("PN_COMPANION"); unsetenv("DM_AOC_DIR"); setenv("DM_TEMP", root, 1);
     struct sigaction sa = {.sa_sigaction = on_fault, .sa_flags = SA_SIGINFO}; sigemptyset(&sa.sa_mask); sigaction(SIGSEGV, &sa, NULL); sigaction(SIGBUS, &sa, NULL);
@@ -109,6 +114,8 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 100 && !atomic_load(&n_create); i++) ms(10);
     check(atomic_load(&n_create) == 1 && atomic_load(&create_thread) != (uint64_t)pthread_self(), "the runtime is made once, on a thread that is not the presenting one");
     check(nxhost_peanuts_rt_state() == 1 && g_cfg.guest.stop && g_cfg.guest.stopped_in && g_cfg.pad.read && g_cfg.helper.sites_tsv, "with the host's stop, its look at the threads, its pad reader and the rewriter's site table handed to it");
+    check(g_cfg.title_id == (uint64_t)DM_GAME_PROGRAM_ID && strstr(g_cfg_pkg, "/peanuts/Pkg"), "a code-mod build: the running title's own package, not another title's beside it");
+    check(g_cfg.language == 4, "the companion is told the language the game is given (German)");
 
     // 2: no present at all from here on
     ms(100); int t0 = atomic_load(&n_tick); ms(1000); int per_s = atomic_load(&n_tick) - t0;

@@ -685,11 +685,14 @@ int nxhost_peanuts_haptic(float *amplitude, int *ms, int *respect_system, int *k
 static _Atomic int g_rt_state;   // 0 pending, 1 loaded, 2 no package, 3 pn_rt_create refused
 int nxhost_peanuts_rt_state(void) { return atomic_load(&g_rt_state); }
 
-// The running title, from the pack folder's name: the app's packs/<title ID>, or <title ID>-work/android-pack beside the dump. 0 when neither
+// The running title: the profile's program ID (game.tsv program_id, which is the title ID in every profile). The pack folder's name could not tell it for a
+// code-mod build (<build>/<title ID>/mod-<hash>/pack: 0, so another title's package could load and <title ID>-work/peanuts was not searched). Without a profile
+// value, from the folder's name: the app's packs/<title ID>[-mod-<hash>], <title ID>-work/android-pack beside the dump, or <title ID>/mod-<hash>/pack. 0 when none
 static uint64_t rt_running_title(void) {
+    if ((uint64_t)DM_GAME_PROGRAM_ID) return (uint64_t)DM_GAME_PROGRAM_ID;
     const char *p = dm_module_dir(); if (!p) return 0;
     char buf[768]; snprintf(buf, sizeof buf, "%s", p);
-    for (int up = 0; up < 2; up++) {
+    for (int up = 0; up < 3; up++) {
         size_t l = strlen(buf); while (l && buf[l - 1] == '/') buf[--l] = 0;
         char *slash = strrchr(buf, '/'); const char *base = slash ? slash + 1 : buf;
         if (strlen(base) >= 16) { char *end; uint64_t t = strtoull(base, &end, 16); if (end - base == 16 && (*end == 0 || *end == '-')) return t; }
@@ -849,6 +852,7 @@ static void rt_start(void) {
     c.romfs_dir = base_romfs[0] ? base_romfs : NULL;
     c.romfs_overlay_dirs = getenv("DM_ROMFS_OVERLAY");   // the mods' folders the game's rom: mount reads first (hle_fs.c): a companion sees the files the game sees (Luminescent Platinum's companion tells the mod by one of its files)
     c.title_id = title;
+    c.language = dm_lang_index();   // the language the game is given (hle_oe.c, DM_LANG): a companion's "msbt:" texts follow it (0 read American English whatever the game showed)
     // The whole NSO build id when the launcher hands it (PN_BUILD_ID, dev.peanuts.build.GameEnv: 64 hex digits; the host's own is the first 8 bytes): a package's native
     // module may list whole ids and refuse a prefix. Taken only when it begins with the host's
     const char *full = getenv("PN_BUILD_ID");

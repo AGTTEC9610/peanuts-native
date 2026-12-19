@@ -468,6 +468,15 @@ static void dm_lang(char out[8]) {
         else if (strcmp(e, out)) LOG("language: DM_LANG=%s is %s", e, out);
     }
 }
+// The same language as 1 + its index in Horizon's language list (nn::settings::Language, the order of set's available language codes; Eden's Settings::Language
+// has the same order): what a companion's "msbt:" texts are read in (engine/peanuts/rt/peanuts_rt.h PnRtConfig.language). zh-CN and zh-TW are the list's
+// older Chinese entries, which dm_lang_code never gives
+int dm_lang_index(void) {
+    static const char *const codes[] = {"ja", "en-US", "fr", "de", "it", "es", "zh-CN", "ko", "nl", "pt", "ru", "zh-TW", "en-GB", "fr-CA", "es-419", "zh-Hans", "zh-Hant", "pt-BR", "pl", "th"};
+    char c[8]; dm_lang(c);
+    for (int i = 0; i < (int)(sizeof codes / sizeof *codes); i++) if (!strcmp(c, codes[i])) return i + 1;
+    return 2;
+}
 
 // nn::settings::LanguageCode = struct { char string[8]; }, 8 bytes returned by value in x0
 HLE_FORCE("_ZN2nn2oe18GetDesiredLanguageEv", "system language query; value from DM_LANG", uint64_t, h_oe_GetLang, void) {
