@@ -227,7 +227,9 @@ HLE_FORCE("_ZN2nn5codec31CalculateDecoderImagePoolBufferEPmS1_RKNS0_27VideoDecod
 }
 static cv_pool *g_cv_pools[256];   // what a native image handle names (g_cv_mu): (slot + 1) << 8 | picture
 static Result cv_pool_init(void *t, void *mem, uint64_t size, const cv_pref *p, uint32_t n) {
-    cv_pool *o = calloc(1, sizeof *o); o->magic = CV_MAGIC; o->w = p->w; o->h = p->h; o->fmt = p->fmt; o->count = n ? n : 1; o->img = calloc(o->count, sizeof *o->img); o->mem = mem; o->size = size;
+    cv_pool *o = calloc(1, sizeof *o); vpx_image_t **img = o ? calloc(n ? n : 1, sizeof *img) : NULL;
+    if (!img) { free(o); *(cv_pool **)t = NULL; LOG("[RED] nn::codec: no memory for an image pool of %u pictures, the pool is not made", n); return RES_FAIL; }   // n is the game's
+    o->magic = CV_MAGIC; o->w = p->w; o->h = p->h; o->fmt = p->fmt; o->count = n ? n : 1; o->img = img; o->mem = mem; o->size = size;
     *(cv_pool **)t = o;
     pthread_mutex_lock(&g_active_pools_mu);
     for (int i = 0; i < 64; i++) {
@@ -260,7 +262,7 @@ HLE_FORCE("_ZN2nn5codec24FinalizeDecoderImagePoolEPNS0_25VideoDecoderImagePoolTy
 }
 HLE_FORCE("_ZN2nn5codec36GetDecoderImagePoolNativeImageHandleEPKNS0_25VideoDecoderImagePoolTypeEj", "a handle the host's nvnNativeImage knows; the pool keeps its pictures as RGBA from now on",
           uint32_t, h_cv_native, const void *t, uint32_t i) {
-    cv_pool *p = pool_of(t); if (!p || i >= p->count) return 0;
+    cv_pool *p = pool_of(t); if (!p || i >= p->count || i > 0xff) return 0;   // the handle keeps the picture in its low 8 bits
     pthread_mutex_lock(&g_cv_mu);
     if (!p->slot) for (int k = 0; k < 256; k++) if (!g_cv_pools[k]) { g_cv_pools[k] = p; p->slot = k + 1; break; }
     pthread_mutex_unlock(&g_cv_mu);
@@ -379,7 +381,9 @@ HLE_FORCE("_ZN2nn5codec26ReadDecoderOutputImageNv12EPKNS0_25VideoDecoderImagePoo
     if (x || y || ystride != w || uvstride != w || ysize < (uint64_t)w * h || uvsize < (uint64_t)w * h / 2) { static int once; if (!once++) LOG("[RED] nn::codec::ReadDecoderOutputImageNv12: region %u,%u strides %llu / %llu: only whole tight pictures are served", x, y, (unsigned long long)ystride, (unsigned long long)uvstride); return 0; }
     if (!im) { memset(ydst, 16, ysize); memset(uvdst, 128, uvsize); return 0; }
     if ((uint8_t *)uvdst == (uint8_t *)ydst + (size_t)w * h) { md_nv12(im, ydst, w, h); return 0; }
-    uint8_t *tmp = malloc((size_t)w * h * 3 / 2); md_nv12(im, tmp, w, h);
+    uint8_t *tmp = malloc((size_t)w * h * 3 / 2);
+    if (!tmp) { memset(ydst, 16, ysize); memset(uvdst, 128, uvsize); return 0; }   // no memory: black, as for a buffer with no picture
+    md_nv12(im, tmp, w, h);
     memcpy(ydst, tmp, (size_t)w * h); memcpy(uvdst, tmp + (size_t)w * h, (size_t)w * h / 2); free(tmp);
     return 0;
 }
