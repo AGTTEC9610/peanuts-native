@@ -37,6 +37,8 @@ final class AboutData {
             {"FidelityFX FSR 1", "The FSR upscaler", "MIT", REPO + "/blob/main/third_party/README.md"},
             {"libadrenotools", "Loads a custom GPU driver", "BSD-2", REPO + "/blob/main/third_party/README.md"},
             {"Zstandard", "Unpacks the shader library", "BSD", REPO + "/blob/main/third_party/README.md"},
+            {"dav1d", "Plays the games' AV1 movies", "BSD-2", REPO + "/blob/main/third_party/README.md"},
+            {"libvpx", "Plays the games' VP8 and VP9 movies", "BSD-3", REPO + "/blob/main/third_party/README.md"},
             {"Noto Sans", "The font games fall back to", "OFL-1.1", REPO + "/blob/main/third_party/README.md"},
             {"Ryujinx", "Shader translation, the default Miis", "MIT", REPO + "/blob/main/third_party/README.md"},
             {"nx2android", "Some fixes, adapted", "MIT", "https://github.com/shirai91/nx2android"},
