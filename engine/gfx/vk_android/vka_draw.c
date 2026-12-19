@@ -403,7 +403,7 @@ static void rt_range(const vka_img *im, const view_t *v, int has_v, uint32_t *lv
 // replay's own, one per format, size and layer count), filled from the texture's level (or its layers, or a 3D texture's depth planes) by a copy before the pass and copied
 // back after it (vkCmdCopyImage between size-compatible formats: a texel of one is a block of the other). Only levels whose size is a whole number of blocks; others are
 // not drawn into, as before, logged. DM_VK_BC_RT=0: none (the earlier behaviour)
-static int bc_fmt(const vka_fmt *f) { return f->bw > 1 || f->bh > 1; }   // (vka_tex.c compressed)
+static int bc_fmt(const vka_fmt *f) { return f->bw > 1 || f->bh > 1; }   // (vka_tex_int.h compressed)
 typedef struct { int fmt; uint32_t w, h, nl; tex_t t; } bcsh_ent;
 #define BCSH_MAX 256   // shadow shapes at most (the table grows 16, 32, ... up to this; a lookup walks it)
 static bcsh_ent *g_bcsh; static int g_nbcsh, g_bcsh_cap;   // (the recording thread only)
@@ -1015,7 +1015,7 @@ int vka_mesh_on(void) { return V.mesh && !V.memu; }
 // inline update is deferred over them in the open pass (count, MB, sizes by bucket, the memo's reuses), the in-place binds, and the pending GPU write list the overlay
 // scans for them (calls, entries looked at). On the replay thread
 static uint64_t g_ubs_n, g_ubs_bytes, g_ubs_memo, g_ubs_place, g_ubs_copy, g_ubs_b[6], g_ubs_inc, g_ubs_hz_skip;
-uint64_t g_ubs_ov_calls, g_ubs_ov_scan;   // (vka_tex.c vka_tex_gw_overlay)
+uint64_t g_ubs_ov_calls, g_ubs_ov_scan;   // (vka_tex_gw.c vka_tex_gw_overlay)
 static void ubs_note(uint64_t sz) { g_ubs_n++; g_ubs_bytes += sz; g_ubs_b[sz <= 256 ? 0 : sz <= 1024 ? 1 : sz <= 4096 ? 2 : sz <= 16384 ? 3 : sz <= 65536 ? 4 : 5]++; }
 uint64_t now_ns(void); uint64_t vka_frame(void);
 static void ubs_tick(void) {
@@ -1537,7 +1537,7 @@ static void tbuf_gw_note(const vka_shader *sh, const vka_res *r, uint64_t addr, 
 }
 
 // which image a buffer texture read through an image binding reads. This fork's is a 2D image of rows in the texture cache, made of the CPU's bytes
-// when the draw is recorded and uploaded again only where the CPU wrote (vka_tex.c img_create_, tbuf_rows_copy); its view is of the shader's numeric class
+// when the draw is recorded and uploaded again only where the CPU wrote (vka_tex.c img_create_, vka_tex_upload.c tbuf_rows_copy); its view is of the shader's numeric class
 // (class_twin). Upstream's (vka_tbuf.c) is a copy the GPU makes of the guest memory when it runs the draw, every frame, with a view of the texture's own format.
 // The choice is vka_tbuf_path's for texel buffers: the CPU's bytes at recording, unless stores through a storage texel buffer over the range are in work that is not
 // done (vka_tex_gw_tbuf_pending: the CPU does not have those bytes), and only then upstream's copy. Read when the GPU runs, a buffer the game has refilled for its
@@ -1809,7 +1809,7 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
 
                 else if (tid && storage && sh->idecl_views && vkid_find(&sh->idecl, r[i].binding) && !idecl_floatized(&r[i], vkid_find(&sh->idecl, r[i].binding)) && ((v = vka_tex_id_view_decl(tid, g_cb, r[i].dim, wbf_view_of_binding(storage, r[i].flags, DMSH_VK_BF_RW), (VkFormat)vkid_find(&sh->idecl, r[i].binding), &fmt))
                          || (idecl_fallback(sh, r[i].binding, tid, (VkFormat)vkid_find(&sh->idecl, r[i].binding)), 0))) {}   // in the format the shader declares (vka_imgdecl.h); no such view: the texture's own view below
-                else if (tid) v = vka_tex_id_view_samp_rec(tid, storage ? 0 : r[i].sid, g_cb, r[i].dim, wbf_view_of_binding(storage, r[i].flags, DMSH_VK_BF_RW), &fmt);   // (a shader image only read: not a GPU write)   // with the binding's sampler (vka_tex.c fb_view_levels); report the final view format
+                else if (tid) v = vka_tex_id_view_samp_rec(tid, storage ? 0 : r[i].sid, g_cb, r[i].dim, wbf_view_of_binding(storage, r[i].flags, DMSH_VK_BF_RW), &fmt);   // (a shader image only read: not a GPU write)   // with the binding's sampler (vka_tex_desc.c fb_view_levels); report the final view format
                 if (tid && v) class_note(sh, st, &r[i], tid, storage);
                 if (tid) tex_peek(sh->key, st, &r[i], v, storage);
                 if (tid && g_rtl_pass && rtl_room()) {   // DM_VK_RT_LOG: each draw's textures, in order with its draw lines (the tex peek line is logged once per texture)
@@ -2054,8 +2054,8 @@ static int sets_push(const vka_layout *lay, VkPipelineBindPoint bp, int any_pool
         vk.vkCmdBindDescriptorSets(g_cb, bp, lay->layout, 0, 1, &set, 0, NULL);
     }
     if (g_prof) g_ps[2] += cntvct() - t2_;
-    if (any_pool) vka_tex_pfb_draw();   // (its pool reads are reported: this submission copies the bitmap out, vka_tex.c "Texture pool reads")
-    if (any_pool) {   // set 1 the pool, and in the same call set 2 the pool reads' bitmap when they are reported (vka_tex.c "Texture pool reads")
+    if (any_pool) vka_tex_pfb_draw();   // (its pool reads are reported: this submission copies the bitmap out, vka_tex_desc.c "Texture pool reads")
+    if (any_pool) {   // set 1 the pool, and in the same call set 2 the pool reads' bitmap when they are reported (vka_tex_desc.c "Texture pool reads")
         VkDescriptorSet ps[2] = {vka_bindless_set(), vka_pfb_set()};
         if (ps[0]) vk.vkCmdBindDescriptorSets(g_cb, bp, lay->layout, 1, ps[1] ? 2 : 1, ps, 0, NULL); else VRED_ONCE("a shader reads the texture pool and there is no pool set");
     }
@@ -2115,7 +2115,7 @@ static void rs_fetch_fix(vka_shader *const sh[VKA_NSTAGE], const vka_dstate *d) 
     }
 }
 
-// Images first used by a draw (from the walk, walk_all), or remade with storage use (vka_tex.c img_storage_upgrade): dry = only whether there is one
+// Images first used by a draw (from the walk, walk_all), or remade with storage use (vka_tex_desc.c img_storage_upgrade): dry = only whether there is one
 static int make_images(const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE], int dry) {
     int any = 0, tbuf_gw = vka_tex_gw_tbuf_pending(0, UINT64_MAX);   // (d is read: the tables below)
     for (int st = 0; st < VKA_NSTAGE; st++) {
@@ -3352,7 +3352,7 @@ DRAW_STEP int draw_bind(draw_st *c) {
         }
     } else if (!bind_sets(d, sh, lay, VK_PIPELINE_BIND_POINT_GRAPHICS, NULL)) { g_skipped++; return 0; }
     PT(6);
-    uint32_t fbl_seen = V.fb_loop ? vka_tex_fb_loop_take() : 0;   // the aspects this draw samples at an attached level of its own pass (vka_tex.c view_of)
+    uint32_t fbl_seen = V.fb_loop ? vka_tex_fb_loop_take() : 0;   // the aspects this draw samples at an attached level of its own pass (vka_tex_desc.c view_of)
     if (!mesh && !ijoin) {
         if (istart) {   // the run's table as an instance-rate input at INST_LOC
             VI.b[VI.nb++] = (VkVertexInputBindingDescription2EXT){VK_STRUCTURE_TYPE_VERTEX_INPUT_BINDING_DESCRIPTION_2_EXT, NULL, INST_BIND, 4, VK_VERTEX_INPUT_RATE_INSTANCE, 1};

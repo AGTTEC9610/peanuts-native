@@ -905,7 +905,7 @@ int vka_tex_id_class_rec(int id) {
     return c;
 }
 // The replay's own storage view of texture ID id's image as R32_UINT, its texels' 32-bit words (a 4-byte colour format without storage use of its own: B10G11R11 on
-// Qualcomm's driver), for a host pass that packs the texels itself (vka_draw.c ndsr_fsr). The image's format list learns R32_UINT (remade once, as for a game's own R32_UINT
+// Qualcomm's driver), for a host pass that packs the texels itself (vka_ndsr.c ndsr_fsr). The image's format list learns R32_UINT (remade once, as for a game's own R32_UINT
 // view); the bindless table is not written. VK_NULL_HANDLE when the format is not of 4-byte texels or the view cannot be made
 VkImageView vka_tex_id_view_bits(int id, VkCommandBuffer cb, VkImageLayout *layout) {
     if (layout) *layout = VK_IMAGE_LAYOUT_GENERAL;
