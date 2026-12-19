@@ -94,6 +94,11 @@ NXHOST_API int nxhost_ctrl_state(char *buf, int n);
 enum { NXHOST_CTRL_CANCEL = 0, NXHOST_CTRL_OK = 1, NXHOST_CTRL_JOIN_TOUCH = 2 };
 NXHOST_API void nxhost_ctrl_button(int what);
 int android_controller_support(const void *arg, int *count);   // host-internal (front_android.c): -2 without a callback
+// ---- A save not written (front_save_failed, hle_fs.c) ----
+// Optional. The host calls fn(ctx, err) once a run, the first time a save commit is refused or a save mounts read-only (err = the first failing errno, ENOSPC = 28
+// for a full storage). It is called on the game thread while the save code holds its lock: fn must return at once and never call back into the host
+typedef void (*nxhost_save_failed_fn)(void *ctx, int err);
+NXHOST_API void nxhost_save_failed_callback(nxhost_save_failed_fn fn, void *ctx);
 // ---- oe::ExecuteProgram: another program of the application ----
 // Optional. Called on a plain host thread after the host stopped audio and graphics: index is the program index (0 to 15), param/size the launch parameter's
 // bytes (NULL and 0 when none). Nonzero: the launcher took the switch and the host exits the process (_exit(0)); the next program reads the parameter from
