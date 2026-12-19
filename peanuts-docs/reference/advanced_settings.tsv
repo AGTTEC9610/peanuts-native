@@ -655,10 +655,10 @@ PN_GPU_FLOOR_BEAT_MS	developer	Graphics			text			both
 PN_LOCK_SPIN	developer	Performance			text			both						
 PN_NET_TRACE	developer	Diagnostics			text			both						
 PN_NEXTENDO_COUNTRY	internal	Game			text			both						the launcher's alone; an env.txt line is dropped
-PN_NEXTENDO_NAT	internal	Game			text			both						the launcher's alone; an env.txt line is dropped
+PN_NEXTENDO_NAT	internal	Game			text			both						test hook: no effect on a phone
 PN_NEXTENDO_PID	internal	Game			text			both						the launcher's alone; an env.txt line is dropped
-PN_NEXTENDO_PIN	internal	Game			text			both						the launcher's alone; an env.txt line is dropped
-PN_NEXTENDO_SERVER	internal	Game			text			both						the launcher's alone; an env.txt line is dropped
+PN_NEXTENDO_PIN	internal	Game			text			both						test hook: no effect on a phone
+PN_NEXTENDO_SERVER	internal	Game			text			both						test hook: no effect on a phone
 PN_NEXTENDO_TOKEN	internal	Game			text			both						the launcher's alone; an env.txt line is dropped
 PN_ONLINE	internal	Game			text			both						the launcher's alone; an env.txt line is dropped
 PN_SHADERWATCH	developer	Graphics			text		off	both						

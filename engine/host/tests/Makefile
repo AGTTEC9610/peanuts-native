@@ -963,6 +963,7 @@ run: peanuts-local   # Peanuts Local's room lines and kick (t_peanuts_local.c; a
 ifeq ($(shell uname -s),Linux)   # pn_net.c is Android's host code (accept4, MSG_NOSIGNAL, SOCK_CLOEXEC): a Linux host builds it, the Mac does not
 run: pn-net-coop   # online play beside local wireless over IP (t_pn_net_coop.c)
 run: pn-ssl-destroy   # nn::ssl's Destroy with calls in flight (t_pn_ssl_destroy.c)
+run: coop-links   # Peanuts Co-op's links: a stalled station, links that never join, malformed frames (t_coop_links.c)
 endif
 endif
 # Peanuts Local (engine/peanuts/peanuts_local.c) against the module; plain C, no host headers
@@ -977,6 +978,18 @@ $(B)/t_coop_sec_hash: t_coop_sec_hash.c $(COOP_TEST_SRC) | $(B)
 .PHONY: coop-sec-hash
 coop-sec-hash: $(B)/t_coop_sec_hash
 	$(B)/t_coop_sec_hash
+# The transport's links under stress and bad input (t_coop_links.c builds coop_mpnet.c in, to call its parsers directly), with the address and
+# undefined-behaviour sanitizers; Linux only (SIOCOUTQNSD). coop-links runs the checks and a 3 s fuzz; coop-fuzz SECS=60 a longer one
+COOP_SAN = -fsanitize=address,undefined -fno-sanitize-recover=undefined
+$(B)/t_coop_links: t_coop_links.c $(COOP_TEST_SRC) $(COOP_DIR)/coop_int.h | $(B)
+	$(CLANG) -O1 -g -Wall -Wno-unused-function -D_GNU_SOURCE $(COOP_SAN) -I$(COOP_DIR) -o $@ t_coop_links.c $(filter-out %/coop_mpnet.c,$(COOP_TEST_SRC)) -lpthread $(COOP_TEST_LIBS)
+SECS ?= 60
+.PHONY: coop-links coop-fuzz
+coop-links: $(B)/t_coop_links
+	$(B)/t_coop_links
+	$(B)/t_coop_links fuzz 3
+coop-fuzz: $(B)/t_coop_links
+	$(B)/t_coop_links fuzz $(SECS)
 
 # the Switch 2 games' gate tests (t_mkw_wide, t_mtf_size, t_oot_wide, t_dkb_wide, t_pkp_aspect) are gone with their host files (scripts/dropped.py)
 

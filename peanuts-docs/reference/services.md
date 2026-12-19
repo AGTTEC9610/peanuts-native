@@ -972,6 +972,14 @@ Most service calls can be found before they crash, before the first boot or the 
 - **Found on:** [Mario Kart 8 Deluxe](../../games/0100152000022000/README.md) 4.0.1, datagram sizes from local play between two Android devices (2026-11-29).
 - **Check:** `t_peanuts_local` (`engine/host/tests`).
 
+### A slow or idle device stalls or fills a local-play room
+
+- **Symptom:** in a local-play room, a station on a Wi-Fi that stalls gets seconds of stale game datagrams in a burst and then leaves the room (the host's log: `station link <n> down`, after `node <n> left`). Or the host refuses every new station with `mp: a link from <address> closed at once: every slot is taken` while fewer than 8 players are in the room.
+- **Cause:** a game datagram too big for one unfragmented UDP packet ([above](#local-play-datagrams-that-would-need-ip-fragments)) rides the station's TCP link, and that path never dropped anything: a link that stopped taking bytes queued every datagram, up to 4 MiB in the link's own buffer and megabytes more in the kernel's send buffer (1.8 MB measured on Linux), then was closed. Separately, the host's 16 link slots limited only links still waiting for their HELLO to 4 per address: a link that said HELLO and answered PINGs kept its slot without ever joining, so one device or app could hold all 16.
+- **Fix:** `coop_mpnet.c`: once a link holds 64 KiB unsent (`DGRAM_TX_MAX`), game datagrams for it are dropped and counted with the rate drops, as UDP would drop them; control frames still queue up to the 4 MiB limit. `coop_plat.c` sets `TCP_NOTSENT_LOWAT` to 16 KiB on every link, so the kernel holds little more than four of the biggest datagram frames unsent (bytes in flight are not limited, unlike a small `SO_SNDBUF`). Every link that has not joined now counts toward the 4 per address, and with every slot taken an unjoined link from the address with the most unjoined links (the oldest of those) is closed for the new one, so a station scanning with its one link goes last; a joined station's link is never taken. At most 8 links are closed this way per poll (the sockets wait in `zap[]` until the poll's results are read); a 9th new link in the same poll is refused.
+- **Found on:** a code audit (2026-12-19), reproduced over 127.0.0.1: a joined station that stopped reading made the host queue 4,193,137 bytes before closing it, and 16 links from one address held every slot past the 10 s link timeout. Not yet seen on a device.
+- **Check:** `t_coop_links` (`engine/host/tests`, `make coop-links`; `make coop-fuzz SECS=60` fuzzes the host and station parsers).
+
 <!-- offline NSD application environment query. -->
 ### NSD application server environment query aborts during startup
 
