@@ -578,6 +578,7 @@ static int root_path(const char *root, const char *rest, char *out, size_t n, in
     return 1;
 }
 static int rom_overlay_path(const mount_t *m, const char *rest, char *out, size_t n) {
+    if (!m->ro && !m->img && root_path(m->dir, rest, out, n, 0) && !access(out, F_OK)) return 1;   // the SD card: what the game wrote itself comes before the mods' copies
     char *roots = strdup(m->overlay);
     if (!roots) die("rom overlay path allocation failed");
     char *save = NULL;
@@ -624,7 +625,8 @@ static int norm_rest(const char *rest, char *out, size_t n) {
     }
     return 1;
 }
-// create only allows the last component to not exist yet; intermediate directories still need an exact match.
+// create 1 only allows the last component to not exist yet; intermediate directories still need an exact match.
+// create 2, a write to an entry that exists: on a writable mount with an overlay (the SD card) only the game's own folder, so a mod's copy is never changed
 static int host_path_ex(const char *p, char *out, size_t n, int *ro, int create) {
     char fwd[1024]; p = fwd_slashes(p, fwd, sizeof fwd); const char *c = strchr(p, ':');
     if (!c || c == p) { errno = ENOENT; return 0; }   // no mount name: an entry an Unmount freed has the empty name
@@ -634,7 +636,7 @@ static int host_path_ex(const char *p, char *out, size_t n, int *ro, int create)
         if (ro) *ro = g_mnt[i].ro;
         char normed[1024]; const char *rest = c + 1;
         if (strstr(rest, "/.")) { if (!norm_rest(rest, normed, sizeof normed)) return 0; rest = normed; }   // only paths with "." components are normalized; the rest walk component by component as before
-        if (g_mnt[i].overlay[0] && !create) return rom_overlay_path(&g_mnt[i], rest, out, n);
+        if (g_mnt[i].overlay[0] && (!create || (create == 2 && g_mnt[i].ro))) return rom_overlay_path(&g_mnt[i], rest, out, n);
         strlcpy(out, g_mnt[i].dir, n);
         while (*rest) {
             while (*rest == '/') rest++;
@@ -645,7 +647,7 @@ static int host_path_ex(const char *p, char *out, size_t n, int *ro, int create)
             memcpy(part, rest, k); part[k] = 0;
             if (!strcmp(part, "..")) { errno = ENOENT; return 0; }
             const char *next = end; while (*next == '/') next++;
-            if (strcmp(part, ".") && !path_component(out, n, part, create && !*next, g_mnt[i].ro)) return 0;
+            if (strcmp(part, ".") && !path_component(out, n, part, create == 1 && !*next, g_mnt[i].ro)) return 0;
             rest = end;
         }
         return 1;
@@ -679,6 +681,34 @@ static int set_guest_name(const char *hp, const char *path) {
     if (strcmp(physical, guest)) return plat_setxattr(hp, FS_GUEST_NAME, guest, strlen(guest));
     if (!plat_removexattr(hp, FS_GUEST_NAME) || errno == PLAT_ENOATTR) return 0;
     return -1;
+}
+// A write-open of an SD card file only a mod has: the game gets its own copy in its folder, as it reads now, and the mod's file stays as installed
+static int sd_copy_up(const char *path, char *out, size_t n) {
+    char src[1024]; struct stat st;
+    if (!host_path(path, src, sizeof src, NULL) || stat(src, &st)) return 0;
+    if (!S_ISREG(st.st_mode)) { errno = EISDIR; return 0; }
+    if (!host_path_ex(path, out, n, NULL, 1)) return 0;   // its folders are there: the mods' folders are made in the card's own folder at mount (mount_sd)
+    // copied under a temporary name and renamed: a process killed mid-copy never leaves a cut-off copy that hides the mod's file
+    char tmp[1100]; if (snprintf(tmp, sizeof tmp, "%s.dm-copy", out) >= (int)sizeof tmp) { errno = ENAMETOOLONG; return 0; }
+    unlink(tmp);
+    int in = open(src, O_RDONLY), o = in < 0 ? -1 : open(tmp, O_WRONLY | O_CREAT | O_EXCL, 0644), rc = o < 0 ? -1 : 0;
+    char b[65536]; ssize_t k = 0;
+    while (!rc && (k = read(in, b, sizeof b)) > 0) for (ssize_t w = 0, d; w < k && !rc; w += d) if ((d = write(o, b + w, (size_t)(k - w))) <= 0) rc = -1;
+    if (k < 0) rc = -1;
+    int e = errno; if (in >= 0) close(in); if (o >= 0 && close(o) && !rc) { rc = -1; e = errno; }
+    if (!rc && (rename(tmp, out) || set_guest_name(out, path))) { rc = -1; e = errno; unlink(out); }
+    if (rc && o >= 0) unlink(tmp);
+    errno = e; if (!rc) LOG("fs %s: the game's own copy of the mod's file %s", path, src);
+    return !rc;
+}
+// An entry the game sees on the SD card, a mod's too: creating it answers "already exists", as on a console
+static int sd_view_has(const char *path) {
+    const char *c = strchr(path, ':'); char v[1024];
+    if (!c) return 0;
+    for (int i = 0; i < g_nmnt; i++)
+        if (g_mnt[i].overlay[0] && !g_mnt[i].ro && strlen(g_mnt[i].name) == (size_t)(c - path) && !strncmp(g_mnt[i].name, path, (size_t)(c - path)))
+            return host_path(path, v, sizeof v, NULL) && !access(v, F_OK);
+    return 0;
 }
 static Result err_res(const char *op, const char *path) {
     if (errno == ENOENT || errno == ENOTDIR) { if (g_flag.fs) LOG("fs %s not found: %s", op, path); return RES_PATH_NOT_FOUND; }   // Logged under DM_FS=1 (the game often probes with "not found", not logged by default)
@@ -885,7 +915,9 @@ HLE_FORCE("_ZN2nn2fs26GetUtf16EntryNameLengthMaxEPbPmPKc", "fsp-srv; host mounts
 }
 // the SD card. Mods with code use it: Cobalt (Fire Emblem Engage, an exlaunch module) reads its mods from sd:/engage/mods and writes sd:/engage/config,
 // Skyline mounts it for its log. DM_SDCARD is the game's own folder for it and takes the writes; the enabled mods' SD card files are read first (DM_SDCARD_OVERLAY,
-// ':'-separated, first folder with the file wins, as the RomFS overlay). A write to a file a mod has changes the mod's copy, as on a console's card
+// ':'-separated, first folder with the file wins, as the RomFS overlay). Writes go to the game's own folder only: a write-open of a file only a mod has copies it there
+// first (sd_copy_up) and the game reads its copy from then on, so an installed mod never changes. Creating an entry the game sees, a mod's too, answers "already exists"
+// (sd_view_has); deleting or renaming a file only a mod has answers "not found"
 // The mods' folders are made in the card's own folder too (folders only): a path the game creates is looked up there, and its parent folder may be a mod's
 // (Cobalt writes sd:/engage/config/..., where sd:/engage comes from Cobalt's own SD card files)
 static void sd_mirror_dirs(const char *from, const char *to) {
@@ -1377,8 +1409,10 @@ HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Re
     }
 
     if (is_save_path(path)) dm_thread_save_request();   // save mounts only, after RomFS/image fast path (#299)
-    HP(path);
-    if (mode & (MODE_WRITE | MODE_APPEND)) RW();
+    int w = mode & (MODE_WRITE | MODE_APPEND);
+    PATH_LOCK(); char hp[1024]; int ro = 0;
+    if (!host_path_ex(path, hp, sizeof hp, &ro, w ? 2 : 0) && !(w && !ro && errno == ENOENT && sd_copy_up(path, hp, sizeof hp))) return err_res("path", path);
+    if (w) RW();
     int fd = open(hp, (mode & (MODE_WRITE | MODE_APPEND)) ? ((mode & MODE_READ) ? O_RDWR : O_WRONLY) : O_RDONLY);
     if (fd < 0) return err_res("open", hp);
     struct stat st; fstat(fd, &st);
@@ -1716,6 +1750,7 @@ HLE_FORCE("_ZN2nn2fs10CreateFileEPKcl", "fsp-srv → open(O_CREAT|O_EXCL)+ftrunc
     int mi; int64_t k; if (img_path(path, &mi, &k)) return k >= 0 ? RES_PATH_EXISTS : RES_FAIL;   // as RW_CREATE answers on a read-only folder
     if (is_save_path(path)) dm_thread_save_request();   // #299
     HP_EX(path, 1); RW_CREATE();
+    if (sd_view_has(path)) return RES_PATH_EXISTS;
     int fd = open(hp, O_WRONLY | O_CREAT | O_EXCL, 0644);
     if (fd < 0) return err_res("create", hp);
     int rc = ftruncate(fd, sz); int e = errno; close(fd);
@@ -1723,11 +1758,12 @@ HLE_FORCE("_ZN2nn2fs10CreateFileEPKcl", "fsp-srv → open(O_CREAT|O_EXCL)+ftrunc
     if (rc) unlink(hp);
     errno = e; return rc ? err_res("create", hp) : RES_OK;
 }
-HLE_FORCE("_ZN2nn2fs10DeleteFileEPKc", "fsp-srv → unlink(2)", Result, h_fs_DeleteFile, const char *path) { dm_thread_service_request(); if (is_save_path(path)) dm_thread_save_request(); HP(path); RW(); return unlink(hp) ? err_res("unlink", hp) : RES_OK; }   // #299
+HLE_FORCE("_ZN2nn2fs10DeleteFileEPKc", "fsp-srv → unlink(2)", Result, h_fs_DeleteFile, const char *path) { dm_thread_service_request(); if (is_save_path(path)) dm_thread_save_request(); HP_EX(path, 2); RW(); return unlink(hp) ? err_res("unlink", hp) : RES_OK; }   // #299
 HLE_FORCE("_ZN2nn2fs15CreateDirectoryEPKc", "fsp-srv → mkdir(2)", Result, h_fs_CreateDirectory, const char *path) { dm_thread_service_request();
     int mi; int64_t k; if (img_path(path, &mi, &k)) return k >= 0 ? RES_PATH_EXISTS : RES_FAIL;
     if (is_save_path(path)) dm_thread_save_request();   // #299
     HP_EX(path, 1); RW_CREATE();
+    if (sd_view_has(path)) return RES_PATH_EXISTS;
     if (mkdir(hp, 0755)) return err_res("mkdir", hp);
     if (set_guest_name(hp, path)) { int e = errno; rmdir(hp); errno = e; return err_res("mkdir name", hp); }
     return RES_OK; }
@@ -1751,12 +1787,12 @@ static int rm_tree(const char *p) {
 }
 HLE_FORCE("_ZN2nn2fs26DeleteDirectoryRecursivelyEPKc", "fsp-srv → recursive delete (only inside writable mounts)", Result, h_fs_DeleteDirRec, const char *path) { dm_thread_service_request();
     if (is_save_path(path)) dm_thread_save_request();   // #299
-    HP(path); RW(); return rm_tree(hp) ? err_res("rmtree", hp) : RES_OK;
+    HP_EX(path, 2); RW(); return rm_tree(hp) ? err_res("rmtree", hp) : RES_OK;
 }
 // empty a directory and keep the directory itself (13 Sentinels)
 HLE_FORCE("_ZN2nn2fs25CleanDirectoryRecursivelyEPKc", "fsp-srv → recursively deletes the directory's contents and keeps the directory (only inside writable mounts)", Result, h_fs_CleanDirRec, const char *path) { dm_thread_service_request();
     if (is_save_path(path)) dm_thread_save_request();   // #299
-    HP(path); RW();
+    HP_EX(path, 2); RW();
     DIR *d = opendir(hp); if (!d) return err_res("cleandir", hp);
     struct dirent *e; char c[1024]; int rc = 0;
     while ((e = readdir(d))) {
@@ -1778,12 +1814,12 @@ HLE_FORCE("_ZN2nn2fs26DisableGlobalFileDataCacheEv", "fsp-srv global read cache;
 // SDK 11 (Metroid Dread): delete an empty directory
 HLE_FORCE("_ZN2nn2fs15DeleteDirectoryEPKc", "fsp-srv → rmdir(2) (the directory must be empty)", Result, h_fs_DeleteDir, const char *path) { dm_thread_service_request();
     if (is_save_path(path)) dm_thread_save_request();   // #299
-    HP(path); RW(); return rmdir(hp) ? err_res("rmdir", hp) : RES_OK;
+    HP_EX(path, 2); RW(); return rmdir(hp) ? err_res("rmdir", hp) : RES_OK;
 }
 static Result rename_entry(const char *from, const char *to) {
-    HP(from); RW(); char hp2[1024];
+    HP_EX(from, 2); RW(); char hp2[1024];
     if (!host_path_ex(to, hp2, sizeof hp2, NULL, 1)) return err_res("rename path", to);
-    if (!access(hp2, F_OK)) return RES_PATH_EXISTS;
+    if (!access(hp2, F_OK) || sd_view_has(to)) return RES_PATH_EXISTS;
     if (rename(hp, hp2)) return err_res("rename", hp);
     if (dm_fs_test_fail("guestname") || set_guest_name(hp2, to)) { int e = errno ? errno : EIO;
         if (dm_fs_test_fail("renameback") || rename(hp2, hp)) {   // the rollback fails too: the file stays at the new path with wrong guest-name metadata; do not exit -- inside a transactional save, this transaction's commit is refused (committed version unchanged; recloning restores it)
