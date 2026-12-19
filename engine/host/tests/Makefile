@@ -49,6 +49,7 @@ run: $(B)/t_motion $(B)/t_hid $(B)/t_touch $(B)/t_gesture $(B)/t_sf $(B)/t_vorbi
 	$(B)/t_android_mavc $(QUIET)
 	$(B)/t_android_input
 	$(B)/t_android_shlib
+	$(B)/t_android_spvpatch
 	$(B)/t_android_imgmem
 	$(B)/t_android_zshare
 	$(B)/t_android_texlimit

@@ -102,6 +102,11 @@ static void test_made(void) {
     CHECK(!vka_shlib_check(&L, I.p, I.n, NULL, NULL, NULL, NULL, err, sizeof err) && strstr(err, "c1 bytes past the blob"), "c1 high offset bits ignored: %s", err);
     CHECK(vka_shlib_c1_off(&e[1]) == (2ull << 32 | e[1].c1_off), "c1 offset %llx", (unsigned long long)vka_shlib_c1_off(&e[1]));
     e[1].c1_off_hi = 0;
+    // A c1 offset whose sum with the length wraps past 2^64 to a small value (a tampered library) is refused as well (a module's offset has 48 bits: no wrap)
+    uint32_t c1lo = e[1].c1_off;
+    e[1].c1_off_hi = ~0u; e[1].c1_off = ~0u - 7; err[0] = 0;
+    CHECK(!vka_shlib_check(&L, I.p, I.n, NULL, NULL, NULL, NULL, err, sizeof err) && strstr(err, "c1 bytes past the blob"), "a c1 offset that wraps accepted: %s", err);
+    e[1].c1_off_hi = 0; e[1].c1_off = c1lo;
     CHECK(vka_shlib_check(&L, I.p, I.n, NULL, NULL, NULL, NULL, err, sizeof err), "library refused after the high bits were cleared: %s", err);
     free(I.p);
 }

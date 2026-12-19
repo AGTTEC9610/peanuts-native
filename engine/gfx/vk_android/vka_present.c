@@ -209,12 +209,7 @@ static VkFormat raw_unorm_twin(VkFormat f) {
 static VkFormat g_pfmt;
 int vka_swap_rb(void) {
     const char *e = getenv("DM_VK_SWAP_RB");
-    if (e && *e) return atoi(e);
-#if defined(DM_GAME_SWAP_RB)
-    return DM_GAME_SWAP_RB;
-#else
-    return 0;
-#endif
+    return e && *e ? atoi(e) : 0;
 }
 // The letterboxed picture [dx, dx + dw) x [dy, dy + dh) of the display (what the user sees, g_ext turned back by g_pre) from the texture's crop, drawn into swapchain image idx
 // turned by g_pre: the preTransform is the turn applied to the content before presentation, so ROTATE_90 draws the picture a quarter turn clockwise, and the display's
@@ -1256,7 +1251,7 @@ void gpb_present_flush(void) { pthread_mutex_lock(&g_pmu); uint64_t h = g_pq_in;
 // game wait for its own last frame at each acquire: Donkey Kong Bananza's level blocked ~64 ms a frame in SyncWait, recording (~45 ms) and GPU (~30 ms) one after the other
 uint64_t gpb_acquire_fence(uint64_t presented) { return presented; }
 double gpb_presented_time(uint64_t n) { return g_pres[n % PRING].n == n ? g_pres[n % PRING].t : 0; }
-// The present tickets reserved and shown (the layer's frame history, hle_vi.c ListFrameHistory, as nvn_mtl.m's)
+// The present tickets reserved and shown (the layer's frame history, hle_vi.c ListFrameHistory)
 void gpb_present_progress(uint64_t *queued, uint64_t *done) { pthread_mutex_lock(&g_pmu); *queued = g_pq_in; *done = g_pq_done; pthread_mutex_unlock(&g_pmu); }
 int gpb_has_window(void) { return g_surf != VK_NULL_HANDLE; }
 int gpb_display_hz(void) { return !g_surf ? 0 : g_refresh_ns ? (int)(1e9 / g_refresh_ns + 0.5) : 60; }
