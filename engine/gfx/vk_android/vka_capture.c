@@ -4,7 +4,7 @@
 // The file format is nvn_capture.h's, written uncompressed (no LZFSE here). What a frame holds, and how each later submit adds what changed, is described in nvn_capture.inc.
 // Images whose content only the GPU has (render targets, copy and clear destinations, and images filled once from storage that may have changed since) are read back; images that
 // follow their storage (tracked) are made again from the pools at replay. Each capture step waits for the GPU first; that changes the frame's timing, not what it renders.
-//   DM_NVN_CAPTURE=<frame>:1:<path>      the frame-th present (counted from the first, as DM_NVN_SHOT counts them)
+//   DM_NVN_CAPTURE=<frame>:1:<path>      the frame-th present (counted from the first)
 //   DM_NVN_CAPTURE=@<seconds>:1:<path>   the first frame that starts after that many seconds of the host's run (scripted runs on the phone, whose frame rate varies)
 // The path's folder is made when missing. A capture is game data: it stays on the phone or in the game's work folder, never in the repository
 #include "vka_capture.h"

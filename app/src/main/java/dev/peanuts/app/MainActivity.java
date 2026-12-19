@@ -1706,7 +1706,7 @@ public final class MainActivity extends Activity {
 
     private String resLabel() { return Prefs.windowName(Prefs.window(this), true); }
 
-    /** Game resolution: the window size the host gives the game (DM_WINDOW), from the next start */
+    /** Game resolution: the window size the host gives the game (DM_WINDOW_SIZE), from the next start */
     private void gameRes() {
         int i = Math.max(0, java.util.Arrays.asList(Prefs.WINDOWS).indexOf(Prefs.window(this)));
         new dev.peanuts.ui.Sheet(this).setTitle("Game resolution").setSingleChoiceItems(Prefs.WINDOW_NAMES, i, (d, w) -> { Prefs.window(this, Prefs.WINDOWS[w]); refreshSettings(); d.dismiss(); })

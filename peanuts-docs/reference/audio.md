@@ -257,7 +257,7 @@ For a replaced DSP renderer the size query keeps the service's work-buffer contr
 - **Fix:** three layers handle it:
   - `front_ios.m` observes `AVAudioSessionInterruptionNotification` (began → the silent sink stands in, ended → session up again and resume; becoming active also ends an interruption whose "ended" never came);
   - `front_ios.m` also observes `AVAudioSessionMediaServicesWereResetNotification` (`dm_audio_reset` recreates every AudioUnit);
-  - a watchdog in `hle_audio.c` switches any started output whose device has not called back for 200 ms in focus to the silent sink, retrying the AudioUnit after 1, 2, 4, 8 s. A start that fails (session still held by a call) falls back the same way instead of aborting.
+  - a watchdog in `hle_audio.c` switches any started output whose device has not called back for 3 s in focus (`DM_AUDIO_STALL_MS`) to the silent sink, retrying the AudioUnit after 1, 2, 4, 8 s. A start that fails (session still held by a call) falls back the same way instead of aborting.
 - **Check:** the log shows `audio session: interrupted`, `the device has not called back for N ms` and `AudioUnit restarted`. `tests/t_audio.c` (in `engine/host`) scenario 3 stops a playing AudioUnit behind the host's back.
 
 ### AudioUnit construction before output publication

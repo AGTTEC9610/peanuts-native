@@ -21,16 +21,16 @@ DM_ALIAS_SIZE	internal	Diagnostics			text			both						any platform (an iPhone: t
 DM_ALIAS_WINDOWS	developer	Diagnostics			text			both						
 DM_ALLOC_BIG_ALIGN	developer	Memory			text			both						
 DM_ALLOW_OTHER_METAL	internal	Game			text			both						Mac or iOS only
-DM_AOC_DIR	internal	Diagnostics			text			both						Mac or iOS only
+DM_AOC_DIR	internal	Diagnostics			text			both						set by the launcher
 DM_AOC_OVERLAY_<n>	internal	Diagnostics			text			both						numbered family
 DM_AOC_OWNED	developer	Game			text			both						
 DM_APP_POOL_MB	developer	Diagnostics			text			both						
 DM_ASPECT_PLAN	developer	Graphics			text			both						
-DM_AUDIO	internal	Audio			text			both						Mac or iOS only
+DM_AUDIO	developer	Audio			text			both						
 DM_AUDIO_CLOCK	developer	Audio			text		Per profile: own when the game profile sets audio_clock own, frames otherwise	both						
 DM_AUDIO_DUMP	developer	Diagnostics			text			both						
 DM_AUDIO_FEED	developer	Audio			text			both						
-DM_AUDIO_MUTE	internal	Audio			text			both						Mac or iOS only
+DM_AUDIO_MUTE	developer	Audio			text			both						
 DM_AUDIO_STALL_MS	developer	Diagnostics			text			both						
 DM_AUDREN_TRACE	developer	Diagnostics			text			both						
 DM_AUDREN_WAIT	developer	Game			text			both						
@@ -38,7 +38,7 @@ DM_AV1_DAV1D	developer	Diagnostics			text			both
 DM_AV1_MC_FAIL	developer	Diagnostics			text			both						
 DM_AVC_LOW_LATENCY	developer	Game			text			both						
 DM_AVC_REORDER_AUTO	developer	Diagnostics			text			both						
-DM_BOOTPROF	internal	Diagnostics			text			both						Mac or iOS only
+DM_BOOTPROF	developer	Diagnostics			text			both						
 DM_BUILD_COMMIT	developer	Diagnostics			text			both						
 DM_CHEATS	developer	Diagnostics			text			both						
 DM_CHEATS_ANY_BUILD	developer	Packing			text			both						
@@ -57,7 +57,7 @@ DM_COOP_TCP	developer	Game			text			both
 DM_CORE_LOCK_SECS	developer	Performance			text			both						
 DM_CORE_PREEMPT	developer	Game			text			both						
 DM_CRA_LIB	developer	Diagnostics			text			both						
-DM_CTL	internal	Diagnostics			text			both						Mac or iOS only
+DM_CTL	internal	Diagnostics			text			both						set by the launcher
 DM_DAV1D_FRAME_DELAY	developer	Diagnostics			text			both						
 DM_DAV1D_THREADS	developer	Diagnostics			text			both						
 DM_DBFZ_ASPECT	developer	Diagnostics			text			both						
@@ -74,7 +74,7 @@ DM_DBFZ_UI_LOG	developer	Diagnostics			text			both
 DM_DBFZ_UI_VS	developer	Diagnostics			text			both						
 DM_DBFZ_VSCAM	developer	Diagnostics			text			both						
 DM_DBG	developer	Diagnostics			text			both						
-DM_DBG_AU_FRAMES	internal	Diagnostics			text			both						Mac or iOS only
+DM_DBG_AU_FRAMES	developer	Diagnostics			text			both						
 DM_DETCLOCK	developer	Game			text			both						
 DM_DETCLOCK_PACE	developer	Performance			text			both						
 DM_DEVTOOLS	developer	Diagnostics			text			both						
@@ -141,7 +141,7 @@ DM_MAIN_HANDOFF_NOTIFY	internal	Game			text			both						Handoff notify: on (Andr
 DM_MARK_DRAWS	developer	Diagnostics			text			both						
 DM_MARK_KEYS_STOP	developer	Input			text			both						
 DM_MEASURE_LOCK	developer	Diagnostics			text			both						
-DM_MEM_CAP_GB	internal	Memory			text			both						Mac or iOS only
+DM_MEM_CAP_GB	developer	Memory			text			both						
 DM_MEM_FILEBACK	advanced	Memory	RAM saver		toggle			game		Game settings > RAM saver				
 DM_MEM_FILEBACK_KINDS	developer	Memory			text			both						
 DM_MEM_FILEBACK_RAM_GB	developer	Memory			text			both						
@@ -168,7 +168,7 @@ DM_NUP_CACHE_MB	developer	Diagnostics			text			both
 DM_NUP_DISK_MB	developer	Diagnostics			text			both						
 DM_NUP_FD	developer	Diagnostics			text			both						
 DM_NVN_API	developer	Graphics			text			both						
-DM_NVN_CAPTURE	internal	Diagnostics			text			both						Mac or iOS only
+DM_NVN_CAPTURE	developer	Diagnostics			text			both						
 DM_NVN_CBLOG	developer	Diagnostics			text			both						
 DM_NVN_CMDSTAT	developer	Diagnostics			text			both						
 DM_NVN_FRAMES	developer	Diagnostics			text			both						
@@ -181,7 +181,6 @@ DM_NVN_REPORT_VALUE_TS	developer	Graphics			text			both
 DM_NVN_SHDUMP	developer	Diagnostics			text			both						
 DM_NVN_SHDUMP_DIR	developer	Diagnostics			text			both						
 DM_NVN_SHMAP	internal	Diagnostics			text			both						Mac or iOS only
-DM_NVN_SHOT	developer	Diagnostics			text			both						
 DM_NVN_TEXINFO	developer	Diagnostics			text			both						
 DM_NVN_TEXPOOL_RANGE	developer	Memory			text			both						
 DM_NVN_TSV	developer	Diagnostics			text			both						
@@ -211,12 +210,12 @@ DM_PAD_MAP	developer	Input			text			both
 DM_PAD_MOTION	developer	Input			text			both						
 DM_PATCH_FRONT	developer	Game			text			both						
 DM_PATCH_VARIANT	developer	Game			text			both						
-DM_PHONE_MOTION	internal	Input			text			both						Mac or iOS only
-DM_PRELOAD	internal	Diagnostics			text			both						Mac or iOS only
+DM_PHONE_MOTION	developer	Input			text			both						
+DM_PRELOAD	developer	Diagnostics			text			both						
 DM_PRESENT_HZ	developer	Performance			text			both						
 DM_PRESENT_INTERVAL	developer	Performance			text			both						
 DM_PREV_PROGRAM	internal	Diagnostics			text			both						set by the launcher on a program switch
-DM_PROBE	internal	Diagnostics			text			both						Mac or iOS only
+DM_PROBE	developer	Diagnostics			text			both						
 DM_PROBE_DUMP	developer	Diagnostics			text			both						
 DM_PROBE_EVERY	developer	Diagnostics			text			both						
 DM_PROBE_HEAP	developer	Diagnostics			text			both						
@@ -251,7 +250,7 @@ DM_RES_SCALE_POT	developer	Diagnostics			text			both
 DM_REWRITE_J	developer	Game			text			both						
 DM_REWRITE_NATIVE	developer	Game			text			both						
 DM_REWRITE_NATIVE_CACHE	internal	Game			text			both						PC-only compile cache of the rewriter library
-DM_ROMFS	internal	Diagnostics			text			both						Mac or iOS only
+DM_ROMFS	internal	Diagnostics			text			both						set by the launcher
 DM_ROMFS_OVERLAY	developer	Diagnostics			text			both						
 DM_ROMFS_PROGRAM_<n>	internal	Diagnostics			text			both						numbered family
 DM_ROMFS_SUBST	developer	Diagnostics			text			both						
@@ -262,14 +261,14 @@ DM_RT_VALUES	developer	Diagnostics			text			both
 DM_RUMBLE	advanced	Input	Rumble		toggle			game		Settings > Rumble				
 DM_RUMBLE_GAIN	developer	Input			text			both						
 DM_RUMBLE_LOG	developer	Diagnostics			text			both						
-DM_SAVE	internal	Diagnostics			text			both						Mac or iOS only
+DM_SAVE	internal	Diagnostics			text			both						set by the launcher
 DM_SAVE_DUMP_AFTER	developer	Diagnostics			text			both						
-DM_SAVE_SYNC	internal	Game			text			both						Mac or iOS only
+DM_SAVE_SYNC	internal	Game			text			both						no Android launcher support; can replace the save
 DM_SAVE_WATCH	developer	Diagnostics			text			both						
 DM_SDCARD	internal	Diagnostics			text			both						set by the app
 DM_SDCARD_OVERLAY	internal	Diagnostics			text			both						set by the app
 DM_SF_TRACE	developer	Diagnostics			text			both						
-DM_SHAKE_G	internal	Game			text			both						Mac or iOS only
+DM_SHAKE_G	developer	Game			text			both						
 DM_SHARED_FONT	developer	Diagnostics			text			both						
 DM_SHARED_FONT_EXT	developer	Diagnostics			text			both						
 DM_SLOWFRAME	developer	Diagnostics			text			both						
@@ -294,7 +293,7 @@ DM_SWKBD_INLINE_DELAY	developer	Game			text			both
 DM_SYMCHECK	developer	Diagnostics			text			both						
 DM_TABLES_STORE	internal	Diagnostics			text			both						repository tools only (scripts/tables.py)
 DM_TEAM_ID	developer	Game			text			both						
-DM_TEMP	internal	Diagnostics			text			both						Mac or iOS only
+DM_TEMP	internal	Diagnostics			text			both						set by the launcher
 DM_TEST_BUILD	internal	Diagnostics			text			both						test harness
 DM_TEST_CRASH	developer	Diagnostics			text			both						
 DM_TEST_FS_FAIL	developer	Diagnostics			text			both						
@@ -305,7 +304,7 @@ DM_TEST_KILL_AT	developer	Diagnostics			text			both
 DM_TEST_PRESENT_LAG	developer	Diagnostics			text			both						
 DM_TEST_SWKBD_HOLD_MS	developer	Diagnostics			text			both						
 DM_TEST_SWKBD_LAG_MS	developer	Diagnostics			text			both						
-DM_THERMAL_CAP	internal	Game			text			both						Mac, iOS; Android: a profile's thermal_cap
+DM_THERMAL_CAP	internal	Game			text			both						set by the launcher from the profile's thermal_cap
 DM_THR	developer	Diagnostics			text			both						
 DM_TIME	developer	Game			text			both						
 DM_TIME_OFFSET	developer	Game			text			both						
@@ -317,7 +316,7 @@ DM_UE_HOST_LIB	developer	Diagnostics			text			both
 DM_UE_MALLOC	internal	Game			text			both						Launcher-managed from the profile's ue_malloc rows.
 DM_UE_MODULES	developer	Diagnostics			text			both						
 DM_UE_SHADERS	developer	Diagnostics			text			both						
-DM_UE_TEXTURE_POOL	internal	Memory			text			both						Mac or iOS only
+DM_UE_TEXTURE_POOL	developer	Memory			text			both						
 DM_UID	internal	Game			text			both						set by Play together
 DM_USER	developer	Game			text			both						
 DM_USERS	developer	Game			text			both						
@@ -653,8 +652,15 @@ DM_WINDOW	internal	Graphics			text			both						Mac or iOS only
 DM_WINDOW_SIZE	developer	Graphics			text			both						
 DM_XBOX_LABELS	developer	Input			text			both						
 DM_ZBIC_LIB	developer	Diagnostics			text			both						
+NXHOST_VK_SELFTEST	developer	Diagnostics			text			both						
 NXIMPORT_THREADS	developer	Performance			text			both						
+NXIMPORT_TMPDIR	developer	Packing			text			both						
+NXPACK_PYHOME	developer	Packing			text			both						
+NXPACK_YIELD_CPUS	developer	Packing			text			both						
+NX_AES_PORTABLE	internal	Diagnostics			text			both						test harness
 NX_DEBUG	developer	Diagnostics			text			both						
+NX_EXIT_RECORD	internal	Diagnostics			text			both						set by the launcher
+NX_SHA_PORTABLE	internal	Diagnostics			text			both						test harness
 PN_AMIIBO	developer	Game			text			both						
 PN_AUDIO_FOLLOW	developer	Audio			text			both						
 PN_BUILD_ID	developer	Diagnostics			text			both						
