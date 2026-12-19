@@ -467,6 +467,20 @@ def header(g):
         if len(r) != 1 or not re.fullmatch(r'[0-9a-f]{16}', r[0]): sys.exit(f'{g.id}: subgroup_one_lane takes one shader key of 16 lowercase hex digits: {r}')
         sol.append(f'0x{r[0]}ull')
     if len(sol) > 16: sys.exit(f'{g.id}: subgroup_one_lane: at most 16 keys')
+    # Pixel shader inputs interpolated at the centroid on Turnip in single-sample passes (vka_pso.c pstate_fill, vka_shader.c centroid_input): key, location per row
+    cin = []
+    for r in g.values('centroid_input'):
+        if len(r) != 2 or not re.fullmatch(r'[0-9a-f]{16}', r[0]) or not re.fullmatch(r'[0-9]|[1-2][0-9]|3[01]', r[1]):
+            sys.exit(f'{g.id}: centroid_input takes a pixel shader key of 16 lowercase hex digits and an input location 0 to 31: {r}')
+        if any(c == f'0x{r[0]}ull' for c in cin[::2]): sys.exit(f'{g.id}: centroid_input: one row per shader key: {r[0]}')
+        cin += [f'0x{r[0]}ull', r[1]]
+    if len(cin) > 16: sys.exit(f'{g.id}: centroid_input: at most 8 rows')
+    # Pixel shaders after whose draws Turnip ends a render pass with a D16 depth target and no colour target (vka_draw.c d16_pass_end): one key per row
+    dpe = []
+    for r in g.values('d16_pass_end'):
+        if len(r) != 1 or not re.fullmatch(r'[0-9a-f]{16}', r[0]): sys.exit(f'{g.id}: d16_pass_end takes one pixel shader key of 16 lowercase hex digits: {r}')
+        dpe.append(f'0x{r[0]}ull')
+    if len(dpe) > 8 or len(dpe) != len(set(dpe)): sys.exit(f'{g.id}: d16_pass_end: at most 8 keys, each once')
     asp = g.get('address_space', '0')   # the NPDM's address space type (META +0xc bits 1-3: 1 = 36-bit, 3 = 39-bit): 39 gives the alias region the Switch's 64 GB (engine/host/guest_layout.h)
     if asp not in ('0', '36', '39'): sys.exit(f'{g.id}: address_space must be 36 or 39 (the NPDM\'s address space type): {asp}')
     if g.values('device_api'):   # retired: the NVN API version nvnDeviceGetInteger reports follows the game's SDK for every game (nvn_device.c nvn_api)
@@ -550,6 +564,8 @@ def header(g):
 
          '#define DM_GAME_FPS_STEPS {' + (', '.join(fst) or '{"", 0, 0, 0, 0, {0}}') + '}', f'#define DM_GAME_NFPS_STEPS {len(fst)}',
          f'#define DM_GAME_DRS_CTL {{{", ".join(drs) or "{\"\", 0, 0, 0, 0}"}}}', f'#define DM_GAME_NDRS_CTL {len(drs)}',
+         '#define DM_GAME_CENTROID_INPUT {' + (', '.join(cin) or '0') + '}', f'#define DM_GAME_NCENTROID_INPUT {len(cin)}',   # key, location pairs: two words a row
+         '#define DM_GAME_D16_PASS_END {' + (', '.join(dpe) or '0') + '}', f'#define DM_GAME_ND16_PASS_END {len(dpe)}',
          '']
     return '\n'.join(L)
 

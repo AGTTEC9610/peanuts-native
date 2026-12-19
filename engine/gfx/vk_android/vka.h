@@ -571,11 +571,11 @@ int vka_tex_img_samp_rec(int tid, int sid, VkCommandBuffer cb, uint8_t dim, uint
 #include "vka_shlib.h"
 #include "vka_bind.h"
 #include "vka_memu.h"
-#define VKA_MOD_TERRAIN_NORMAL 5       // PR #164: runtime-only single-sample variant; never stored in the shader library or prewarm keys
+#define VKA_MOD_CENTROID_INPUT 5       // runtime-only variant: the uint-mixed module with the profile's centroid_input location made Centroid; never stored in the shader library or prewarm keys
 typedef struct vka_shader {
     uint64_t key; const dmsh_vk_entry *e; const dmsh_vk_bind *b;
     const vka_shlib *lib;               // the library the entry is in (its header's translator answers; its other modules)
-    VkShaderModule mods[VKA_MOD_TERRAIN_NORMAL + 1]; // library and runtime variants; the base is made when the shader is made
+    VkShaderModule mods[VKA_MOD_CENTROID_INPUT + 1]; // library and runtime variants; the base is made when the shader is made
     struct vka_vinmod *vin;             // vertex modules with integer-fed inputs retyped, by masks (vka_shader_vin_module)
     struct vka_vinmod *fout;            // pixel modules with float outputs retyped for integer targets, by masks (vka_shader_fout_module)
     vka_span c1; VkDeviceSize c1_len;   // the c1 bytes in static memory (none when c1_len is 0)
@@ -628,6 +628,7 @@ int vka_shader_memu_key(uint64_t key);      // key is no library entry but a tas
 uint32_t *vka_shader_memu_words(vka_shader *s, size_t *nb, char *err, size_t errn);   // a task / mesh shader's words for its compute form (vka_memu.c), malloc'd
 vka_shader *vka_shader_by_key(uint64_t key);   // the game library's shader of key (the library loaded first if needed); NULL = not there or refused
 VkShaderModule vka_shader_module(vka_shader *s, int variant);
+int vka_shader_centroid_loc(uint64_t key);   // the profile's centroid_input location of this pixel shader, -1 for none
 vka_shader *vka_shader_remap(vka_shader *s, uint64_t map);   // a pixel shader with its inputs moved / made constant for another mesh module (vka_spv_input_remap), NULL = refused
 void vka_shader_pfb_hook(void);               // vka_dev.c, once the device's functions are loaded: modules made from then on report their pool reads (vka_tex_pfb_flags)
 void vka_shader_addr64_hook(int has_int64);    // vka_dev.c, before vka_shader_pfb_hook: modules with address-only 64-bit integers made without them (DM_VK_I64_ADDR_LOWER)

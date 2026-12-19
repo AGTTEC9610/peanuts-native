@@ -59,7 +59,9 @@ const char *profile_rt_load(const char *path) {
     if (g_profile.nmod > DM_PROFILE_MODULES_CAP || g_profile.ndisplay_versions > DM_PROFILE_DISPLAY_VERSIONS_CAP ||
         g_profile.nwindow_fn > DM_PROFILE_WINDOW_FN_CAP || g_profile.nsubgroup_one_lane > DM_PROFILE_SUBGROUP_ONE_LANE_CAP ||
         g_profile.nmesh_vegetation_cut > DM_PROFILE_MESH_VEGETATION_CUT_CAP || g_profile.nmesh_prepass_cut > DM_PROFILE_MESH_PREPASS_CUT_CAP ||
-        g_profile.nfps_steps > DM_PROFILE_FPS_STEPS_CAP || g_profile.ndrs_ctl > DM_PROFILE_DRS_CTL_CAP)
+        g_profile.nfps_steps > DM_PROFILE_FPS_STEPS_CAP || g_profile.ndrs_ctl > DM_PROFILE_DRS_CTL_CAP ||
+        g_profile.ncentroid_input > sizeof g_profile.centroid_input / sizeof g_profile.centroid_input[0] ||
+        g_profile.nd16_pass_end > sizeof g_profile.d16_pass_end / sizeof g_profile.d16_pass_end[0])
         return "profile: a table row count is past this host's fixed capacity (corrupt or hostile profile.bin)";
     // Inside the rows: the list and dereference counts index fixed arrays, and offsets/sizes stay far below 2^63 so loader.c's and hle_fpslock.c's
     // "offset + size > module size" checks cannot wrap (a module is well under 4 GiB)

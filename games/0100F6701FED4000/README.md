@@ -31,3 +31,4 @@ This is early field control, not a compatibility claim: manual save/load, combat
 
 - **Qualcomm system driver (Adreno 740):** on the 0.1.8 runtime the device is lost (a submission returns -4) about 14 s after start, at frame 421 to 427, before the title screen, in 2 of 2 runs (cold and warm pipeline cache). Both runs log `compute pipeline a8c332caff006556: -13; its dispatches are skipped` first. On an earlier tree it was lost after the opening cinematic. Field gameplay is not reached on that driver. Use Turnip.
 - Water patch draws (tessellation) are not implemented; see `readiness.tsv`.
+- On Turnip the profile's `d16_pass_end` row ends the D16 shadow pass after pixel `e356305a9fe7e4de`, the shadow-cache stitch key of Trails in the Sky 1st Chapter that this game's shader map also holds, as the shared code did for that key before. Whether this game needs it was not checked.

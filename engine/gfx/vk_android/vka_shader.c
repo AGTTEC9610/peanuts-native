@@ -717,15 +717,25 @@ static uint32_t *lib_words(const vka_shlib *L, const dmsh_vk_entry *e, const dms
     }
     return w;
 }
-// Turnip/A740 intermittently interpolates the Trails SC terrain normal sideways across 16-pixel squares. // (PR #164)
-// In a single-sample pass centroid still uses the pixel's only covered sample. Keep the output at the same location untouched.
-static int terrain_normal_centroid(uint32_t **words, size_t *bytes) {
+int vka_shader_centroid_loc(uint64_t key) {
+#ifdef DM_RUNTIME_PROFILE   // the generic host reads the profile's own rows instead of a static const initialized from the macro
+    const uint64_t *rows = g_profile.centroid_input;
+#else
+    static const uint64_t rows[] = DM_GAME_CENTROID_INPUT;
+#endif
+    for (int i = 0; i + 1 < (int)DM_GAME_NCENTROID_INPUT; i += 2) if (rows[i] == key) return (int)rows[i + 1];
+    return -1;
+}
+// The profile's centroid_input: Turnip on the Adreno 740 interpolated one game's terrain normal sideways across 16-pixel squares (PR #164).
+// In a single-sample pass the centroid is the pixel's only sample, its centre, so the result is the same wherever the driver interpolates right.
+// The input variable at loc takes Centroid; the output at the same location stays as it is.
+static int centroid_input(uint32_t **words, size_t *bytes, uint32_t loc) {
     enum { Decorate = 71, Location = 30, Centroid = 16, Variable = 59, Input = 1, Function = 54 };
     uint32_t *w = *words, ids[2]; size_t at[2], count = 0, nw = *bytes / 4;
     for (size_t i = 5; i < nw;) {
         unsigned len = w[i] >> 16, op = w[i] & 0xffff;
         if (!len || len > nw - i || op == Function) break;
-        if (op == Decorate && len == 4 && w[i+2] == Location && w[i+3] == 1) {
+        if (op == Decorate && len == 4 && w[i+2] == Location && w[i+3] == loc) {
             if (count == 2) return 0;
             ids[count] = w[i+1]; at[count++] = i;
         }
@@ -745,8 +755,8 @@ static int terrain_normal_centroid(uint32_t **words, size_t *bytes) {
 static VkShaderModule spv_module(const vka_shlib *L, const dmsh_vk_entry *e, const dmsh_vk_module *m, uint64_t key, const char **why, char *err, size_t errn, uint8_t *fcomp, int variant) {
     size_t nb = 0; uint32_t *w = lib_words(L, e, m, &nb, err, errn);
     if (!w) { *why = err; return VK_NULL_HANDLE; }
-    if (variant == VKA_MOD_TERRAIN_NORMAL && !terrain_normal_centroid(&w, &nb)) { // (PR #164)
-        free(w); *why = "terrain normal centroid variant could not be made"; return VK_NULL_HANDLE;
+    if (variant == VKA_MOD_CENTROID_INPUT && !centroid_input(&w, &nb, (uint32_t)vka_shader_centroid_loc(key))) {
+        free(w); *why = "the centroid_input variant could not be made (no input at that location)"; return VK_NULL_HANDLE;
     }
     if (fcomp && vka_spv_fout_comps(w, nb / 4, fcomp)) memset(fcomp, 0xf, 8);   // a pixel shader's output components (the colour write mask: vka_draw.c)
     prep_words(e, key, &w, &nb);
@@ -806,17 +816,17 @@ vka_shader *vka_shader_remap(vka_shader *s, uint64_t map) {
     return v;
 }
 VkShaderModule vka_shader_module(vka_shader *s, int variant) {
-    if (variant < 0 || variant > VKA_MOD_TERRAIN_NORMAL) return VK_NULL_HANDLE; // (PR #164)
+    if (variant < 0 || variant > VKA_MOD_CENTROID_INPUT) return VK_NULL_HANDLE;
     if (s->mods[variant]) return s->mods[variant];
-    const dmsh_vk_module *m = vka_shlib_module(s->lib, s->e, variant == VKA_MOD_TERRAIN_NORMAL ? DMSH_VK_MOD_UINT_MIXED : variant); // (PR #164)
+    const dmsh_vk_module *m = vka_shlib_module(s->lib, s->e, variant == VKA_MOD_CENTROID_INPUT ? DMSH_VK_MOD_UINT_MIXED : variant);
     if (!m) return VK_NULL_HANDLE;
     const char *why = NULL; char err[256];
-    VkShaderModule mod = spv_module(s->lib, s->e, m, s->key, &why, err, sizeof err, NULL, variant); // (PR #164)
+    VkShaderModule mod = spv_module(s->lib, s->e, m, s->key, &why, err, sizeof err, NULL, variant);
     if (!mod) { static _Atomic int n; if (atomic_fetch_add(&n, 1) < 8) VRED("shader %016llx variant %d: %s", (unsigned long long)s->key, variant, why); return VK_NULL_HANDLE; }
     pthread_mutex_lock(&g_mu);
     if (s->mods[variant]) { pthread_mutex_unlock(&g_mu); vk.vkDestroyShaderModule(V.dev, mod, NULL); return s->mods[variant]; }
     s->mods[variant] = mod;
-    if (variant == VKA_MOD_TERRAIN_NORMAL) VLOG("single-sample terrain normal: centroid input on %s", V.props.deviceName); // (PR #164)
+    if (variant == VKA_MOD_CENTROID_INPUT) VLOG("pixel shader %016llx: input at location %d interpolated at the centroid (profile centroid_input)", (unsigned long long)s->key, vka_shader_centroid_loc(s->key));
     pthread_mutex_unlock(&g_mu);
     return mod;
 }

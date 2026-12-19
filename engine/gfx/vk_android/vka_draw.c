@@ -2958,6 +2958,17 @@ void vka_draw(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_scissor *sc
     draw_body(d, rt, has_rt, sc, has_sc, dw, di);
     g_pt_tot += cntvct() - t0; g_pt_n++; g_prof = g_prof_all;
 }
+// The profile's d16_pass_end keys: Turnip can corrupt D16 tiles when such a draw (a shadow-cache stitch) and the depth-tested draws after it
+// share a pass, so the pass ends after it (PR #164, #221)
+static int d16_pass_end(uint64_t key) {
+#ifdef DM_RUNTIME_PROFILE   // the generic host reads the profile's own key list instead of a static const initialized from the macro
+    const uint64_t *keys = g_profile.d16_pass_end;
+#else
+    static const uint64_t keys[] = DM_GAME_D16_PASS_END;
+#endif
+    for (int i = 0; i < (int)DM_GAME_ND16_PASS_END; i++) if (keys[i] == key) return 1;
+    return 0;
+}
 // Lower vegetation detail removes only the profile's reviewed mesh draws.
 static int vegetation_cut(const vka_dstate *d, vka_shader *const *sh) {
     if (!DM_GAME_NMESH_VEGETATION_CUT || VKA_ENV("DM_VK_VEGETATION", 1) || d->tf_on) return 0;
@@ -3841,10 +3852,7 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
     if (icand && !istart && !RUN.open) { if (inst_snap(&g_ia, p, i_ib, i_io, i_it, di, d)) g_ia.mark = vka_enc_total(); } else g_ia.valid = 0;   // a run may start from this draw
     PT(8);
     if (vka_nan_on() >= 2 && vka_nan_split(R.cim, R.nci)) vka_rp_end();   // DM_VK_NANSCAN=2: a scan inside the game's pass
-    // both Sky chapters use the same shadow-depth stitch under different keys.
-    // Turnip can corrupt D16 tiles when the stitch and the depth-tested casters share a pass.
-    if (sh[1] && V.driver_id == VK_DRIVER_ID_MESA_TURNIP && R.df == VK_FORMAT_D16_UNORM && !R.nci &&
-        (sh[1]->key == UINT64_C(0xeb824d256484ca7f) || sh[1]->key == UINT64_C(0xe356305a9fe7e4de))) vka_rp_end();
+    if (DM_GAME_ND16_PASS_END && sh[1] && V.driver_id == VK_DRIVER_ID_MESA_TURNIP && R.df == VK_FORMAT_D16_UNORM && !R.nci && d16_pass_end(sh[1]->key)) vka_rp_end();
 }
 
 int dm_sdk_ounce(void);

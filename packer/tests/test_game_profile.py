@@ -240,5 +240,35 @@ class UeMalloc(unittest.TestCase):   # ue_malloc <main build> <layout> <object> 
             self.assertIn(': ue_malloc takes <registered main build, once>', out, rows)
 
 
+class ShaderKeyLists(unittest.TestCase):   # centroid_input <pixel shader key> <location> (vka_shader.c), d16_pass_end <pixel shader key> (vka_draw.c)
+    K, K2 = '8094803e3085cb63', 'eb824d256484ca7f'
+
+    def text(self, rows):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, ID).mkdir()
+            (Path(d, ID) / 'game.tsv').write_text(TSV + rows)
+            subprocess.run([sys.executable, str(GAME), 'header', ID, str(Path(d, ID) / 'game.h')], env={**os.environ, 'DM_GAMES_DIR': d}, check=True)
+            return (Path(d, ID) / 'game.h').read_text()
+
+    def test_rows(self):
+        plain = self.text('')
+        self.assertIn('#define DM_GAME_CENTROID_INPUT {0}\n#define DM_GAME_NCENTROID_INPUT 0\n', plain)
+        self.assertIn('#define DM_GAME_D16_PASS_END {0}\n#define DM_GAME_ND16_PASS_END 0\n', plain)
+        out = self.text(f'centroid_input\t{self.K}\t1\ncentroid_input\t{self.K2}\t31\nd16_pass_end\t{self.K2}\n')
+        self.assertIn(f'#define DM_GAME_CENTROID_INPUT {{0x{self.K}ull, 1, 0x{self.K2}ull, 31}}\n#define DM_GAME_NCENTROID_INPUT 4\n', out)
+        self.assertIn(f'#define DM_GAME_D16_PASS_END {{0x{self.K2}ull}}\n#define DM_GAME_ND16_PASS_END 1\n', out)
+
+    def test_rejected_rows(self):
+        for rows, msg in ((f'centroid_input\t{self.K}\n', 'centroid_input takes'), (f'centroid_input\t{self.K}\t32\n', 'centroid_input takes'),
+                          (f'centroid_input\t{self.K.upper()}\t1\n', 'centroid_input takes'), (f'centroid_input\t{self.K}\t01\n', 'centroid_input takes'),
+                          (f'centroid_input\t{self.K}\t1\ncentroid_input\t{self.K}\t2\n', 'centroid_input: one row per shader key'),
+                          (f'd16_pass_end\t{self.K}\t1\n', 'd16_pass_end takes'), (f'd16_pass_end\t{self.K[:15]}\n', 'd16_pass_end takes'),
+                          (f'd16_pass_end\t{self.K}\nd16_pass_end\t{self.K}\n', 'd16_pass_end: at most 8 keys, each once'),
+                          (''.join(f'd16_pass_end\t{i:016x}\n' for i in range(1, 10)), 'd16_pass_end: at most 8 keys')):
+            rc, out = header(rows)
+            self.assertNotEqual(rc, 0, rows)
+            self.assertIn(msg, out, rows)
+
+
 if __name__ == '__main__':
     unittest.main()

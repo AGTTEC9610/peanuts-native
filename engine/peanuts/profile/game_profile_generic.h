@@ -6,12 +6,12 @@
 // anything else runs (nxhost_main, nxreplay's main, and the Oodle worker's entry - profile_rt_load()). No per-title text or binary data is compiled in:
 // this header is the same bytes for every title.
 //
-// Eight macros are deliberately left undefined here: DM_GAME_MODULES, DM_GAME_DISPLAY_VERSIONS, DM_GAME_WINDOW_FN, DM_GAME_SUBGROUP_ONE_LANE,
-// DM_GAME_MESH_VEGETATION_CUT, DM_GAME_MESH_PREPASS_CUT, DM_GAME_FPS_STEPS, DM_GAME_DRS_CTL. Each of those is used upstream only as
+// Ten macros are deliberately left undefined here: DM_GAME_MODULES, DM_GAME_DISPLAY_VERSIONS, DM_GAME_WINDOW_FN, DM_GAME_SUBGROUP_ONE_LANE,
+// DM_GAME_MESH_VEGETATION_CUT, DM_GAME_MESH_PREPASS_CUT, DM_GAME_FPS_STEPS, DM_GAME_DRS_CTL, DM_GAME_CENTROID_INPUT, DM_GAME_D16_PASS_END. Each of those is used upstream only as
 // a `static const T x[] = DM_GAME_FOO;` brace initializer, which must be a compile-time constant - there is no way to make it read runtime data through
 // the macro itself. Their call sites are edited directly (search for "PEANUTS: runtime profile" in engine/host and engine/gfx) to read g_profile's fixed-
 // capacity array and count fields instead, behind #ifdef DM_RUNTIME_PROFILE, so the Mac/iOS Makefile build (which never defines DM_RUNTIME_PROFILE)
-// takes the untouched `#else` branch with today's compiled-in macro. If this header is in use and one of those eight macros is still referenced
+// takes the untouched `#else` branch with today's compiled-in macro. If this header is in use and one of those ten macros is still referenced
 // unconverted somewhere, the build fails with "undeclared" at that line - that failure is intentional: it is the build guard for a missed site.
 //
 // The scalar #define block below is GENERATED from SCALAR/LAYOUT in gen_runtime_profile.py (`gen_runtime_profile.py c-regions --write`; tests/
@@ -87,6 +87,8 @@
 #define DM_GAME_DEPTH_MODE ((int)g_profile.depth_mode)   // game.tsv depth_mode: 0 not set, 1 gl (near = -w), 2 zero (near = 0) (vka_pso.c pcl_open, the first launch's shader parts)
 #define DM_GAME_MEM_FILEBACK (g_profile.mem_fileback)   // game.tsv mem_fileback on (vka_mem.c fb_kinds)
 #define DM_GAME_POOL_GIVEBACK_ASYNC (g_profile.pool_giveback_async)   // game.tsv pool_giveback async (vka_mem.c giveback_async)
+#define DM_GAME_NCENTROID_INPUT (g_profile.ncentroid_input)   // game.tsv centroid_input rows times two: the words of centroid_input (vka_shader.c vka_shader_centroid_loc)
+#define DM_GAME_ND16_PASS_END (g_profile.nd16_pass_end)   // game.tsv d16_pass_end rows (vka_draw.c d16_pass_end)
 // END GENERATED: scalar-defines
 
 // Presence macros (gen_runtime_profile.py PRESENCE): none today. A call site that tests one with #ifdef reads g_profile.has_x at run time under
