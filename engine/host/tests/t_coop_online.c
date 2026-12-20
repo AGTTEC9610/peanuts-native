@@ -715,6 +715,27 @@ int main(int argc, char **argv) {
         CHECK(okx && rget(&R.data_fwd) >= fwd + 10, "relay UDP back: the datagrams take it again");
         coop_vnet_close(SX, fx);
     }
+    {   // a room everyone can join, as the lobby lists it with its host's X25519 key: a station checks the key, so whoever else has the code
+        // (the relay's operator, someone on the path) cannot answer as the host
+        R_(H); const char *hk = strstr(room, "\nhost_key=");
+        char key[65] = "", wrong[65] = "";
+        if (hk) { memcpy(key, hk + 10, 64); key[64] = 0; }
+        CHECK(hk && strspn(key, "0123456789abcdef") == 64, "the host's lines carry its key (64 hex digits)");
+        memcpy(wrong, key, sizeof wrong); wrong[0] = wrong[0] == '0' ? '1' : '0';
+        static char info[1600], spec[2048];
+        assert(online_netinfo(H, info, sizeof info) == 1536);
+        coop_node *SP = mk("auto:47776", "88888888888888880000000000000008", 1, NULL, 1, COOP_ACCESS_CODE);
+        snprintf(spec, sizeof spec, "%s\t127.0.0.1:%d\t%s\t%s\n", ROOM_CODE, RELAY_PORT, info, wrong);
+        CHECK(online_rooms(SP, spec) == 1, "a room with a key the station takes");
+        CHECK(join(SP, "Pia") != 0 && st(SP).auth_fail > 0 && coop_ldn_state(SP) != COOP_LS_STATION_CONNECTED, "another key than the listed one: not joined");
+        snprintf(spec, sizeof spec, "%s\t127.0.0.1:%d\t%s\tnot-a-key\n", ROOM_CODE, RELAY_PORT, info);
+        CHECK(online_rooms(SP, spec) == 0, "a key that is not 64 hex digits: the line left out");
+        coop_ldn_finalize(SP); coop_destroy(SP);
+        coop_node *SK = mk("auto:47777", "99999999999999990000000000000009", 1, NULL, 1, COOP_ACCESS_CODE);
+        snprintf(spec, sizeof spec, "%s\t127.0.0.1:%d\t%s\t%s\n", ROOM_CODE, RELAY_PORT, info, key);
+        CHECK(online_rooms(SK, spec) == 1 && join(SK, "Kit") == 0, "the listed key: joined");
+        coop_ldn_disconnect(SK); coop_ldn_finalize(SK); coop_destroy(SK);
+    }
     coop_online_set(H, COOP_ACCESS_CODE, 0);
     CHECK(coop_online_set(H, 3, 0) == -2 && coop_online_set(H, 0, 2) == -2 && coop_online_set(NULL, 0, 0) == -1, "bad values refused");
 

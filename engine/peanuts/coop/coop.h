@@ -93,7 +93,9 @@ int coop_block_set(coop_node *n, const uint8_t (*uids)[16], int count);
 // the NetworkInfo (checked as a host's would be), a scan lists the room without a link and Connect dials the relay; without it (a code typed
 // in), the room is dialled while the game looks, as a LAN host is. The set replaces the last one, count 0 forgets them; a room the station is in
 // stays until it leaves. Returns how many are kept (at most 8), -1 without a node, -2 without internet play
-typedef struct coop_room { char code[COOP_ROOM_LEN + 1]; uint32_t relay_ip; uint16_t relay_port; const uint8_t *info; } coop_room;
+// host_key (32 bytes, or NULL): the host's X25519 public key as the lobby lists it for a room everyone can join; the station then refuses a host that
+// answers with another key (someone who knows the code but is not the host)
+typedef struct coop_room { char code[COOP_ROOM_LEN + 1]; uint32_t relay_ip; uint16_t relay_port; const uint8_t *info, *host_key; } coop_room;
 int coop_rooms_set(coop_node *n, const coop_room *rooms, int count);
 // The Uid DM_UID names when DM_COOP is set: 1 and out filled, else 0 (the host keeps its constant).
 int coop_env_uid(uint8_t out[16]);

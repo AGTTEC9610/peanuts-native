@@ -222,21 +222,28 @@ static bucket *fail_ip(coop_node *n, uint32_t ip) {
     n->fail_ip[k].ip = ip; memset(&n->fail_ip[k].b, 0, sizeof n->fail_ip[k].b);   // the address unseen the longest makes room
     return &n->fail_ip[k].b;
 }
-// The host's X25519 key pair for a link's handshake: one pair for up to DH_KEY_MS, made at the first HELLO after that. A HELLO then costs a
-// copy, not an X25519 of a few milliseconds, before its proof, so a stranger's HELLOs cannot take the host's time (relay-paired links skip
-// the per-address limits). The exchange itself runs only after a proven code (cauth_link_keys), and each link's shared secret still differs:
-// its station's key is new for every link. -1 without a good random source
-#define DH_KEY_MS 60000
-static int host_dh(coop_node *n, conn *c) {
-    int64_t now = cplat_now_ms();
-    if (!n->dh_at || now - n->dh_at >= DH_KEY_MS) {
-        cplat_random(n->dh_sk, CAUTH_DH);
-        if (cplat_random_weak()) { cwipe(n->dh_sk, sizeof n->dh_sk); n->dh_at = 0; return -1; }
-        cx25519_base(n->dh_pub, n->dh_sk); n->dh_at = now;
+// The host's X25519 key pair for a link's handshake: one pair for the process (a game start), made when first needed. A HELLO then costs a copy,
+// not an X25519 of a few milliseconds, before its proof, so a stranger's HELLOs cannot take the host's time (relay-paired links skip the per-address
+// limits). It stays for the whole start because the lobby lists its public key with a room everyone can join (the app reads it from the room's
+// lines, host_key=), and a station that took the room from the lobby accepts only that key: a node made again by the game (Finalize, Initialize)
+// keeps it. The exchange itself runs only after a proven code (cauth_link_keys), and each link's shared secret still differs: its station's key is
+// new for every link. 0, or -1 without a good random source
+static cmutex host_key_mu = CMUTEX_INIT;
+static uint8_t host_sk[CAUTH_DH], host_pub[CAUTH_DH]; static int host_key_set;
+static int host_key(uint8_t sk[CAUTH_DH], uint8_t pub[CAUTH_DH]) {
+    cplat_lock(&host_key_mu);
+    if (!host_key_set) {
+        cplat_random(host_sk, CAUTH_DH);
+        if (!cplat_random_weak()) { cx25519_base(host_pub, host_sk); host_key_set = 1; } else cwipe(host_sk, sizeof host_sk);
     }
-    memcpy(c->dh_sk, n->dh_sk, CAUTH_DH); memcpy(c->dh_mine, n->dh_pub, CAUTH_DH);
-    return 0;
+    int ok = host_key_set;
+    if (ok && sk) memcpy(sk, host_sk, CAUTH_DH);
+    if (ok && pub) memcpy(pub, host_pub, CAUTH_DH);
+    cplat_unlock(&host_key_mu);
+    return ok ? 0 : -1;
 }
+static int host_dh(coop_node *n, conn *c) { (void)n; return host_key(c->dh_sk, c->dh_mine); }
+int cmp_host_key(coop_node *n, uint8_t pub[CAUTH_DH]) { return n->cfg.auth && !host_key(NULL, pub); }
 static int auth_allowed(coop_node *n, conn *c) {   // may this link try the room code now?
     int64_t now = cplat_now_ms();
     // per address only: one budget for every link would let anyone who reaches the host refuse every handshake, resumes too; 80 random bits need none
@@ -686,7 +693,6 @@ int cmp_host_open(coop_node *n) {
 void cmp_host_close(coop_node *n) {
     if (!n->hosting) return;
     n->hosting = 0; n->disc.adv_want = 0;
-    cwipe(n->dh_sk, sizeof n->dh_sk); n->dh_at = 0;   // the host's X25519 key goes with its room, not at the next HELLO
     if (n->rc.state != CONN_FREE && !n->rc.closing) { n->rc.closing = 1; coop_logf(n, "mp: the relay room closes"); }   // the relay forgets the room
     n->rc_open = 0;
     zap(n, n->lsock); zap(n, n->husock);
@@ -771,6 +777,12 @@ static void station_frame(coop_node *n, peer *p, int type, const uint8_t *b, siz
     conn *c = &p->c; int idx = (int)(p - n->pr); int64_t now = cplat_now_ms(); char t[96];
     if (c->state == CONN_HELLO && c->proto == MP_PROTO_INET && !c->keyed && type == M_AUTH_CHAL) {   // prove the room code
         if (len < MP_CHAL_LEN || get32(b) != MP_MAGIC || get16(b + 4) != MP_PROTO_INET) { bad_input(n, c, "host", "a bad room-code challenge"); return; }
+        if (p->has_pin && !cct_eq(p->pin, b + 6 + CAUTH_NONCE, CAUTH_DH)) {   // not the key the lobby lists for this room: not its host, whoever has the code
+            n->auth_fail++; p->fails++; p->dead_until = now + AUTH_RETRY_MS; c->closing = 2;
+            peer_say(n, p, 12, "mp: host %s %s", "is not the host the room list names (another key): not joined (dialled again in 30 s)");
+            if (cmp_up(n) == p) station_give_up(n, "the host is not the one the room list names");
+            return;
+        }
         memcpy(c->nh, b + 6, CAUTH_NONCE); memcpy(c->dh_peer, b + 6 + CAUTH_NONCE, CAUTH_DH);
         uint8_t pr[32]; cauth_proof(p->k_auth, 0, c->ns, c->nh, c->dh_mine, c->dh_peer, c->hello, 17, pr);
         cmp_send_frame(n, c, M_AUTH_PROOF, pr, 32);
@@ -1614,7 +1626,6 @@ void cmp_stop(coop_node *n) {
     cplat_close(n->x_rsock); n->x_rsock = CSOCK_BAD;   // relay UDP extension
     n->io_on = 0; n->hosting = 0; n->bound_port = n->udp_port = 0; n->udp_ok = 0; n->token = 0; n->upi = -1;
     cwipe(n->rtok, sizeof n->rtok); n->has_rtok = 0; n->lost_since = 0;
-    cwipe(n->dh_sk, sizeof n->dh_sk); n->dh_at = 0;   // the host's X25519 key
     cnode_unlock(n);
 }
 
@@ -1641,6 +1652,7 @@ int coop_rooms_set(coop_node *n, const coop_room *rooms, int count) {
         }
         snprintf(p->name, sizeof p->name, "online room %d", i + 1);   // logs: never the code
         if ((int)(p - n->pr) == n->upi) { keep[p - n->pr] = 1; k++; continue; }   // the room this station is in keeps what it had
+        if (r->host_key) { memcpy(p->pin, r->host_key, CAUTH_DH); p->has_pin = 1; }   // a key once listed stays for this peer: never dropped by a later list
         p->listed = 0;
         if (r->info) {
             uint8_t *info = n->scratch; char why[96];

@@ -27,6 +27,7 @@ __attribute__((visibility("default"))) int nxhost_peanuts_local_end(void);
 //   code=<16 symbols>                 host, internet play: its room code (the start's DM_COOP_ROOM)
 //   access=lan|code|public            host: who can join (DM_COOP_ACCESS, then nxhost_peanuts_online)
 //   relay=off|down|up                 host: its room at the relay (off: no relay, no internet play, no room, or access lan); relay_ms=<ms> its RTT there
+//   host_key=<64 hex>                 host, internet play: its X25519 public key for this start, which the lobby lists with a room everyone can join
 //   closed=1                          both: the game takes no joins (its accept policy)
 //   link=<ms>\t<loss>\t<route>\t<lost ms>   station, joined: its link to the host; ms -1 until measured, loss per mille over the last 256 datagrams,
 //                                     route lan|relay|direct, lost ms 0 while up, else how long it has been down (given up at 10 s: phase=left)

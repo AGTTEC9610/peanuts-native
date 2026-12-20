@@ -73,8 +73,9 @@ static int b64_dec(const char *in, size_t n, uint8_t *out, size_t want) {   // e
 // senders only from its member table", and the station sends its first datagram as soon as Connect returns). An app that polls the room would let that
 // ACCEPT go before the game knows the new node, and the module would log "the game read the NetworkInfo" for a read the game never made
 typedef struct {
-    int ls, reason, self, have, browse, auth, access, relay, relay_ms, lost_ms;
+    int ls, reason, self, have, browse, auth, access, relay, relay_ms, lost_ms, has_key;
     char code[COOP_ROOM_LEN + 1];
+    uint8_t key[CAUTH_DH];
     uint8_t info[LDN_NETINFO];
     clink_stat st[LDN_NODES];
 } room_snap;
@@ -85,6 +86,7 @@ static void snap(coop_node *n, room_snap *s) {
     if (s->have) memcpy(s->info, n->info, LDN_NETINFO);
     s->auth = n->cfg.auth; s->access = n->access; s->relay = cmp_relay_state(n); s->relay_ms = n->rc_open ? n->rc_rtt : -1;
     snprintf(s->code, sizeof s->code, "%s", n->cfg.auth && n->cfg.role == COOP_ROLE_AUTO ? n->cfg.room : "");
+    s->has_key = s->code[0] && cmp_host_key(n, s->key);
     s->lost_ms = n->lost_since ? (int)(cplat_now_ms() - n->lost_since) : 0;
     cmp_node_stats(n, s->st);
     cnode_unlock(n);
@@ -117,6 +119,11 @@ static size_t local_room(coop_node *n, char *out, size_t cap) {
         snprintf(line, sizeof line, "access=%s", s.access == COOP_ACCESS_PUBLIC ? "public" : s.access == COOP_ACCESS_CODE ? "code" : "lan"); at = add_line(out, cap, at, line);
         snprintf(line, sizeof line, "relay=%s", s.relay == 2 ? "up" : s.relay == 1 ? "down" : "off"); at = add_line(out, cap, at, line);
         if (s.relay == 2 && s.relay_ms >= 0) { snprintf(line, sizeof line, "relay_ms=%d", s.relay_ms); at = add_line(out, cap, at, line); }
+        if (s.has_key) {
+            int o = snprintf(line, sizeof line, "host_key=");
+            for (int i = 0; i < CAUTH_DH; i++) o += snprintf(line + o, sizeof line - (size_t)o, "%02x", s.key[i]);
+            at = add_line(out, cap, at, line);
+        }
     }
     if (s.have && s.info[0x50 + 0x12] == 1) at = add_line(out, cap, at, "closed=1");   // StationAcceptPolicy 1: the game takes no joins
     if (station && s.have && s.self > 0 && s.self < LDN_NODES && s.st[s.self].has) {
@@ -213,10 +220,12 @@ static int online_block(coop_node *n, const char *spec) {
     return r;
 }
 
-// "<code>\t<relay a.b.c.d:port>\t<NetworkInfo base64, may be empty>" lines into coop_rooms_set; a line that does not fit is left out
+static int hex_val(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
+// "<code>\t<relay a.b.c.d:port>\t<NetworkInfo base64, may be empty>[\t<host key, 64 hex>]" lines into coop_rooms_set; a line that does not fit is left out
 static int online_rooms(coop_node *n, const char *spec) {
     if (!n) return -1;
     static uint8_t infos[ROOMS_MAX][LDN_NETINFO];   // 9 KiB, not on a JNI thread's stack; the lock keeps two calls apart
+    static uint8_t keys[ROOMS_MAX][CAUTH_DH];
     static cmutex mu = CMUTEX_INIT;
     cplat_lock(&mu);
     coop_room rooms[ROOMS_MAX]; int k = 0;
@@ -228,12 +237,20 @@ static int online_rooms(coop_node *n, const char *spec) {
             memcpy(cbuf, p, (size_t)(t1 - p)); cbuf[t1 - p] = 0;
             size_t rl = (size_t)(t2 - t1 - 1), il = len - (size_t)(t2 + 1 - p);
             if (il && p[len - 1] == '\r') il--;
-            int ok = coop_room_normalize(cbuf, r->code) && rl < sizeof rbuf;
+            const char *t3 = memchr(t2 + 1, '\t', il);   // the host's key, after the NetworkInfo
+            size_t kl = t3 ? il - (size_t)(t3 + 1 - (t2 + 1)) : 0;
+            if (t3) il = (size_t)(t3 - (t2 + 1));
+            int ok = coop_room_normalize(cbuf, r->code) && rl < sizeof rbuf && (!t3 || kl == 2 * CAUTH_DH);
+            for (size_t j = 0; ok && t3 && j < 2 * CAUTH_DH; j += 2) {
+                int hi = hex_val(t3[1 + j]), lo = hex_val(t3[2 + j]);
+                if (hi < 0 || lo < 0) ok = 0; else keys[k][j / 2] = (uint8_t)(hi << 4 | lo);
+            }
             if (ok) { memcpy(rbuf, t1 + 1, rl); rbuf[rl] = 0; }
             ok = ok && sscanf(rbuf, "%3u.%3u.%3u.%3u:%5u%n", &a, &b, &c, &d, &port, &end) == 5 && !rbuf[end] && a < 256 && b < 256 && c < 256 && d < 256 && port && port < 65536;
             if (ok) {
                 r->relay_ip = a << 24 | b << 16 | c << 8 | d; r->relay_port = (uint16_t)port;
                 r->info = il && !b64_dec(t2 + 1, il, infos[k], LDN_NETINFO) ? infos[k] : NULL;   // a NetworkInfo that does not decode: dialled to find out
+                r->host_key = t3 ? keys[k] : NULL;
                 k++;
             }
             memset(cbuf, 0, sizeof cbuf);

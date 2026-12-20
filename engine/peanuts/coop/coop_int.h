@@ -225,6 +225,9 @@ typedef struct peer {
     // the room code this station has for the host (a LAN host's beacon, an online room, DM_COOP_ROOM for join): protocol 4 with its keys, else 2
     char room[COOP_ROOM_LEN + 1]; uint8_t k_auth[32], room_id[16];
     int via_relay;                    // this dial goes to the relay (an online room, or a LAN room's resume tried through the relay)
+    // an online room the lobby listed with its host's X25519 public key (coop_room.host_key): the AUTH_CHAL must carry exactly that key, so
+    // nobody who only has the code (the relay's operator, someone on the path) can stand in for the host of a room everyone can join
+    uint8_t pin[CAUTH_DH]; int has_pin;
 } peer;
 
 // DNS-SD (coop_disc.c). The I/O thread starts and stops the backend as adv_want / browse_want say; found hosts land in e[] under the node's dlk
@@ -287,9 +290,8 @@ struct coop_node {
     uint8_t scratch[DG_OFF + MP_DG_HDR + COOP_DGRAM_MAX + CAUTH_TAG];   // packet assembly under the lock: game threads' stacks can be small
     // internet play (cfg.auth): protocol 4 besides the LAN's 2, per link; the node's own room code's keys (hosting)
     uint8_t k_auth[32], room_id[16];
-    // the host's X25519 key pair for the links' handshakes, made again after DH_KEY_MS (coop_mpnet.c host_dh): a HELLO then costs no X25519
-    // before its proof (the exchange itself waits for a proven code), and each link's secret still differs, as its station's key is new
-    uint8_t dh_sk[CAUTH_DH], dh_pub[CAUTH_DH]; int64_t dh_at;
+    // the host's X25519 key pair for the links' handshakes is the process's own (coop_mpnet.c host_key): one for the whole game start, so the
+    // lobby can list it for a room everyone can join and a station can check it (peer pin)
     struct { uint32_t ip; bucket b; } fail_ip[16];   // and per address (links through the relay all come from it: only the first limit)
     uint64_t auth_ok, auth_fail, bad_tag, replays, resumes, resume_fails;
     int64_t log_auth_at, log_roam_at, log_visit_at;
@@ -381,6 +383,7 @@ peer *cmp_up(coop_node *n);                   // station: the joined peer, or NU
 typedef struct { int has, ms, loss; const char *route; int64_t joined_s; int has_uid; uint8_t uid[16]; int64_t lost_ms; } clink_stat;
 void cmp_node_stats(coop_node *n, clink_stat st[LDN_NODES]);
 int cmp_relay_state(coop_node *n);            // host: 0 off (no relay, no internet play, access LAN), 1 down (wanted, not open), 2 up
+int cmp_host_key(coop_node *n, uint8_t pub[CAUTH_DH]);   // host with internet play: 1 and its X25519 public key (made now if need be), else 0
 
 // coop_disc.c
 void cdisc_init(coop_node *n);                // at create
