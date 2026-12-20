@@ -527,10 +527,33 @@ public final class PnkFeedClient {
                     int baseline = o.optInt("engine_baseline", 0);
                     int tierLevel = tierLevelOf(o.optString("tier", "unsigned"));
                     String action = o.optString("action", "");
+                    boolean preservedBlock = "incompatible_epoch".equals(action)
+                            || "requires_newer_app".equals(action)
+                            || "downgrade_blocked".equals(action);
+                    if (!preservedBlock && inst != null) {
+                        String instSha = inst.archiveSha256 == null ? "" : inst.archiveSha256.trim();
+                        boolean bothHashes = !sha256.isEmpty() && !instSha.isEmpty();
+                        boolean matchesInstalled = bothHashes
+                                ? sha256.equalsIgnoreCase(instSha)
+                                : (!version.isEmpty() && version.equals(inst.version));
+                        if (matchesInstalled) {
+                            action = "up_to_date";
+                        } else if ("install".equals(action)) {
+                            boolean olderBaseline = baseline < inst.engineBaseline;
+                            boolean olderVersion = baseline == inst.engineBaseline
+                                    && !version.isEmpty()
+                                    && inst.version != null
+                                    && !inst.version.isEmpty()
+                                    && compareAppVersions(version, inst.version) < 0;
+                            action = (olderBaseline || olderVersion) ? "downgrade_blocked" : "update";
+                        }
+                    }
                     String instVer = inst != null ? inst.version : optNullable(o, "installed_version");
                     boolean isInstalled = inst != null || instVer != null;
                     boolean appTooOld = minApp != null && compareAppVersions(appVersion, minApp) < 0;
-                    boolean compatible = !appTooOld && !"incompatible_epoch".equals(action);
+                    boolean compatible = !appTooOld
+                            && !"incompatible_epoch".equals(action)
+                            && !"requires_newer_app".equals(action);
                     UpdateImpact impact = resolveImpact(
                             action,
                             extra != null ? optNullable(extra, "impact") : null,

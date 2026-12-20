@@ -340,9 +340,10 @@ public final class PnkFeedClientJvmTest {
                 + "]}";
 
         File cacheDir = root.resolve("feed-cache").toFile();
+        String oldAlphaSha = sha256Hex("old-alpha-pnk".getBytes(StandardCharsets.UTF_8));
         PnkStore.InstalledKit instAlpha = new PnkStore.InstalledKit(
                 tidOk, "peanuts/alpha", "Alpha", "1.1.0", "official", 0, "verified", 3,
-                "playable", null, 100L, goodSha, goodSha);
+                "playable", null, 100L, oldAlphaSha, oldAlphaSha);
         PnkStore.InstalledKit instFixes = new PnkStore.InstalledKit(
                 "FIXES", "peanuts/fixes", "Fixes", "1.0.0", "official", 0, "verified", 3,
                 "playable", null, 50L, goodSha, goodSha);
@@ -610,6 +611,116 @@ public final class PnkFeedClientJvmTest {
                 "mods/ preserved");
         check("USER_KEY=1\n".equals(Files.readString(userEnv.toPath(), StandardCharsets.UTF_8)),
                 "env.txt preserved");
+
+        // 11. parseSnapshot reconciles cached eval actions against live installed kits.
+        String recTid = "0100FFFF00006000";
+        String recOldSha = sha256Hex("rec-old".getBytes(StandardCharsets.UTF_8));
+        String recNewSha = sha256Hex("rec-new".getBytes(StandardCharsets.UTF_8));
+        String recFeed = "{\"version\":2,\"feed_serial\":12,\"channel\":\"stable\",\"generated_at\":\"2026-12-20T16:00:00Z\",\"kits\":["
+                + "{\"title_id\":\"" + recTid + "\",\"kit_id\":\"peanuts/rec\",\"name\":\"Rec\",\"kit_version\":\"1.2.0\","
+                + "\"tier\":\"official\",\"engine_baseline\":3,\"core_api\":1,\"sha256\":\"" + recNewSha + "\","
+                + "\"download_url\":\"https://example.com/rec.pnk\",\"min_app_version\":\"0.2.3\",\"impact\":\"content\"}]}";
+        String recEvalUpdate = "{\"ok\":true,\"signature_verified\":true,\"channel\":\"stable\",\"generated_at\":\"2026-12-20T16:00:00Z\",\"entries\":["
+                + "{\"title_id\":\"" + recTid + "\",\"name\":\"Rec\",\"kit_version\":\"1.2.0\",\"tier\":\"official\","
+                + "\"engine_baseline\":3,\"core_api\":1,\"sha256\":\"" + recNewSha + "\","
+                + "\"download_url\":\"https://example.com/rec.pnk\",\"min_app_version\":\"0.2.3\",\"action\":\"update\",\"installed_version\":\"1.1.0\"}]}";
+        String recEvalInstall = "{\"ok\":true,\"signature_verified\":true,\"channel\":\"stable\",\"generated_at\":\"2026-12-20T16:00:00Z\",\"entries\":["
+                + "{\"title_id\":\"" + recTid + "\",\"name\":\"Rec\",\"kit_version\":\"1.2.0\",\"tier\":\"official\","
+                + "\"engine_baseline\":3,\"core_api\":1,\"sha256\":\"" + recNewSha + "\","
+                + "\"download_url\":\"https://example.com/rec.pnk\",\"min_app_version\":\"0.2.3\",\"action\":\"install\"}]}";
+
+        // 11a. Stale "update" with missing local hash falls back to matching version.
+        PnkStore.InstalledKit recMatchVerNoHash = new PnkStore.InstalledKit(
+                recTid, "peanuts/rec", "Rec", "1.2.0", "official", 0, "verified", 3,
+                "playable", null, 200L, null, recOldSha);
+        PnkFeedClient.FeedSnapshot recSnap1 = PnkFeedClient.parseSnapshot(
+                recFeed, recEvalUpdate, Collections.singletonList(recMatchVerNoHash), "0.2.3", 1L, null);
+        check(recSnap1.entries.size() == 1 && !recSnap1.entries.get(0).hasUpdate
+                && recSnap1.entries.get(0).impact == PnkFeedClient.UpdateImpact.NONE,
+                "matching version with missing hash clears stale update");
+
+        // 11b. Stale "update" with matching sha256 clears hasUpdate and impact.
+        PnkStore.InstalledKit recMatchSha = new PnkStore.InstalledKit(
+                recTid, "peanuts/rec", "Rec", "1.1.0", "official", 0, "verified", 3,
+                "playable", null, 200L, recNewSha.toUpperCase(Locale.ROOT), recOldSha);
+        PnkFeedClient.FeedSnapshot recSnap2 = PnkFeedClient.parseSnapshot(
+                recFeed, recEvalUpdate, Collections.singletonList(recMatchSha), "0.2.3", 1L, null);
+        check(recSnap2.entries.size() == 1 && !recSnap2.entries.get(0).hasUpdate
+                && recSnap2.entries.get(0).impact == PnkFeedClient.UpdateImpact.NONE,
+                "matching sha256 clears stale update");
+
+        // 11c. Repack with same version and different non-empty sha256 remains an update.
+        PnkStore.InstalledKit recRepack = new PnkStore.InstalledKit(
+                recTid, "peanuts/rec", "Rec", "1.2.0", "official", 0, "verified", 3,
+                "playable", null, 200L, recOldSha, recOldSha);
+        PnkFeedClient.FeedSnapshot recSnapRepack = PnkFeedClient.parseSnapshot(
+                recFeed, recEvalUpdate, Collections.singletonList(recRepack), "0.2.3", 1L, null);
+        check(recSnapRepack.entries.size() == 1 && recSnapRepack.entries.get(0).hasUpdate
+                && recSnapRepack.entries.get(0).impact == PnkFeedClient.UpdateImpact.REBUILD_CONTENT,
+                "repack with same version and different sha256 stays update");
+
+        // 11d. Stale "install" with matching version and missing hash clears hasUpdate and impact.
+        PnkFeedClient.FeedSnapshot recSnap3 = PnkFeedClient.parseSnapshot(
+                recFeed, recEvalInstall, Collections.singletonList(recMatchVerNoHash), "0.2.3", 1L, null);
+        check(recSnap3.entries.size() == 1 && !recSnap3.entries.get(0).hasUpdate
+                && recSnap3.entries.get(0).impact == PnkFeedClient.UpdateImpact.NONE,
+                "matching version clears stale install");
+
+        // 11e. Stale "install" with older installed version reconciles to "update" (hasUpdate == true).
+        PnkStore.InstalledKit recOlder = new PnkStore.InstalledKit(
+                recTid, "peanuts/rec", "Rec", "1.0.0", "official", 0, "verified", 3,
+                "playable", null, 200L, recOldSha, recOldSha);
+        PnkFeedClient.FeedSnapshot recSnap4 = PnkFeedClient.parseSnapshot(
+                recFeed, recEvalInstall, Collections.singletonList(recOlder), "0.2.3", 1L, null);
+        check(recSnap4.entries.size() == 1 && recSnap4.entries.get(0).hasUpdate
+                && recSnap4.entries.get(0).impact == PnkFeedClient.UpdateImpact.REBUILD_CONTENT,
+                "older installed kit with stale install reconciles to update");
+
+        // 11f. incompatible_epoch stays blocked even when installed hash/version match.
+        String recEvalEpoch = recEvalUpdate.replace("\"action\":\"update\"", "\"action\":\"incompatible_epoch\"");
+        PnkFeedClient.FeedSnapshot recSnapEpoch = PnkFeedClient.parseSnapshot(
+                recFeed, recEvalEpoch, Collections.singletonList(recMatchSha), "0.2.3", 1L, null);
+        check(recSnapEpoch.entries.size() == 1 && !recSnapEpoch.entries.get(0).compatible
+                && !recSnapEpoch.entries.get(0).hasUpdate
+                && recSnapEpoch.entries.get(0).impact == PnkFeedClient.UpdateImpact.NEEDS_NEWER_APP,
+                "incompatible_epoch stays blocked when installed matches");
+
+        // 11g. Stale "install" with newer installed version is downgrade_blocked.
+        PnkStore.InstalledKit recNewerVer = new PnkStore.InstalledKit(
+                recTid, "peanuts/rec", "Rec", "1.3.0", "official", 0, "verified", 3,
+                "playable", null, 200L, recOldSha, recOldSha);
+        PnkFeedClient.FeedSnapshot recSnapDownVer = PnkFeedClient.parseSnapshot(
+                recFeed, recEvalInstall, Collections.singletonList(recNewerVer), "0.2.3", 1L, null);
+        check(recSnapDownVer.entries.size() == 1 && !recSnapDownVer.entries.get(0).hasUpdate
+                && recSnapDownVer.entries.get(0).impact == PnkFeedClient.UpdateImpact.NONE,
+                "stale install with newer installed version blocked as downgrade");
+
+        // 11h. Stale "install" with higher installed engineBaseline is downgrade_blocked.
+        PnkStore.InstalledKit recHigherBase = new PnkStore.InstalledKit(
+                recTid, "peanuts/rec", "Rec", "1.0.0", "official", 0, "verified", 4,
+                "playable", null, 200L, recOldSha, recOldSha);
+        PnkFeedClient.FeedSnapshot recSnapDownBase = PnkFeedClient.parseSnapshot(
+                recFeed, recEvalInstall, Collections.singletonList(recHigherBase), "0.2.3", 1L, null);
+        check(recSnapDownBase.entries.size() == 1 && !recSnapDownBase.entries.get(0).hasUpdate
+                && recSnapDownBase.entries.get(0).impact == PnkFeedClient.UpdateImpact.NONE,
+                "stale install with higher installed engineBaseline blocked as downgrade");
+
+        // 11i. Explicit downgrade_blocked stays blocked.
+        String recEvalDown = recEvalUpdate.replace("\"action\":\"update\"", "\"action\":\"downgrade_blocked\"");
+        PnkFeedClient.FeedSnapshot recSnapExplicitDown = PnkFeedClient.parseSnapshot(
+                recFeed, recEvalDown, Collections.singletonList(recOlder), "0.2.3", 1L, null);
+        check(recSnapExplicitDown.entries.size() == 1 && !recSnapExplicitDown.entries.get(0).hasUpdate
+                && recSnapExplicitDown.entries.get(0).impact == PnkFeedClient.UpdateImpact.NONE,
+                "explicit downgrade_blocked stays blocked");
+
+        // 11j. Explicit requires_newer_app stays incompatible / NEEDS_NEWER_APP.
+        String recEvalNewerApp = recEvalUpdate.replace("\"action\":\"update\"", "\"action\":\"requires_newer_app\"");
+        PnkFeedClient.FeedSnapshot recSnapNewerApp = PnkFeedClient.parseSnapshot(
+                recFeed, recEvalNewerApp, Collections.singletonList(recOlder), "0.2.3", 1L, null);
+        check(recSnapNewerApp.entries.size() == 1 && !recSnapNewerApp.entries.get(0).compatible
+                && !recSnapNewerApp.entries.get(0).hasUpdate
+                && recSnapNewerApp.entries.get(0).impact == PnkFeedClient.UpdateImpact.NEEDS_NEWER_APP,
+                "requires_newer_app stays NEEDS_NEWER_APP");
 
         System.out.println("ok");
     }
