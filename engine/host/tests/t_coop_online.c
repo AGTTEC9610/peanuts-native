@@ -210,7 +210,7 @@ static void stats_and_scrubber(void) {
     CHECK(!pn_local_code_at("0123456789abcdef", "0123456789abcdef"), "lower case hex is no code");
     CHECK(!pn_local_code_at("7KQ2M9XD4TBAWP3", "7KQ2M9XD4TBAWP3"), "15 symbols are none");
     CHECK(!pn_local_code_at("7KQ2M9XD4TBAWP3RX", "7KQ2M9XD4TBAWP3RX"), "17 are none");
-    CHECK(!pn_local_code_at("x7KQ2M9XD4TBAWP3R", "x7KQ2M9XD4TBAWP3R" + 1), "after a letter: none");
+    { static const char after[] = "x7KQ2M9XD4TBAWP3R"; CHECK(!pn_local_code_at(after, after + 1), "after a letter: none"); }   // one string: the start and the place in it
     CHECK(!pn_local_code_at("7KQ2-M9XD4TBAWP3R", "7KQ2-M9XD4TBAWP3R"), "groups half way: none");
     CHECK(!pn_local_code_at("7KQ2M9XD4TBAWP3I", "7KQ2M9XD4TBAWP3I"), "I is not in the alphabet");
 }
