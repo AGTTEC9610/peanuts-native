@@ -285,6 +285,7 @@ static int pc_write_atomic(const char *path, const char *tmp, const void *data, 
     FILE *f = data ? fopen(tmp, "wb") : NULL;
     if (f) {
         int ok = fwrite(data, 1, len, f) == len;
+        if (ok && (fflush(f) || fsync(fileno(f)))) ok = 0;   // the data on disk before the rename makes it the cache: a power loss must not leave an empty or torn file
         if (fclose(f)) ok = 0;
         if (ok && !rename(tmp, path)) return 1;
     }

@@ -137,6 +137,23 @@ run: $(B)/t_motion $(B)/t_hid $(B)/t_touch $(B)/t_gesture $(B)/t_sf $(B)/t_vorbi
 	$(B)/t_android_gbar
 	$(B)/t_android_memu
 	$(B)/t_android_memuahead
+# tests that were built as prerequisites of run but never ran
+	$(B)/t_android_depth_resolve
+	$(B)/t_android_fgpace
+	$(B)/t_android_glattr
+	$(B)/t_android_holes
+	$(B)/t_android_imglife
+	$(B)/t_android_panel
+	$(B)/t_android_pend_race
+	$(B)/t_android_placediag
+	$(B)/t_android_psosync
+	$(B)/t_android_resscale
+	$(B)/t_android_tbuf
+	$(B)/t_android_tf
+	$(B)/t_android_warmnote
+	$(B)/t_android_zonly
+	$(B)/t_audio_feed
+	$(B)/t_movie_vui
 # Tests with no build today (NO_HOST_BUILD), on any machine: since #2355 removed the Mac host, engine/host/plat/plat.h stops every build that is not Android arm64,
 # and these were built natively on the Mac. On this PC they need more than the as-if-Android flags (PN_ASIF): Darwin headers (mach/, mach-o/, malloc/, dispatch/,
 # sys/clonefile.h), AudioToolbox or VideoToolbox, or arm64 instructions in the host's inline assembly (plat.h's mrs, the big-stack trampolines) that an x86 compiler
