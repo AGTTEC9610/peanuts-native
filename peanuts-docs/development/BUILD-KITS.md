@@ -210,7 +210,7 @@ At a translator change:
    carries no manifest.
 2. **Once it is on `dev`, the maintainer or each game's owner** (one of the named authors in its kit notes who has the game) builds its library with `dev`'s tools on a
    computer (`scripts/pack_android.py`, or `scripts/peanuts_build.py`). `vk_android_build.py --publish-delta <its v-<V> folder> [<an older v-<V>
-   folder>]` writes `games/<title ID>/vk_delta.tsv`; an older library named adds its `from` row, Prepare's estimate of what its update translates.
+   folder>] [--package=<the split's package folder>]` writes `games/<title ID>/vk_delta.tsv`; an older library named adds its `from` row, Prepare's estimate of what its update translates. A profile with a selected set (`shader_seen.tsv`) and no `pso_pairs.tsv` of its own needs `--package`: the set's paired pixel shaders come from the split's pairs, as in the build.
    Commit it, then [the next version](#the-versions) with `kits.py next --only <title ID>`: one pull request with the game's folder and notes alone.
 3. **The release** builds every kit from its tree, so a game whose manifest is of the release's translator gets the shorter shader update from the first
    day. `kits.py verify` names the manifests that are not. A manifest made on `dev` is of `dev`'s translator: when `dev` changes it again before the
