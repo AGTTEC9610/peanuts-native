@@ -22,8 +22,9 @@ import java.nio.file.Files;
  * The app's `.pnk` trust: bundled root keys in `assets/pnk-trust/root_keys.toml` and root-signed
  * `delegations.toml` / `revocations.toml` (bundled or cached from remote refresh), handed to the native
  * verifier before kits or feeds are checked.
- * Rollback: highest accepted serials and timestamp are persisted in `SharedPreferences("pnk_trust")`,
- * and older documents are refused. Failures are never latched permanently so a later call can retry.
+ * Rollback: highest accepted `serial` values for `delegations.toml` and `revocations.toml` (along with
+ * the last update timestamp for diagnostics) are persisted in `SharedPreferences("pnk_trust")`, and older
+ * documents are refused. Failures are never latched permanently so a later call can retry.
  */
 public final class PnkTrust {
     static final String DIR = "pnk-trust/";
@@ -98,12 +99,40 @@ public final class PnkTrust {
                 err);
     }
 
+    /** Pluggable trust verifier backend for JVM unit testing. */
+    interface Verifier {
+        void load() throws UnsatisfiedLinkError;
+        String setTrust(byte[] rootKeys, byte[] delegations, byte[] revocations, long minDel, long minRev);
+    }
+
+    private static final Verifier NATIVE_VERIFIER = new Verifier() {
+        @Override public void load() throws UnsatisfiedLinkError { PnkNative.load(); }
+        @Override public String setTrust(byte[] r, byte[] d, byte[] v, long minD, long minV) {
+            return PnkNative.setTrust(r, d, v, minD, minV);
+        }
+    };
+
     /**
      * Validates and atomically installs remotely fetched `delegations.toml` and/or `revocations.toml`.
-     * Enforces strict serial and timestamp anti-rollback. Returns `null` on success, or an error message
-     * on refusal while leaving the existing active trust state and cache intact.
+     * Enforces strict `serial` anti-rollback (since trust TOML documents carry monotonic serial numbers).
+     * Returns `null` on success, or an error message on refusal while leaving the existing active trust
+     * state and cache files intact.
      */
     public static synchronized String applyRemote(Context c, byte[] delegationsToml, byte[] revocationsToml) {
+        return applyRemote(
+                c,
+                delegationsToml,
+                revocationsToml,
+                asset(c, "root_keys.toml"),
+                NATIVE_VERIFIER);
+    }
+
+    static synchronized String applyRemote(
+            Context c,
+            byte[] delegationsToml,
+            byte[] revocationsToml,
+            byte[] rootKeys,
+            Verifier verifier) {
         if (delegationsToml == null && revocationsToml == null) {
             return null;
         }
@@ -114,7 +143,7 @@ public final class PnkTrust {
             return fail(c, "Remote revocations.toml exceeds 4 MiB limit.");
         }
         try {
-            PnkNative.load();
+            verifier.load();
         } catch (UnsatisfiedLinkError e) {
             return fail(c, "Native trust verifier is unavailable: " + e.getMessage());
         }
@@ -125,25 +154,27 @@ public final class PnkTrust {
         long prevUpdatedMs = Math.max(0L, p.getLong(KEY_LAST_UPDATED_MS, 0L));
         long nowMs = Math.max(System.currentTimeMillis(), prevUpdatedMs);
 
-        byte[] rootKeys = asset(c, "root_keys.toml");
         if (rootKeys == null || rootKeys.length == 0) {
             return fail(c, "Bundled root_keys.toml is missing.");
         }
 
+        byte[] prevCachedDel = readCached(c, "delegations.toml");
+        byte[] prevCachedRev = readCached(c, "revocations.toml");
         byte[] candDelegations = delegationsToml != null
                 ? delegationsToml
-                : firstPresent(readCached(c, "delegations.toml"), asset(c, "delegations.toml"));
+                : firstPresent(prevCachedDel, asset(c, "delegations.toml"));
         byte[] candRevocations = revocationsToml != null
                 ? revocationsToml
-                : firstPresent(readCached(c, "revocations.toml"), asset(c, "revocations.toml"));
+                : firstPresent(prevCachedRev, asset(c, "revocations.toml"));
 
-        // Ensure strict serial anti-rollback before native invocation as well.
-        String json = PnkNative.setTrust(
+        String json = verifier.setTrust(
                 rootKeys,
                 candDelegations,
                 candRevocations,
                 prevDelegations,
                 prevRevocations);
+        boolean wroteDel = false;
+        boolean wroteRev = false;
         try {
             JSONObject o = new JSONObject(json);
             if (!o.optBoolean("ok", false)) {
@@ -154,15 +185,14 @@ public final class PnkTrust {
             if (newDel < prevDelegations || newRev < prevRevocations) {
                 return fail(c, "Remote trust serial rollback refused.");
             }
-            if (nowMs < prevUpdatedMs) {
-                return fail(c, "Remote trust timestamp rollback refused.");
-            }
 
             if (delegationsToml != null) {
                 PnkFeed.writeAtomic(cacheFile(c, "delegations.toml"), delegationsToml, "pnk-del-");
+                wroteDel = true;
             }
             if (revocationsToml != null) {
                 PnkFeed.writeAtomic(cacheFile(c, "revocations.toml"), revocationsToml, "pnk-rev-");
+                wroteRev = true;
             }
 
             String rootId = firstRootKeyId(o);
@@ -174,13 +204,44 @@ public final class PnkTrust {
             if (!rootId.isEmpty()) {
                 ed.putString(KEY_ROOT_KEY_ID, rootId);
             }
-            ed.commit();
+            if (!ed.commit()) {
+                throw new IOException("Failed to persist trust preferences.");
+            }
             done = true;
             lastError = null;
             return null;
         } catch (Exception e) {
+            // Roll back any cache file written during this failed attempt and restore previous native trust.
+            if (wroteDel) restoreCached(c, "delegations.toml", prevCachedDel);
+            if (wroteRev) restoreCached(c, "revocations.toml", prevCachedRev);
+            try {
+                verifier.setTrust(
+                        rootKeys,
+                        firstPresent(prevCachedDel, asset(c, "delegations.toml")),
+                        firstPresent(prevCachedRev, asset(c, "revocations.toml")),
+                        prevDelegations,
+                        prevRevocations);
+            } catch (RuntimeException ignored) {
+            }
             return fail(c, "Failed to apply remote trust update: " + e.getMessage());
         }
+    }
+
+    private static void restoreCached(Context c, String name, byte[] previous) {
+        File f = cacheFile(c, name);
+        try {
+            if (previous != null) {
+                PnkFeed.writeAtomic(f, previous, "pnk-restore-");
+            } else {
+                Files.deleteIfExists(f.toPath());
+            }
+        } catch (IOException ignored) {
+        }
+    }
+
+    static synchronized void resetForTest() {
+        done = false;
+        lastError = null;
     }
 
     private static boolean recordNativeResult(

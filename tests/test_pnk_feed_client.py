@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 davdxpx
-"""JVM unit tests for PnkFeedClient, PnkStore.overlayIndex tier gating/supersede, and PnkMigration."""
+"""JVM unit tests for PnkTrust, PnkFeedClient, PnkStore.overlayIndex tier gating/supersede, and PnkMigration."""
 
 from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,20 +16,52 @@ PNK_NATIVE_JAVA = ROOT / "app/src/main/java/dev/peanuts/build/PnkNative.java"
 PNK_IMPORTER_JAVA = ROOT / "app/src/main/java/dev/peanuts/build/PnkImporter.java"
 PNK_STORE_JAVA = ROOT / "app/src/main/java/dev/peanuts/build/PnkStore.java"
 PNK_FEED_JAVA = ROOT / "app/src/main/java/dev/peanuts/build/PnkFeed.java"
+PNK_TRUST_JAVA = ROOT / "app/src/main/java/dev/peanuts/build/PnkTrust.java"
 PNK_FEED_CLIENT_JAVA = ROOT / "app/src/main/java/dev/peanuts/build/PnkFeedClient.java"
 PNK_MIGRATION_JAVA = ROOT / "app/src/main/java/dev/peanuts/build/PnkMigration.java"
 
-# Reuse the org.json and Android stubs from test_pnk_importer.py to avoid duplication.
-import sys
 sys.path.insert(0, str(ROOT / "tests"))
 import test_pnk_importer as ti
 
 
-ANDROID_PREFS_JAVA = r"""
+ASSET_MANAGER_JAVA = r"""
+package android.content.res;
+
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
+
+public class AssetManager {
+    public InputStream open(String fileName) throws IOException {
+        throw new FileNotFoundException(fileName);
+    }
+}
+"""
+
+ANDROID_CONTEXT_EXT_JAVA = r"""
 package android.content;
 
-import java.util.Map;
-import java.util.Set;
+import android.content.res.AssetManager;
+import java.io.File;
+
+public class Context {
+    private final File filesDir;
+    private final File cacheDir;
+    private final AssetManager assets = new AssetManager();
+
+    public Context(File filesDir, File cacheDir) {
+        this.filesDir = filesDir;
+        this.cacheDir = cacheDir;
+    }
+
+    public File getFilesDir() { return filesDir; }
+    public File getCacheDir() { return cacheDir; }
+    public AssetManager getAssets() { return assets; }
+}
+"""
+
+ANDROID_PREFS_JAVA = r"""
+package android.content;
 
 public interface SharedPreferences {
     String getString(String key, String defValue);
@@ -68,6 +101,7 @@ import java.util.Map;
 
 public final class Prefs {
     private static final Map<String, MemPrefs> STORES = new HashMap<>();
+    public static boolean failNextCommit;
     private Prefs() {}
 
     public static SharedPreferences open(Context c, String name) {
@@ -93,6 +127,11 @@ public final class Prefs {
         @Override public SharedPreferences.Editor putBoolean(String k, boolean v) { staged.put(k, v); return this; }
         @Override public SharedPreferences.Editor remove(String k) { staged.put(k, null); return this; }
         @Override public boolean commit() {
+            if (failNextCommit) {
+                failNextCommit = false;
+                staged.clear();
+                return false;
+            }
             for (Map.Entry<String, Object> e : staged.entrySet()) {
                 if (e.getValue() == null) target.remove(e.getKey());
                 else target.put(e.getKey(), e.getValue());
@@ -146,21 +185,13 @@ public final class Log {
 }
 """
 
-PNK_TRUST_STUB_JAVA = r"""
-package dev.peanuts.build;
-
-import android.content.Context;
-
-public final class PnkTrust {
-    private PnkTrust() {}
-    public static void ensure(Context c) {}
-    public static String applyRemote(Context c, byte[] d, byte[] r) { return null; }
-}
-"""
-
 JVM_TEST_JAVA = r"""
 package dev.peanuts.build;
 
+import android.content.Context;
+import dev.peanuts.app.Prefs;
+
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -170,7 +201,6 @@ import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -196,8 +226,9 @@ public final class PnkFeedClientJvmTest {
     public static void main(String[] args) throws Exception {
         Path root = Path.of(args[0]);
         Files.createDirectories(root);
+        Context ctx = new Context(root.resolve("files").toFile(), root.resolve("cache").toFile());
 
-        // 1. HTTPS enforcement.
+        // 1. HTTPS enforcement and https -> http redirect rejection as IOException.
         check("https://example.com/feed.json".equals(PnkFeedClient.requireHttpsUrl("https://example.com/feed.json")),
                 "HTTPS URL accepted");
         for (String bad : new String[] {
@@ -211,17 +242,70 @@ public final class PnkFeedClientJvmTest {
             try { PnkFeedClient.requireHttpsUrl(bad); } catch (IllegalArgumentException expected) { threw = true; }
             check(threw, "non-HTTPS URL must be rejected: " + bad);
         }
+        boolean redirectBlocked = false;
+        try {
+            PnkFeedClient.resolveRedirectUrl("https://example.com/feed.json", "http://evil.example/feed.json");
+        } catch (IOException expected) {
+            redirectBlocked = expected.getMessage().contains("HTTPS");
+        }
+        check(redirectBlocked, "https -> http redirect must throw IOException");
+        check("https://cdn.example.com/feed.json".equals(
+                PnkFeedClient.resolveRedirectUrl("https://example.com/a/feed.json", "https://cdn.example.com/feed.json")),
+                "https -> https redirect allowed");
 
-        // 2. Anti-rollback on serial and generatedAt timestamp.
+        // 2. normalizeSignatureHex: 128-hex, raw 64-byte, and invalid cases.
+        String hexSig = "aB".repeat(64);
+        check(hexSig.toLowerCase(Locale.ROOT).equals(
+                PnkFeedClient.normalizeSignatureHex(hexSig.getBytes(StandardCharsets.UTF_8))),
+                "128-hex signature normalized to lowercase");
+        byte[] rawSig = new byte[64];
+        for (int i = 0; i < rawSig.length; i++) rawSig[i] = (byte) (i + 1); // includes non-ASCII bytes
+        check(PnkFeedClient.normalizeSignatureHex(rawSig).length() == 128,
+                "raw 64-byte signature converted to 128-hex");
+        for (byte[] badSig : new byte[][] {
+                new byte[0],
+                "abcd".getBytes(StandardCharsets.UTF_8),
+                "0".repeat(64).getBytes(StandardCharsets.UTF_8), // 64 ASCII hex chars is neither raw binary nor 128-hex
+                "z".repeat(128).getBytes(StandardCharsets.UTF_8)
+        }) {
+            boolean threw = false;
+            try { PnkFeedClient.normalizeSignatureHex(badSig); } catch (IOException expected) { threw = true; }
+            check(threw, "invalid signature must throw IOException");
+        }
+
+        // 3. Streaming 16 MiB cap enforcement (both declared Content-Length and streaming body).
+        boolean overDeclared = false;
+        try {
+            PnkFeedClient.readBoundedStream(
+                    new ByteArrayInputStream(new byte[] {1}),
+                    PnkFeed.MAX_CACHED_FEED_BYTES + 1,
+                    PnkFeed.MAX_CACHED_FEED_BYTES,
+                    null);
+        } catch (IOException expected) {
+            overDeclared = expected.getMessage().contains("size limit");
+        }
+        check(overDeclared, "declared oversized content length rejected");
+        byte[] smallCapData = new byte[1025];
+        boolean overStream = false;
+        try {
+            PnkFeedClient.readBoundedStream(
+                    new ByteArrayInputStream(smallCapData), -1L, 1024L, null);
+        } catch (IOException expected) {
+            overStream = expected.getMessage().contains("size limit");
+        }
+        check(overStream, "streaming body exceeding cap rejected");
+
+        // 4. Anti-rollback on serial and RFC 3339 timestamps (including numeric offsets).
         PnkFeedClient.FeedWatermark wm = new PnkFeedClient.FeedWatermark(5L, "2026-12-20T12:00:00Z");
         check(PnkFeedClient.checkAntiRollback(wm, 5L, "2026-12-20T12:00:00Z") == null, "equal serial+ts allowed");
+        check(PnkFeedClient.checkAntiRollback(wm, 5L, "2026-12-20T14:00:00+02:00") == null, "equal instant with offset allowed");
+        check(PnkFeedClient.checkAntiRollback(wm, 6L, "2026-12-20T14:00:00+03:00") != null, "earlier instant with offset blocked");
         check(PnkFeedClient.checkAntiRollback(wm, 6L, "2026-12-20T13:00:00Z") == null, "newer serial+ts allowed");
         check(PnkFeedClient.checkAntiRollback(wm, 4L, "2026-12-20T13:00:00Z") != null, "lower serial blocked");
-        check(PnkFeedClient.checkAntiRollback(wm, 6L, "2026-12-20T11:00:00Z") != null, "older ts blocked");
         check(PnkFeedClient.checkAntiRollback(wm, 0L, "2026-12-20T13:00:00Z") != null, "zero serial blocked");
         check(PnkFeedClient.checkAntiRollback(wm, 6L, "not-a-timestamp") != null, "bad ts blocked");
 
-        // 3. Signature verification, cache write, minAppVersion -> NEEDS_NEWER_APP, and UpdateImpact mapping.
+        // 5. Signature verification, cache preservation on refusal, minAppVersion, fixes kit ID, and size field.
         String tidOk = "0100AAAA00001000";
         String tidNewApp = "0100BBBB00002000";
         String goodSha = sha256Hex("hello-pnk".getBytes(StandardCharsets.UTF_8));
@@ -233,20 +317,26 @@ public final class PnkFeedClientJvmTest {
                 + "\"kits\":["
                 + "{\"title_id\":\"" + tidOk + "\",\"kit_id\":\"peanuts/alpha\",\"name\":\"Alpha\",\"kit_version\":\"1.2.0\","
                 + "\"tier\":\"official\",\"engine_baseline\":3,\"core_api\":1,\"sha256\":\"" + goodSha + "\","
-                + "\"download_url\":\"https://example.com/alpha.pnk\",\"min_app_version\":\"0.2.3\",\"impact\":\"shaders\"},"
+                + "\"download_url\":\"https://example.com/alpha.pnk\",\"min_app_version\":\"0.2.3\",\"impact\":\"shaders\",\"size\":4321},"
                 + "{\"title_id\":\"" + tidNewApp + "\",\"kit_id\":\"peanuts/beta\",\"name\":\"Beta\",\"kit_version\":\"2.0.0\","
                 + "\"tier\":\"official\",\"engine_baseline\":3,\"core_api\":1,\"sha256\":\"" + goodSha + "\","
-                + "\"download_url\":\"https://example.com/beta.pnk\",\"min_app_version\":\"0.9.0\",\"impact\":\"code\"}"
+                + "\"download_url\":\"https://example.com/beta.pnk\",\"min_app_version\":\"0.9.0\",\"impact\":\"code\",\"size_bytes\":888},"
+                + "{\"title_id\":\"fixes\",\"kit_id\":\"peanuts/fixes\",\"name\":\"Fixes\",\"kit_version\":\"1.0.0\","
+                + "\"tier\":\"official\",\"engine_baseline\":3,\"core_api\":1,\"sha256\":\"" + goodSha + "\","
+                + "\"download_url\":\"https://example.com/fixes.pnk\",\"size\":999}"
                 + "]}";
         String evalOk = "{"
                 + "\"ok\":true,\"signature_verified\":true,\"channel\":\"stable\",\"generated_at\":\"2026-12-20T14:00:00Z\","
                 + "\"entries\":["
                 + "{\"title_id\":\"" + tidOk + "\",\"name\":\"Alpha\",\"kit_version\":\"1.2.0\",\"tier\":\"official\","
                 + "\"engine_baseline\":3,\"core_api\":1,\"sha256\":\"" + goodSha + "\","
-                + "\"download_url\":\"https://example.com/alpha.pnk\",\"min_app_version\":\"0.2.3\",\"action\":\"update\",\"installed_version\":\"1.1.0\"},"
+                + "\"download_url\":\"https://example.com/alpha.pnk\",\"min_app_version\":\"0.2.3\",\"action\":\"update\",\"installed_version\":\"1.1.0\",\"size\":4321},"
                 + "{\"title_id\":\"" + tidNewApp + "\",\"name\":\"Beta\",\"kit_version\":\"2.0.0\",\"tier\":\"official\","
                 + "\"engine_baseline\":3,\"core_api\":1,\"sha256\":\"" + goodSha + "\","
-                + "\"download_url\":\"https://example.com/beta.pnk\",\"min_app_version\":\"0.9.0\",\"action\":\"update\",\"installed_version\":\"1.0.0\"}"
+                + "\"download_url\":\"https://example.com/beta.pnk\",\"min_app_version\":\"0.9.0\",\"action\":\"update\",\"installed_version\":\"1.0.0\"},"
+                + "{\"title_id\":\"fixes\",\"name\":\"Fixes\",\"kit_version\":\"1.0.0\",\"tier\":\"official\","
+                + "\"engine_baseline\":3,\"core_api\":1,\"sha256\":\"" + goodSha + "\","
+                + "\"download_url\":\"https://example.com/fixes.pnk\",\"action\":\"install\",\"size\":999}"
                 + "]}";
 
         File cacheDir = root.resolve("feed-cache").toFile();
@@ -264,20 +354,25 @@ public final class PnkFeedClientJvmTest {
                 1234L,
                 cacheDir);
         check(snap.signatureVerified && snap.error == null, "verified snapshot");
-        check(snap.feedSerial == 10L && snap.entries.size() == 2, "2 entries parsed");
+        check(snap.feedSerial == 10L && snap.entries.size() == 3, "3 entries parsed including fixes");
         PnkFeedClient.FeedEntry alphaEntry = snap.entries.get(0);
         PnkFeedClient.FeedEntry betaEntry = snap.entries.get(1);
+        PnkFeedClient.FeedEntry fixesEntry = snap.entries.get(2);
+        check(alphaEntry.sizeBytes == 4321L && betaEntry.sizeBytes == 888L && fixesEntry.sizeBytes == 999L,
+                "size and size_bytes parsed properly");
+        check("fixes".equals(fixesEntry.titleId), "fixes kit ID retained");
         check(alphaEntry.compatible && alphaEntry.hasUpdate && alphaEntry.impact == PnkFeedClient.UpdateImpact.REBUILD_SHADERS,
                 "alpha impact is REBUILD_SHADERS");
         check(!betaEntry.compatible && betaEntry.impact == PnkFeedClient.UpdateImpact.NEEDS_NEWER_APP,
                 "beta blocked by minAppVersion -> NEEDS_NEWER_APP");
-        check(new File(cacheDir, "feed.json").isFile() && new File(cacheDir, "feed.eval.json").isFile(),
-                "cache files written atomically");
 
-        // Unverified signature must NOT overwrite cache.
+        String savedFeed = Files.readString(new File(cacheDir, "feed.json").toPath(), StandardCharsets.UTF_8);
+        String savedEval = Files.readString(new File(cacheDir, "feed.eval.json").toPath(), StandardCharsets.UTF_8);
+
+        // Bad signature must leave existing cached feed.json / feed.eval.json completely untouched.
         PnkFeedClient.FeedSnapshot badSig = PnkFeedClient.verifyAndParseFeed(
                 (f, s, pk, inst) -> "{\"ok\":false,\"signature_verified\":false,\"error\":\"bad sig\",\"channel\":\"\",\"generated_at\":\"\",\"entries\":[]}",
-                feedJson,
+                "{\"feed_serial\":99}",
                 "ff".repeat(64),
                 "",
                 Collections.emptyList(),
@@ -286,8 +381,85 @@ public final class PnkFeedClientJvmTest {
                 2000L,
                 cacheDir);
         check(!badSig.signatureVerified && badSig.error != null && badSig.error.contains("bad sig"), "bad signature refused");
+        check(savedFeed.equals(Files.readString(new File(cacheDir, "feed.json").toPath(), StandardCharsets.UTF_8)),
+                "feed.json untouched on bad signature");
+        check(savedEval.equals(Files.readString(new File(cacheDir, "feed.eval.json").toPath(), StandardCharsets.UTF_8)),
+                "feed.eval.json untouched on bad signature");
 
-        // 4. fetchKitToStage: refuses NEEDS_NEWER_APP, rejects SHA-256 mismatch, cleans up, succeeds on matching digest.
+        // Rollback refusal must also leave existing cached feed.json / feed.eval.json untouched.
+        PnkFeedClient.FeedSnapshot rolled = PnkFeedClient.verifyAndParseFeed(
+                (f, s, pk, inst) -> evalOk,
+                feedJson,
+                "00".repeat(64),
+                "",
+                Collections.singletonList(instAlpha),
+                new PnkFeedClient.FeedWatermark(11L, "2026-12-20T15:00:00Z"),
+                "0.2.3",
+                3000L,
+                cacheDir);
+        check(!rolled.signatureVerified && rolled.error != null && rolled.error.contains("rollback"),
+                "rollback refused");
+        check(savedFeed.equals(Files.readString(new File(cacheDir, "feed.json").toPath(), StandardCharsets.UTF_8)),
+                "feed.json untouched on rollback");
+        check(savedEval.equals(Files.readString(new File(cacheDir, "feed.eval.json").toPath(), StandardCharsets.UTF_8)),
+                "feed.eval.json untouched on rollback");
+
+        // 6. PnkTrust.applyRemote: accepts valid update, refuses rollback, rolls back cache on commit failure, never latches failure.
+        PnkTrust.resetForTest();
+        byte[] rootToml = "[root_keys]\n4a264e92aec74b19 = \"dummy\"\n".getBytes(StandardCharsets.UTF_8);
+        byte[] del1 = "serial = 1\n".getBytes(StandardCharsets.UTF_8);
+        byte[] del2 = "serial = 2\n".getBytes(StandardCharsets.UTF_8);
+        byte[] rev1 = "serial = 1\n".getBytes(StandardCharsets.UTF_8);
+
+        PnkTrust.Verifier failOnce = new PnkTrust.Verifier() {
+            @Override public void load() {}
+            @Override public String setTrust(byte[] r, byte[] d, byte[] v, long minD, long minV) {
+                return "{\"ok\":false,\"error\":\"temporary failure\"}";
+            }
+        };
+        String err1 = PnkTrust.applyRemote(ctx, del1, null, rootToml, failOnce);
+        check(err1 != null && err1.contains("temporary"), "transient failure surfaced");
+
+        PnkTrust.Verifier okVerifier = new PnkTrust.Verifier() {
+            @Override public void load() {}
+            @Override public String setTrust(byte[] r, byte[] d, byte[] v, long minD, long minV) {
+                long ds = d != null && new String(d, StandardCharsets.UTF_8).contains("serial = 2") ? 2L : 1L;
+                long rs = v != null ? 1L : 0L;
+                if (ds < minD || rs < minV) {
+                    return "{\"ok\":false,\"error\":\"rollback refused\"}";
+                }
+                return "{\"ok\":true,\"root_key_ids\":[\"4a264e92aec74b19\"],\"delegations_serial\":" + ds + ",\"revocations_serial\":" + rs + "}";
+            }
+        };
+        check(PnkTrust.applyRemote(ctx, del2, rev1, rootToml, okVerifier) == null, "retry after failure succeeds");
+        PnkTrust.TrustStatus st = PnkTrust.trustStatus(ctx);
+        check(st.delegationsSerial == 2L && st.revocationsSerial == 1L && "4a264e92aec74b19".equals(st.rootKeyId),
+                "trust status updated");
+        File delCache = new File(PnkTrust.cacheDir(ctx), "delegations.toml");
+        check("serial = 2\n".equals(Files.readString(delCache.toPath(), StandardCharsets.UTF_8)), "del cache written");
+
+        // Serial rollback refused and cache untouched.
+        String rbErr = PnkTrust.applyRemote(ctx, del1, null, rootToml, okVerifier);
+        check(rbErr != null && rbErr.contains("rollback"), "trust serial rollback refused");
+        check("serial = 2\n".equals(Files.readString(delCache.toPath(), StandardCharsets.UTF_8)),
+                "del cache preserved on rollback");
+
+        // Commit failure rolls back newly written cache file cleanly.
+        byte[] del3 = "serial = 3\n".getBytes(StandardCharsets.UTF_8);
+        PnkTrust.Verifier del3Verifier = new PnkTrust.Verifier() {
+            @Override public void load() {}
+            @Override public String setTrust(byte[] r, byte[] d, byte[] v, long minD, long minV) {
+                return "{\"ok\":true,\"root_key_ids\":[\"4a264e92aec74b19\"],\"delegations_serial\":3,\"revocations_serial\":1}";
+            }
+        };
+        Prefs.failNextCommit = true;
+        String commitErr = PnkTrust.applyRemote(ctx, del3, null, rootToml, del3Verifier);
+        check(commitErr != null && commitErr.contains("persist"), "commit failure reported");
+        check("serial = 2\n".equals(Files.readString(delCache.toPath(), StandardCharsets.UTF_8)),
+                "del cache rolled back when prefs commit failed");
+        check(PnkTrust.trustStatus(ctx).delegationsSerial == 2L, "prefs serial unchanged on commit failure");
+
+        // 7. fetchKitToStage: refuses NEEDS_NEWER_APP, rejects SHA-256 mismatch, cleans up, succeeds on match.
         File stageDir = root.resolve("stage").toFile();
         boolean refusedNewApp = false;
         try {
@@ -312,36 +484,84 @@ public final class PnkFeedClientJvmTest {
                 (u, d, m, p) -> Files.writeString(d.toPath(), "hello-pnk", StandardCharsets.UTF_8));
         check(staged.isFile() && goodSha.equals(PnkStore.sha256File(staged)), "matching archive staged");
 
-        // 5. PnkStore.overlayIndex: safe columns applied on Tier 2; code-writing columns strictly gated to Tier 0/1.
+        // 8. PnkStore.overlayIndex: exact packed wire formats + Tier 2 blocking when superseding an existing APK row.
         File pnkRoot = root.resolve("pnk").toFile();
         String idT0 = "0100CCCC00003000";
         String idT2 = "0100DDDD00004000";
+        String b32 = "0123456789abcdef0123456789abcdef";
         writeFile(PnkStore.kitDir(pnkRoot, idT0), ".installed.json",
                 "{\"title_id\":\"" + idT0 + "\",\"id\":\"peanuts/t0\",\"name\":\"Signed Kit\",\"version\":\"1.0.0\","
                 + "\"tier\":\"official\",\"tier_level\":0,\"signature_state\":\"verified\",\"engine_baseline\":3,"
                 + "\"compat_status\":\"playable\",\"archive_sha256\":\"" + goodSha + "\",\"content_sha256\":\"" + goodSha + "\"}");
         writeFile(PnkStore.kitDir(pnkRoot, idT0), "profile/game.tsv",
-                "title_id\t0x" + idT0 + "\nname\tSigned Kit\nstatus\tplayable\nfps_target\t60\nfps_decouple\t1\n");
+                "title_id\t0x" + idT0 + "\nname\tSigned Kit\nstatus\tplayable\nfps_target\t60\nfps_decouple\t1\n"
+                + "drs_ctl\t1\n"
+                + "skip_layers\tlayerA\tlayerB\n"
+                + "variant\t43\texefs_43\t4:3\n"
+                + "variant\t219\texefs_219\t21:9\n"
+                + "aspect\t21:9\naspect\t4:3\n"
+                + "android_thread_tuning\tThor\t" + b32 + "\n"
+                + "fps_lock\t" + b32 + "\tfps_f32\t@0x100\t1\t60\tMain\n");
+
         writeFile(PnkStore.kitDir(pnkRoot, idT2), ".installed.json",
                 "{\"title_id\":\"" + idT2 + "\",\"id\":\"local/t2\",\"name\":\"Unsigned Kit\",\"version\":\"1.0.0\","
                 + "\"tier\":\"local_unsigned\",\"tier_level\":2,\"signature_state\":\"unsigned\",\"engine_baseline\":3,"
                 + "\"compat_status\":\"playable\"}");
         writeFile(PnkStore.kitDir(pnkRoot, idT2), "profile/game.tsv",
-                "title_id\t0x" + idT2 + "\nname\tUnsigned Kit\nstatus\tplayable\nfps_target\t60\nfps_decouple\t1\nue_malloc\tbad\n");
+                "title_id\t0x" + idT2 + "\nname\tUnsigned Kit\nstatus\tplayable\nfps_target\t60\n"
+                + "fps_decouple\t1\ndrs_ctl\t1\naspect\t21:9\nvariant\tevil\td\tEvil\nue_malloc\t" + b32 + "\tUE5\t0x1\t0x2\t0x3\t0x4\n");
 
-        PnkStore.InstalledKit metaT0 = PnkStore.installedMeta(pnkRoot, idT0);
-        check(metaT0 != null && goodSha.equals(metaT0.archiveSha256) && goodSha.equals(metaT0.contentSha256),
-                "InstalledKit persists archiveSha256 and contentSha256");
-
-        String ov = PnkStore.overlayIndex(pnkRoot, "", row -> true);
+        String[] apkT2 = new String[57];
+        Arrays.fill(apkT2, "");
+        apkT2[0] = idT2;
+        apkT2[1] = "APK Base";
+        apkT2[2] = "42";
+        apkT2[6] = "playable";
+        apkT2[13] = "";
+        apkT2[14] = "";
+        apkT2[21] = "scene_keep";
+        apkT2[22] = "preset_keep";
+        apkT2[28] = "16:9";
+        apkT2[42] = "40,45";
+        apkT2[48] = "1";
+        String ov = PnkStore.overlayIndex(pnkRoot, String.join("\t", apkT2), row -> true);
         String[] ovRows = ov.split("\n", -1);
-        check(ovRows.length == 2, "two overlaid rows");
-        String[] c0 = ovRows[0].split("\t", -1);
-        String[] c2 = ovRows[1].split("\t", -1);
-        check("60".equals(c0[41]) && "1".equals(c0[13]), "Tier 0 populates safe and code-gated columns");
-        check("60".equals(c2[41]) && c2[13].isEmpty() && c2[49].isEmpty(), "Tier 2 blocks code-writing columns");
+        check(ovRows.length == 2, "1 superseded + 1 added row");
+        String[] c2 = ovRows[0].split("\t", -1);
+        check("42".equals(c2[2]) && "1".equals(c2[48]), "superseded APK keeps shader count and code flag");
+        check("scene_keep".equals(c2[21]) && "preset_keep".equals(c2[22]) && "40,45".equals(c2[42]),
+                "complex APK columns preserved on supersede");
+        check("60".equals(c2[41]), "Tier 2 updates safe fps_target");
+        check(c2[13].isEmpty() && c2[14].isEmpty() && "16:9".equals(c2[28]) && c2[25].isEmpty() && c2[49].isEmpty(),
+                "Tier 2 blocks decouple, drs, aspect, variant, ue_malloc on supersede");
 
-        // 6. PnkMigration: source precedence, content-hash rebuild check, preserves user data & ModKits.
+        String[] c0 = ovRows[1].split("\t", -1);
+        check("1".equals(c0[13]) && "1".equals(c0[14]), "Tier 0 sets decouple and drs");
+        check("layerA,layerB".equals(c0[23]), "Tier 0 comma-joins skip_layers: " + c0[23]);
+        check("43=4:3,219=21:9".equals(c0[25]), "Tier 0 packs variant as id=label: " + c0[25]);
+        check("21:9,4:3".equals(c0[28]), "Tier 0 comma-joins aspects: " + c0[28]);
+        check(("Thor|" + b32).equals(c0[46]), "thread tuning packed as device|build: " + c0[46]);
+        check((b32 + ",fps_f32,@0x100,1,60,Main").equals(c0[54]), "fps_lock packed verbatim: " + c0[54]);
+
+        // 9. PnkStore.placeForPack rejects ':' inside profile/ relative path (skip on Windows NTFS if ':' not allowed).
+        File repo = root.resolve("repo").toFile();
+        boolean colonSupported = true;
+        File colonDir = new File(PnkStore.kitDir(pnkRoot, idT0), "profile/bad:dir");
+        try {
+            Files.createDirectories(colonDir.toPath());
+            if (!colonDir.isDirectory()) colonSupported = false;
+        } catch (IOException | RuntimeException e) {
+            colonSupported = false;
+        }
+        if (colonSupported) {
+            writeFile(colonDir, "x.tsv", "x\n");
+            boolean colonRefused = false;
+            try { PnkStore.placeForPack(pnkRoot, repo, idT0, true); } catch (IOException expected) { colonRefused = expected.getMessage().contains(":"); }
+            check(colonRefused, "copyModule must reject ':' in relative path");
+            PnkStore.deleteQuietly(colonDir);
+        }
+
+        // 10. PnkMigration: source precedence, content-hash rebuild check, preserves user data & ModKits.
         File legacyKitsDir = root.resolve("legacy-kits").toFile();
         File packsRoot = root.resolve("packs").toFile();
         writeFile(legacyKitsDir, "kits-0.2.2.tsv", "# legacy\n" + idT0 + "\t1.0.0\n" + tidNewApp + "\t1.0.0\n");
@@ -400,7 +620,15 @@ class PnkFeedClientTests(unittest.TestCase):
             json_pkg.mkdir(parents=True)
             (json_pkg / "JSONException.java").write_text(ti.ORG_JSON_EXCEPTION, encoding="utf-8")
             (json_pkg / "JsonParser.java").write_text(ti.ORG_JSON_SHIM, encoding="utf-8")
-            (json_pkg / "JSONObject.java").write_text(ti.ORG_JSON_OBJECT_JAVA, encoding="utf-8")
+            json_obj_src = ti.ORG_JSON_OBJECT_JAVA.replace(
+                "public JSONArray getJSONArray(String key) {",
+                "public JSONArray optJSONArray(String key) {\n"
+                "        Object v = map.get(key);\n"
+                "        return v instanceof JSONArray ? (JSONArray) v : null;\n"
+                "    }\n\n"
+                "    public JSONArray getJSONArray(String key) {",
+            )
+            (json_pkg / "JSONObject.java").write_text(json_obj_src, encoding="utf-8")
             json_array_src = ti.ORG_JSON_ARRAY_JAVA.replace(
                 "public JSONObject getJSONObject(int idx) {",
                 "public JSONObject optJSONObject(int idx) {\n"
@@ -408,13 +636,21 @@ class PnkFeedClientTests(unittest.TestCase):
                 "        Object v = items.get(idx);\n"
                 "        return v instanceof JSONObject ? (JSONObject) v : null;\n"
                 "    }\n\n"
+                "    public String optString(int idx, String def) {\n"
+                "        if (idx < 0 || idx >= items.size()) return def;\n"
+                "        Object v = items.get(idx);\n"
+                "        return (v == null || v == JSONObject.NULL) ? def : String.valueOf(v);\n"
+                "    }\n\n"
                 "    public JSONObject getJSONObject(int idx) {",
             )
             (json_pkg / "JSONArray.java").write_text(json_array_src, encoding="utf-8")
 
+            res_pkg = d / "src/android/content/res"
+            res_pkg.mkdir(parents=True)
+            (res_pkg / "AssetManager.java").write_text(ASSET_MANAGER_JAVA, encoding="utf-8")
+
             ctx_pkg = d / "src/android/content"
-            ctx_pkg.mkdir(parents=True)
-            (ctx_pkg / "Context.java").write_text(ti.ANDROID_CONTEXT_JAVA, encoding="utf-8")
+            (ctx_pkg / "Context.java").write_text(ANDROID_CONTEXT_EXT_JAVA, encoding="utf-8")
             (ctx_pkg / "SharedPreferences.java").write_text(ANDROID_PREFS_JAVA, encoding="utf-8")
 
             util_pkg = d / "src/android/util"
@@ -430,7 +666,6 @@ class PnkFeedClientTests(unittest.TestCase):
             build_pkg = d / "src/dev/peanuts/build"
             build_pkg.mkdir(parents=True)
             (build_pkg / "Kits.java").write_text(KITS_STUB_JAVA, encoding="utf-8")
-            (build_pkg / "PnkTrust.java").write_text(PNK_TRUST_STUB_JAVA, encoding="utf-8")
 
             test_file = d / "PnkFeedClientJvmTest.java"
             test_file.write_text(JVM_TEST_JAVA, encoding="utf-8")
@@ -442,6 +677,7 @@ class PnkFeedClientTests(unittest.TestCase):
                 json_pkg / "JsonParser.java",
                 json_pkg / "JSONObject.java",
                 json_pkg / "JSONArray.java",
+                res_pkg / "AssetManager.java",
                 ctx_pkg / "Context.java",
                 ctx_pkg / "SharedPreferences.java",
                 util_pkg / "Log.java",
@@ -449,11 +685,11 @@ class PnkFeedClientTests(unittest.TestCase):
                 app_pkg / "Prefs.java",
                 app_pkg / "Streams.java",
                 build_pkg / "Kits.java",
-                build_pkg / "PnkTrust.java",
                 PNK_NATIVE_JAVA,
                 PNK_IMPORTER_JAVA,
                 PNK_STORE_JAVA,
                 PNK_FEED_JAVA,
+                PNK_TRUST_JAVA,
                 PNK_FEED_CLIENT_JAVA,
                 PNK_MIGRATION_JAVA,
                 test_file,

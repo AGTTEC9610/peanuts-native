@@ -28,7 +28,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.time.Instant;
-import java.time.format.DateTimeParseException;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -183,9 +183,14 @@ public final class PnkFeedClient {
         }
     }
 
-    /** Pure-Java HTTP fetcher interface for JVM testing. */
-    interface ByteFetcher {
-        byte[] fetch(String url, long maxBytes, Progress progress) throws IOException;
+    /** Internal HTTP status exception so optional fetches distinguish 404 from real failures. */
+    static final class HttpStatusException extends IOException {
+        private static final long serialVersionUID = 1L;
+        final int statusCode;
+        HttpStatusException(int statusCode, String url) {
+            super("HTTP " + statusCode + " for " + url);
+            this.statusCode = statusCode;
+        }
     }
 
     /** Whether the user enabled remote `.pnk` feed downloads. */
@@ -276,12 +281,25 @@ public final class PnkFeedClient {
         }
 
         PnkTrust.ensure(c);
-        // Optional trust list refreshes: a failure is surfaced without blocking valid cached trust.
+        // Optional trust list refreshes: only 404 is treated as absent; other failures are surfaced.
         String trustNote = null;
-        byte[] remoteDel = fetchOptional(base + FILE_DELEGATIONS, MAX_TRUST_BYTES, p);
-        byte[] remoteRev = fetchOptional(base + FILE_REVOCATIONS, MAX_TRUST_BYTES, p);
+        byte[] remoteDel = null;
+        byte[] remoteRev = null;
+        try {
+            remoteDel = fetchOptional(base + FILE_DELEGATIONS, MAX_TRUST_BYTES, p);
+        } catch (IOException e) {
+            trustNote = "delegations.toml fetch failed: " + e.getMessage();
+        }
+        try {
+            remoteRev = fetchOptional(base + FILE_REVOCATIONS, MAX_TRUST_BYTES, p);
+        } catch (IOException e) {
+            trustNote = (trustNote == null ? "" : trustNote + "; ") + "revocations.toml fetch failed: " + e.getMessage();
+        }
         if (remoteDel != null || remoteRev != null) {
-            trustNote = PnkTrust.applyRemote(c, remoteDel, remoteRev);
+            String applyErr = PnkTrust.applyRemote(c, remoteDel, remoteRev);
+            if (applyErr != null) {
+                trustNote = (trustNote == null ? "" : trustNote + "; ") + applyErr;
+            }
         }
 
         SharedPreferences prefs = Prefs.open(c, PREFS);
@@ -421,9 +439,9 @@ public final class PnkFeedClient {
         }
         Instant incomingTs;
         try {
-            incomingTs = Instant.parse(incomingGeneratedAt);
+            incomingTs = OffsetDateTime.parse(incomingGeneratedAt).toInstant();
         } catch (RuntimeException e) {
-            return "Feed timestamp is not valid ISO-8601 UTC.";
+            return "Feed timestamp is not valid RFC 3339 timestamp.";
         }
         if (watermark == null) return null;
         if (incomingSerial < watermark.lastSerial) {
@@ -431,11 +449,11 @@ public final class PnkFeedClient {
         }
         if (!watermark.lastGeneratedAt.isEmpty()) {
             try {
-                Instant prevTs = Instant.parse(watermark.lastGeneratedAt);
+                Instant prevTs = OffsetDateTime.parse(watermark.lastGeneratedAt).toInstant();
                 if (incomingTs.isBefore(prevTs)) {
                     return "Feed timestamp rollback refused (" + incomingGeneratedAt + " < " + watermark.lastGeneratedAt + ").";
                 }
-            } catch (DateTimeParseException ignored) {
+            } catch (RuntimeException ignored) {
                 // Previous stored timestamp was unparseable; accept the new verified one.
             }
         }
@@ -464,8 +482,11 @@ public final class PnkFeedClient {
                     for (int i = 0; i < kits.length(); i++) {
                         JSONObject k = kits.optJSONObject(i);
                         if (k == null) continue;
-                        String tid = k.optString("title_id", "").toUpperCase(Locale.ROOT);
-                        if (!tid.isEmpty()) rawById.put(tid, k);
+                        String tid = k.optString("title_id", "").trim();
+                        if (!tid.isEmpty()) {
+                            String key = "fixes".equalsIgnoreCase(tid) ? "fixes" : tid.toUpperCase(Locale.ROOT);
+                            rawById.put(key, k);
+                        }
                     }
                 }
             }
@@ -483,8 +504,10 @@ public final class PnkFeedClient {
                 for (int i = 0; i < arr.length(); i++) {
                     JSONObject o = arr.optJSONObject(i);
                     if (o == null) continue;
-                    String tid = o.optString("title_id", "").toUpperCase(Locale.ROOT);
-                    if (!PnkStore.isValidTitleId(tid)) continue;
+                    String tid = o.optString("title_id", "").trim();
+                    boolean isFixes = "fixes".equalsIgnoreCase(tid);
+                    if (!isFixes && !PnkStore.isValidTitleId(tid)) continue;
+                    tid = isFixes ? "fixes" : tid.toUpperCase(Locale.ROOT);
                     JSONObject extra = rawById.get(tid);
                     PnkStore.InstalledKit inst = instById.get(tid);
 
@@ -496,7 +519,10 @@ public final class PnkFeedClient {
                     String minApp = optNullable(o, "min_app_version");
                     if (minApp == null && extra != null) minApp = optNullable(extra, "min_app_version");
                     String compatStatus = extra != null ? extra.optString("compat_status", "") : "";
-                    long sizeBytes = extra != null ? Math.max(0L, extra.optLong("size_bytes", 0L)) : 0L;
+                    long sizeBytes = Math.max(0L, o.optLong("size", o.optLong("size_bytes", 0L)));
+                    if (sizeBytes == 0L && extra != null) {
+                        sizeBytes = Math.max(0L, extra.optLong("size", extra.optLong("size_bytes", 0L)));
+                    }
                     int baseline = o.optInt("engine_baseline", 0);
                     int tierLevel = tierLevelOf(o.optString("tier", "unsigned"));
                     String action = o.optString("action", "");
@@ -775,11 +801,14 @@ public final class PnkFeedClient {
                 message);
     }
 
-    private static byte[] fetchOptional(String url, long maxBytes, Progress progress) {
+    private static byte[] fetchOptional(String url, long maxBytes, Progress progress) throws IOException {
         try {
             return fetchHttpsBytes(url, maxBytes, progress);
-        } catch (IOException e) {
-            return null;
+        } catch (HttpStatusException e) {
+            if (e.statusCode == HttpURLConnection.HTTP_NOT_FOUND) {
+                return null;
+            }
+            throw e;
         }
     }
 
@@ -799,6 +828,17 @@ public final class PnkFeedClient {
         throw last != null ? last : new IOException("Download failed.");
     }
 
+    static String resolveRedirectUrl(String current, String location) throws IOException {
+        if (location == null || location.isEmpty()) {
+            throw new IOException("Redirect without Location header.");
+        }
+        try {
+            return requireHttpsUrl(URI.create(current).resolve(location).toString());
+        } catch (IllegalArgumentException e) {
+            throw new IOException("Redirect blocked: " + e.getMessage(), e);
+        }
+    }
+
     private static HttpURLConnection openHttpsConnection(String urlStr) throws IOException {
         String current = requireHttpsUrl(urlStr);
         for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -816,42 +856,42 @@ public final class PnkFeedClient {
                     || code == 308) {
                 String loc = conn.getHeaderField("Location");
                 conn.disconnect();
-                if (loc == null || loc.isEmpty()) {
-                    throw new IOException("Redirect without Location header.");
-                }
-                current = requireHttpsUrl(URI.create(current).resolve(loc).toString());
+                current = resolveRedirectUrl(current, loc);
                 continue;
             }
             if (code != HttpURLConnection.HTTP_OK) {
                 conn.disconnect();
-                throw new IOException("HTTP " + code + " for " + current);
+                throw new HttpStatusException(code, current);
             }
             return conn;
         }
         throw new IOException("Too many redirects.");
     }
 
+    static byte[] readBoundedStream(InputStream in, long contentLen, long maxBytes, Progress progress) throws IOException {
+        if (contentLen > maxBytes) {
+            throw new IOException("Response exceeds size limit.");
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[16 * 1024];
+        long total = 0;
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            if (progress != null && progress.stopped()) throw new IOException("Cancelled.");
+            total += n;
+            if (total > maxBytes) {
+                throw new IOException("Response exceeds size limit.");
+            }
+            out.write(buf, 0, n);
+            if (progress != null) progress.at(total, contentLen);
+        }
+        return out.toByteArray();
+    }
+
     private static byte[] fetchHttpsBytes(String urlStr, long maxBytes, Progress progress) throws IOException {
         HttpURLConnection conn = openHttpsConnection(urlStr);
         try (InputStream in = conn.getInputStream()) {
-            long contentLen = conn.getContentLengthLong();
-            if (contentLen > maxBytes) {
-                throw new IOException("Response exceeds size limit.");
-            }
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[16 * 1024];
-            long total = 0;
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                if (progress.stopped()) throw new IOException("Cancelled.");
-                total += n;
-                if (total > maxBytes) {
-                    throw new IOException("Response exceeds size limit.");
-                }
-                out.write(buf, 0, n);
-                progress.at(total, contentLen);
-            }
-            return out.toByteArray();
+            return readBoundedStream(in, conn.getContentLengthLong(), maxBytes, progress);
         } finally {
             conn.disconnect();
         }

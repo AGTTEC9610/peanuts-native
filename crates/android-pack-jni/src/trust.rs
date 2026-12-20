@@ -47,6 +47,8 @@ impl TrustStore {
         check_serial_not_rolled_back(revocations_serial, min_revocations_serial, "revocations.toml")?;
         let revoked = revocations.as_ref().map(|d| d.key_id_set()).unwrap_or_default();
         // The list was checked against no revocations; a list whose only signers it revokes cannot vouch for itself.
+        // Note: with a single bundled root key this blocks self-revocation; if a second root key is added later,
+        // tighten this check to require at least one unrevoked root signer.
         if let Some(d) = &revocations
             && d.signed_by_root_key_ids.iter().all(|id| revoked.contains(id))
         {

@@ -977,66 +977,82 @@ public final class PnkStore {
         if (!builds.isEmpty() || !superseding) {
             row[4] = builds;
         }
-        Map<String, List<String>> kv = parseGameTsvRows(firstReadableInside(kitRoot, new File(kitRoot, "profile/game.tsv")));
-        String status = firstVal(kv, "status");
+        Map<String, List<String[]>> rows = parseGameTsvTableRows(firstReadableInside(kitRoot, new File(kitRoot, "profile/game.tsv")));
+        String status = firstColVal(rows, "status");
         if (status != null && !status.isEmpty()) {
             row[6] = sanitizeField(status, "bring-up");
         } else if (!superseding || row[6].isEmpty()) {
             row[6] = "playable".equalsIgnoreCase(kit.compatStatus) ? "playable" : "bring-up";
         }
-        // Safe metadata columns populated from profile/game.tsv when present.
-        setSafe(row, 9, firstVal(kv, "resolution"));
-        setSafe(row, 11, firstVal(kv, "gpu_timestamps"));
-        setFlag(row, 14, firstVal(kv, "drs"));
-        setSafe(row, 15, firstVal(kv, "fps_limit"));
-        setFlag(row, 16, firstVal(kv, "dlss"));
-        setFlag(row, 17, firstVal(kv, "present_only"));
-        setFlag(row, 18, firstVal(kv, "steps"));
-        setFlag(row, 19, firstVal(kv, "vegetation_detail"));
-        setSafe(row, 21, firstVal(kv, "scenes"));
-        setSafe(row, 22, firstVal(kv, "presets"));
-        setSafe(row, 24, firstVal(kv, "recommend"));
-        setSafe(row, 26, firstVal(kv, "preset_from"));
-        setFlag(row, 27, firstVal(kv, "link_play"));
-        setSafe(row, 28, firstVal(kv, "camera_aspects"));
-        setSafe(row, 31, firstVal(kv, "fps_limit_max"));
-        setSafe(row, 34, firstVal(kv, "fps_limit_min"));
-        setSafe(row, 35, firstVal(kv, "fps_modes"));
-        setFlag(row, 38, firstVal(kv, "fps_owned_default"));
-        setFlag(row, 40, firstVal(kv, "aspect_untested"));
-        setSafe(row, 41, firstVal(kv, "fps_target"));
-        setSafe(row, 42, firstVal(kv, "fps_rates"));
-        setFlag(row, 43, firstVal(kv, "thermal_cap"));
-        setSafe(row, 45, firstVal(kv, "local_play"));
-        setSafe(row, 46, firstVal(kv, "android_thread_tuning"));
-        String opMode = firstVal(kv, "op_mode");
-        if (opMode != null) setSafe(row, 47, opMode);
-        setFlag(row, 50, firstVal(kv, "screen_mode_free"));
-        setSafe(row, 51, firstVal(kv, "screen_mode_handheld"));
-        setSafe(row, 52, firstVal(kv, "screen_mode_note"));
-        setFlag(row, 53, firstVal(kv, "needs_firmware_fonts"));
-        setSafe(row, 56, firstVal(kv, "online_play"));
+        // Safe metadata columns matching app/build.gradle nxProfiles wire formats verbatim.
+        // Complex derived columns (scenes, presets, recommend, preset_from, aspect_untested, fps_rates, options)
+        // preserve the existing APK column value on supersede rather than risking corruption.
+        String gpuTs = firstColVal(rows, "gpu_timestamps");
+        if ("segment".equals(gpuTs) || "submission".equals(gpuTs)) row[11] = gpuTs;
+        String fpsLimit = firstColVal(rows, "fps_limit");
+        if (fpsLimit != null && fpsLimit.matches("[0-9]+")) row[15] = "0".equals(fpsLimit) ? "" : fpsLimit;
+        if (rows.containsKey("dlss_standin")) row[16] = "1";
+        if (rows.containsKey("fps_limit_present")) row[17] = "1";
+        if (rows.containsKey("mesh_vegetation_cut")) row[19] = "1";
+        if (anyCol1Equals(rows, "link_play", "1")) row[27] = "1";
+        String fpsLimitMax = firstColVal(rows, "fps_limit_max");
+        if ("60".equals(fpsLimitMax) || "90".equals(fpsLimitMax) || "120".equals(fpsLimitMax)) row[31] = fpsLimitMax;
+        String fpsLimitMin = firstColVal(rows, "fps_limit_min");
+        if ("20".equals(fpsLimitMin) || "30".equals(fpsLimitMin)) row[34] = fpsLimitMin;
+        String fpsModes = formatFpsModes(rows.get("fps_modes"));
+        if (fpsModes != null) row[35] = fpsModes;
+        if (rows.containsKey("fps_owned_default")) row[38] = "1";
+        String fpsTarget = firstColVal(rows, "fps_target");
+        if (fpsTarget != null && fpsTarget.matches("[1-9][0-9]*")) row[41] = fpsTarget;
+        if (rows.containsKey("thermal_cap")) row[43] = "1";
+        String localPlay = joinTailSpace(rows.get("local_play"));
+        if (localPlay != null) row[45] = localPlay;
+        String threadTuning = formatThreadTuning(rows.get("android_thread_tuning"));
+        if (threadTuning != null) row[46] = threadTuning;
+        if (anyCol1Equals(rows, "op_mode", "handheld")) row[47] = "handheld";
+        applyScreenMode(row, rows);
+        if (anyCol1Equals(rows, "needs_firmware_fonts", "1")) row[53] = "1";
+        String onlinePlay = joinTailSpace(rows.get("online_play"));
+        if (onlinePlay != null) row[56] = onlinePlay;
 
-        // Strictly gate code-writing and address-bearing columns to verified Tier 0/1 kits.
+        // Strictly gate code-writing and address-bearing columns (and derived flags from CODE_KEYS) to verified Tier 0/1 kits.
         boolean trusted = "verified".equals(kit.signatureState) && kit.tierLevel <= 1;
         if (trusted) {
-            if (kv.containsKey("fps_decouple")) row[13] = "1";
-            setSafe(row, 23, joinedVals(kv, "skip_layers"));
-            setSafe(row, 25, joinedVals(kv, "variant"));
-            if (kv.containsKey("cheats")) row[30] = "1";
-            setSafe(row, 32, joinedVals(kv, "fpslocker"));
-            setSafe(row, 33, joinedVals(kv, "fpslocker_plan"));
-            setSafe(row, 36, joinedVals(kv, "fps_plan_120"));
-            if (kv.containsKey("fps_step_elapsed")) row[37] = "1";
-            setSafe(row, 39, joinedVals(kv, "aspect_plan"));
-            setSafe(row, 49, joinedVals(kv, "ue_malloc"));
-            setSafe(row, 54, joinedVals(kv, "fps_lock"));
-            setSafe(row, 55, joinedVals(kv, "drs_floor"));
+            if (rows.containsKey("window_fn")) {
+                row[9] = "window";
+            } else {
+                String scale = formatGraphicsScale(rows.get("graphics_scale"));
+                if (scale != null) row[9] = scale;
+            }
+            if (rows.containsKey("fps_decouple")) row[13] = "1";
+            if (rows.containsKey("drs_ctl")) row[14] = "1";
+            String skipLayers = formatSkipLayers(rows.get("skip_layers"));
+            if (skipLayers != null) row[23] = skipLayers;
+            String variants = formatVariants(rows.get("variant"));
+            if (variants != null) row[25] = variants;
+            String aspects = formatAspects(rows.get("aspect"));
+            if (aspects != null) row[28] = aspects;
+            if (rows.containsKey("cheats")) row[30] = "1";
+            String fpsLocker = formatFpsLocker(rows.get("fpslocker"), rows.get("fps_memory"));
+            if (fpsLocker != null) row[32] = fpsLocker;
+            String fpsLockerPlan = formatFourColPlan(rows.get("fpslocker_plan"), rows.get("fps_plan"));
+            if (fpsLockerPlan != null) row[33] = fpsLockerPlan;
+            String fpsPlan120 = formatFourColPlan(rows.get("fps_plan_120"), null);
+            if (fpsPlan120 != null) row[36] = fpsPlan120;
+            if (rows.containsKey("fps_step_elapsed")) row[37] = "1";
+            String aspectPlan = formatAspectPlan(rows.get("aspect_plan"));
+            if (aspectPlan != null) row[39] = aspectPlan;
+            String ueMalloc = formatUeMalloc(rows.get("ue_malloc"));
+            if (ueMalloc != null) row[49] = ueMalloc;
+            String fpsLock = formatFpsLock(rows.get("fps_lock"));
+            if (fpsLock != null) row[54] = fpsLock;
+            String drsFloor = formatDrsFloor(rows.get("drs_floor"));
+            if (drsFloor != null) row[55] = drsFloor;
         }
     }
 
-    private static Map<String, List<String>> parseGameTsvRows(File gameTsv) {
-        Map<String, List<String>> map = new LinkedHashMap<>();
+    private static Map<String, List<String[]>> parseGameTsvTableRows(File gameTsv) {
+        Map<String, List<String[]>> map = new LinkedHashMap<>();
         if (gameTsv == null) return map;
         try {
             String text = new String(Files.readAllBytes(gameTsv.toPath()), StandardCharsets.UTF_8);
@@ -1044,43 +1060,237 @@ public final class PnkStore {
                 String line = rawLine.endsWith("\r") ? rawLine.substring(0, rawLine.length() - 1) : rawLine;
                 String trimmed = line.trim();
                 if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
-                int tab = line.indexOf('\t');
-                if (tab <= 0) continue;
-                String key = line.substring(0, tab).trim();
-                String val = sanitizeField(line.substring(tab + 1), "");
-                if (!val.isEmpty()) {
-                    map.computeIfAbsent(key, k -> new ArrayList<>()).add(val);
-                }
+                String[] cols = line.split("\t", -1);
+                String key = cols[0].trim();
+                if (key.isEmpty()) continue;
+                for (int i = 0; i < cols.length; i++) cols[i] = cols[i].trim();
+                map.computeIfAbsent(key, k -> new ArrayList<>()).add(cols);
             }
         } catch (IOException | RuntimeException ignored) {
         }
         return map;
     }
 
-    private static String firstVal(Map<String, List<String>> kv, String key) {
-        List<String> vals = kv.get(key);
-        return (vals == null || vals.isEmpty()) ? null : vals.get(0);
+    private static String firstColVal(Map<String, List<String[]>> rows, String key) {
+        List<String[]> list = rows.get(key);
+        if (list == null || list.isEmpty()) return null;
+        String[] c = list.get(0);
+        return c.length >= 2 && !c[1].isEmpty() ? c[1] : null;
     }
 
-    private static String joinedVals(Map<String, List<String>> kv, String key) {
-        List<String> vals = kv.get(key);
-        return (vals == null || vals.isEmpty()) ? null : String.join(";", vals);
-    }
-
-    private static void setSafe(String[] row, int idx, String value) {
-        if (idx < row.length && value != null && !value.isEmpty()) {
-            row[idx] = value;
+    private static boolean anyCol1Equals(Map<String, List<String[]>> rows, String key, String expected) {
+        List<String[]> list = rows.get(key);
+        if (list == null) return false;
+        for (String[] c : list) {
+            if (c.length >= 2 && expected.equals(c[1])) return true;
         }
+        return false;
     }
 
-    private static void setFlag(String[] row, int idx, String value) {
-        if (idx < row.length && value != null && !value.isEmpty()) {
-            if ("1".equals(value) || "true".equalsIgnoreCase(value) || "yes".equalsIgnoreCase(value)) {
-                row[idx] = "1";
-            } else if ("0".equals(value) || "false".equalsIgnoreCase(value) || "no".equalsIgnoreCase(value)) {
-                row[idx] = "";
+    private static String joinTailSpace(List<String[]> list) {
+        if (list == null || list.isEmpty() || list.get(0).length < 2) return null;
+        String[] c = list.get(0);
+        List<String> parts = new ArrayList<>();
+        for (int i = 1; i < c.length; i++) {
+            String s = c[i].replaceAll("[\\t\\n\\\\\"]", " ").trim();
+            if (!s.isEmpty()) parts.add(s);
+        }
+        return parts.isEmpty() ? null : String.join(" ", parts);
+    }
+
+    private static void applyScreenMode(String[] row, Map<String, List<String[]>> rows) {
+        List<String[]> unified = rows.get("screen_mode");
+        if (unified != null && unified.size() == 1 && unified.get(0).length >= 2) {
+            String[] c = unified.get(0);
+            String mode = c[1];
+            if ("free".equals(mode)) {
+                row[50] = "1";
+                row[51] = "";
+            } else if ("always".equals(mode) || "low_ram".equals(mode)) {
+                row[50] = "";
+                row[51] = mode;
+            } else if ("default".equals(mode)) {
+                row[50] = "";
+                row[51] = "";
+            } else {
+                return;
             }
+            if (c.length >= 3) {
+                List<String> note = new ArrayList<>();
+                for (int i = 2; i < c.length; i++) {
+                    String s = c[i].replaceAll("[\\t\\n\\\\\"]", " ").trim();
+                    if (!s.isEmpty()) note.add(s);
+                }
+                if (!note.isEmpty()) row[52] = String.join(" ", note);
+            }
+            return;
         }
+        if (anyCol1Equals(rows, "screen_mode_free", "1")) row[50] = "1";
+        String hh = firstColVal(rows, "screen_mode_handheld");
+        if ("always".equals(hh) || "low_ram".equals(hh)) row[51] = hh;
+        String note = joinTailSpace(rows.get("screen_mode_note"));
+        if (note != null) row[52] = note;
+    }
+
+    private static String formatGraphicsScale(List<String[]> list) {
+        if (list == null || list.isEmpty()) return null;
+        List<String> out = new ArrayList<>();
+        for (String[] c : list) {
+            if (c.length < 4 || c[1].isEmpty() || c[2].isEmpty() || c[3].isEmpty()) return null;
+            out.add(c[1] + "=" + c[2] + "/" + c[3]);
+        }
+        return out.isEmpty() ? null : "scale:" + String.join(",", out);
+    }
+
+    private static String formatSkipLayers(List<String[]> list) {
+        if (list == null || list.isEmpty() || list.get(0).length < 2) return null;
+        List<String> out = new ArrayList<>();
+        for (int i = 1; i < list.get(0).length; i++) {
+            String t = list.get(0)[i].trim();
+            if (!t.isEmpty()) out.add(t);
+        }
+        return out.isEmpty() ? null : String.join(",", out);
+    }
+
+    private static String formatVariants(List<String[]> list) {
+        if (list == null || list.isEmpty()) return null;
+        List<String> out = new ArrayList<>();
+        for (String[] c : list) {
+            if (c.length < 2 || c[1].isEmpty()) continue;
+            String label = (c.length > 3 && !c[3].isEmpty()) ? c[3] : c[1];
+            out.add(c[1] + "=" + label.replaceAll("[\\t\\n\\\\\",;]", " ").trim());
+        }
+        return out.isEmpty() ? null : String.join(",", out);
+    }
+
+    private static String formatAspects(List<String[]> list) {
+        if (list == null || list.isEmpty()) return null;
+        List<String> out = new ArrayList<>();
+        for (String[] c : list) {
+            if (c.length >= 2 && !c[1].isEmpty()) out.add(c[1]);
+        }
+        return out.isEmpty() ? null : String.join(",", out);
+    }
+
+    private static String formatThreadTuning(List<String[]> list) {
+        if (list == null || list.isEmpty()) return null;
+        List<String> out = new ArrayList<>();
+        for (String[] c : list) {
+            if (c.length != 3) return null;
+            if (!c[1].matches("[A-Za-z0-9][A-Za-z0-9._ -]*") || !c[2].matches("[0-9a-f]{32}")) return null;
+            out.add(c[1] + "|" + c[2]);
+        }
+        return out.isEmpty() ? null : String.join(";", out);
+    }
+
+    private static String formatFpsModes(List<String[]> list) {
+        if (list == null || list.size() != 1 || list.get(0).length != 2) return null;
+        String val = list.get(0)[1];
+        String[] parts = val.split(",");
+        Set<String> allowed = new HashSet<>(Arrays.asList("20", "30", "40", "45", "60", "90", "120"));
+        Set<String> seen = new HashSet<>();
+        int prev = -1;
+        for (String p : parts) {
+            if (!allowed.contains(p) || !seen.add(p)) return null;
+            int n = Integer.parseInt(p);
+            if (n <= prev) return null;
+            prev = n;
+        }
+        return seen.contains("60") ? val : null;
+    }
+
+    private static String formatUeMalloc(List<String[]> list) {
+        if (list == null || list.isEmpty()) return null;
+        Set<String> layouts = new HashSet<>(Arrays.asList("UE5", "UE4_27", "UE5_6", "UE3", "UE4_20"));
+        List<String> out = new ArrayList<>();
+        for (String[] c : list) {
+            if (c.length != 7) return null;
+            if (!c[1].matches("[0-9a-f]{32}") || !layouts.contains(c[2])) return null;
+            if (!c[3].matches("0x[0-9a-f]{1,16}") || !c[4].matches("0x[0-9a-f]{1,16}")
+                    || !c[5].matches("0x[0-9a-f]{1,16}") || !c[6].matches("0x[0-9a-f]{1,8}")) return null;
+            out.add(c[1] + "," + c[2] + "," + c[3] + "," + c[4] + "," + c[5] + "," + c[6]);
+        }
+        return out.isEmpty() ? null : String.join(";", out);
+    }
+
+    private static String formatFpsLocker(List<String[]> primary, List<String[]> legacy) {
+        List<String[]> combined = new ArrayList<>();
+        if (primary != null) combined.addAll(primary);
+        if (legacy != null) combined.addAll(legacy);
+        if (combined.isEmpty()) return null;
+        Set<String> kinds = new HashSet<>(Arrays.asList(
+                "zero_i32", "target_f32", "frame_ms_f32", "frame_ms2_f32", "vsync_u32",
+                "inverse_f32", "frame_scaled_f32", "target_scaled_f32", "time_ratio_f32",
+                "flag_cap_u8", "target_i32", "zero_u16", "time_step_pair_f32", "constant_i32",
+                "elapsed_fps_f32", "flag_cap_u32_gt", "step_ticks_u32", "target_offset_f32",
+                "frame_offset_ms_f32", "vsync_index_u32", "vsync_floor_u32", "zero_u8"));
+        List<String> out = new ArrayList<>();
+        for (String[] c : combined) {
+            if (c.length != 6 || !c[1].matches("[0-9a-f]{32}") || !kinds.contains(c[2])
+                    || !c[3].matches("[@%]?0x[0-9a-f]+(/0x[0-9a-f]+){0,4}")
+                    || !("1".equals(c[4]) || "2".equals(c[4]))) return null;
+            out.add(c[1] + "," + c[2] + "," + c[3] + "," + c[4] + "," + c[5]);
+        }
+        return out.isEmpty() ? null : String.join(";", out);
+    }
+
+    private static String formatFourColPlan(List<String[]> primary, List<String[]> legacy) {
+        List<String[]> combined = new ArrayList<>();
+        if (primary != null) combined.addAll(primary);
+        if (legacy != null) combined.addAll(legacy);
+        if (combined.isEmpty()) return null;
+        List<String> out = new ArrayList<>();
+        for (String[] c : combined) {
+            if (c.length != 5 || !c[1].matches("[0-9a-f]{32}")) return null;
+            out.add(c[1] + "," + c[2] + "," + c[3] + "," + c[4]);
+        }
+        return out.isEmpty() ? null : String.join(";", out);
+    }
+
+    private static String formatAspectPlan(List<String[]> list) {
+        if (list == null || list.isEmpty()) return null;
+        Set<String> kinds = new HashSet<>(Arrays.asList(
+                "ratio_f32", "width_movz", "width_u32", "area_width_u32", "area_height_u32",
+                "nop", "ratio_fmov", "ratio_movz", "ratio_movk"));
+        List<String> out = new ArrayList<>();
+        for (String[] c : list) {
+            if (c.length != 5 || !c[1].matches("[0-9a-f]{32}") || !kinds.contains(c[2])
+                    || !c[3].matches("m0x[0-9a-f]+") || !c[4].matches("[0-9a-f]{8}")) return null;
+            out.add(c[1] + "," + c[2] + "," + c[3] + "," + c[4]);
+        }
+        return out.isEmpty() ? null : String.join(";", out);
+    }
+
+    private static String formatFpsLock(List<String[]> list) {
+        if (list == null || list.isEmpty()) return null;
+        Set<String> kinds = new HashSet<>(Arrays.asList(
+                "fps_f32", "vsyncs_i32", "ms_f32", "fps_i32", "ticks_u32", "secs_f32",
+                "mode_u32", "fps_f64", "min_vsyncs_i32", "extra_vsyncs_u8", "interval_i32",
+                "interval_mode_u32"));
+        List<String> out = new ArrayList<>();
+        for (String[] c : list) {
+            if (c.length != 7 || !c[1].matches("[0-9a-f]{32}") || !kinds.contains(c[2])
+                    || !c[3].matches("@0x[0-9a-f]+|0x[0-9a-f]+(/0x[0-9a-f]+){1,4}")
+                    || !("1".equals(c[4]) || "2".equals(c[4]))
+                    || !c[5].matches("[0-9]{1,10}")
+                    || !c[6].matches("[A-Za-z0-9 ._/()'+:-]{1,47}")) return null;
+            out.add(c[1] + "," + c[2] + "," + c[3] + "," + c[4] + "," + c[5] + "," + c[6]);
+        }
+        return out.isEmpty() ? null : String.join(";", out);
+    }
+
+    private static String formatDrsFloor(List<String[]> list) {
+        if (list == null || list.isEmpty()) return null;
+        Set<String> builds = new HashSet<>();
+        List<String> out = new ArrayList<>();
+        for (String[] c : list) {
+            if (c.length != 6 || !c[1].matches("[0-9a-f]{32}") || !builds.add(c[1])
+                    || !c[2].matches("@0x[0-9a-f]+") || !c[3].matches("0x[0-9a-f]{8}")
+                    || !c[4].matches("@0x[0-9a-f]+=0x([0-9a-f]{8}|[0-9a-f]{16})(/@0x[0-9a-f]+=0x([0-9a-f]{8}|[0-9a-f]{16})){0,7}")
+                    || !c[5].matches("[A-Za-z0-9 ._()'+:-]{1,47}")) return null;
+            out.add(c[1] + "," + c[2] + "," + c[3] + "," + c[4] + "," + c[5]);
+        }
+        return out.isEmpty() ? null : String.join(";", out);
     }
 
     // ---- Context helper overloads ----
@@ -1208,6 +1418,9 @@ public final class PnkStore {
         Arrays.sort(children);
         for (File child : children) {
             String rel = top.toPath().relativize(child.toPath()).toString().replace(File.separatorChar, '/');
+            if (rel.indexOf(':') >= 0) {
+                throw new IOException("The .pnk kit holds a path with ':' (" + rel + ")");
+            }
             if (child.isDirectory()) {
                 copyModule(kitRoot, top, child, tmpDest, profile);
                 continue;
