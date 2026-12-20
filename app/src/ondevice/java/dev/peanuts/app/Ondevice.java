@@ -630,7 +630,8 @@ final class Ondevice {
             if (f.pack != null) {
                 File pd = f.packDir;
                 String lp = PackCheck.shaders(pd, r.titleId);
-                boolean code = f.build != null || again && !Boolean.TRUE.equals(f.code), shaders = lp != null;
+                boolean kitChanged = dev.peanuts.build.PnkStore.changedSince(a, r.titleId, pd);   // a .pnk kit installed, updated or removed since this build: both steps again
+                boolean code = f.build != null || again && !Boolean.TRUE.equals(f.code) || kitChanged, shaders = lp != null || kitChanged;
                 if (!code && !shaders) { adopt(r, pd, false, false); return; }
                 Runnable redo = () -> adopt(r, pd, code, shaders);
                 if (start) { redo.run(); return; }
@@ -639,7 +640,8 @@ final class Ondevice {
                                 : "Converting the game's code takes a few minutes. Then the app makes its shaders for this phone, " + ShaderLibs.jobMinutesText(Profile.of(r.titleId).shaderTotal) + ", in the background.")
                         : code ? "Converting the game's code takes a few minutes, in the background. The shaders are up to date."
                         : shadersText(pd, r.titleId);
-                String why = (f.build != null ? f.build + "\n\n" : again && code ? "The build's game code was made by other tools than this app's.\n\n" : "") + (lp != null ? lp + "\n\n" : "");
+                String why = (f.build != null ? f.build + "\n\n" : kitChanged ? dev.peanuts.build.PnkStore.KIT_CHANGED + "\n\n"
+                        : again && code ? "The build's game code was made by other tools than this app's.\n\n" : "") + (lp != null ? lp + "\n\n" : "");
                 Ui.explain(a, code ? "Update the build?" : "Make the shaders?", what, why + "Build: " + pd)
                         .setPositiveButton(code ? "Prepare again" : "Prepare", (d, w) -> redo.run())
                         .setNeutralButton("Pick another pack folder", (d, w) -> Folders.pickPack(a))

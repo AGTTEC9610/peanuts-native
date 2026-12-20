@@ -154,7 +154,7 @@ public final class GameSheet {
         if (stop != null) return BuildSteps.shortCause(stop.code);
         if (title.status == LibraryScanner.Status.READY) {
             UpdateFound.Found f = found();
-            return f != null ? UpdateFound.what(f, updateName(f)) : "Built";
+            return f != null ? UpdateFound.what(f, updateName(f)) : dev.peanuts.build.PnkStore.changedSince(a, titleId, title.packDir) ? "Build needed" : "Built";
         }
         return foundLine();
     }
@@ -194,7 +194,16 @@ public final class GameSheet {
 
     /** The yellow button of a game without a build (null: the page has none, as for a built game, whose button is Play, or one that builds now) */
     Primary primary() {
-        if (title == null || unknown() || title.status == LibraryScanner.Status.READY) return null;
+        if (title == null) return null;
+        if (unknown()) {
+            Primary p = new Primary();
+            p.label = "Import .pnk kit";
+            p.line = "Add support for this game from a .pnk kit file";
+            p.icon = R.drawable.ic_build;
+            p.run = () -> KitImportUi.pickPnk(a, titleId, this::afterPnkImported);
+            return p;
+        }
+        if (title.status == LibraryScanner.Status.READY) return null;
         Library lib = Library.now();
         if (lib == null || lib.building(titleId)) return null;
         Primary p = new Primary();
@@ -422,6 +431,16 @@ public final class GameSheet {
         }
         if (unknown()) {
             PUi.add(box, info(Upstream.profileMissing(title.titleId, title.name)), 4);
+            LinearLayout c = card();
+            c.addView(PUi.heading(a, "Import a .pnk kit"));
+            PUi.add(c, PUi.body(a, "Add support for this game from a .pnk kit file without updating or restarting the app."), 6);
+            Button importBtn = PUi.button(a, "Import .pnk kit", PUi.Kind.TONAL,
+                    Haptics.on(Haptics.Word.TICK, v -> KitImportUi.pickPnk(a, titleId, this::afterPnkImported)));
+            PUi.add(c, importBtn, 12, PUi.wrap());
+            PUi.add(box, c, 12);
+            explain(c, () -> show(start("pnk", "build", "Import a .pnk kit",
+                    "Add support for this game from a .pnk kit file without updating or restarting the app.", null),
+                    keys(new String[] {"A", "Import .pnk kit"}, new String[] {"B", "Back"})));
             return;
         }
         Library lib = Library.now();
@@ -448,6 +467,8 @@ public final class GameSheet {
         files(without, building);
         // where and how
         whereAndHow(building);
+        // a .pnk kit the player installed: what it is, and Remove
+        if (!building) pnkKit();
         // the quiet ways
         quiet(building, title.base != null && title.base.canReimport());
     }
@@ -672,9 +693,11 @@ public final class GameSheet {
         String id = titleId;
         new Thread(() -> {
             BuiltWith.Result r = BuiltWith.of(pack, id, dev.peanuts.app.BuildConfig.NX_DMSH_VK_CHAIN, dev.peanuts.app.BuildConfig.NX_DMSH_CHAIN);
+            boolean kitChanged = dev.peanuts.build.PnkStore.changedSince(a, id, pack);   // a .pnk kit installed, updated or removed since this build
             a.runOnUiThread(() -> {
                 if (!built.isAttachedToWindow()) return;
                 String label = BuiltWith.label(r), warning = BuiltWith.warning(r), note = BuiltWith.note(r);
+                if (kitChanged) warning = dev.peanuts.build.PnkStore.KIT_CHANGED;   // the build is of another .pnk kit: it needs a build, whatever made its shaders
                 if (warning != null) { built.setText(warning); built.setTextColor(PUi.col(a, R.color.pn_danger)); }
                 else if (label != null) built.setText(note != null ? label + ". " + note : label + ".");
                 built.setVisibility(built.getText().length() == 0 ? View.GONE : View.VISIBLE);
@@ -1231,8 +1254,48 @@ public final class GameSheet {
         int dlcs = dlcIn();
         if (dlcs > 0) e.rows.add(new CharSequence[] {"DLC", dlcs == 1 ? "1" : String.valueOf(dlcs)});
         if (companion != null) e.rows.add(new CharSequence[] {"Companion", installCompanion ? "Installs after the build" : "Not installed"});
-        if (p.enabled) e.rows.add(new CharSequence[] {"Time", estimate().words()});
+        if (!unknown() && p.enabled) e.rows.add(new CharSequence[] {"Time", estimate().words()});
         show(e, keys(p.enabled ? new String[] {"A", p.label} : null, new String[] {"B", "Back"}, new String[] {"L", ""}, new String[] {"R", "Areas"}));
+    }
+
+    /** The game's installed .pnk kit (PnkStore): its name and version, and Remove, which deletes it; the next build is made without it */
+    private void pnkKit() {
+        dev.peanuts.build.PnkStore.InstalledKit kit = dev.peanuts.build.PnkStore.installedMeta(a, titleId);
+        if (kit == null) return;
+        LinearLayout c = card();
+        c.addView(PUi.heading(a, ".pnk kit"));
+        String what = kit.name + " " + kit.version + (kit.tierLevel >= 2 ? ", not signed" : "");
+        PUi.add(c, PUi.body(a, what + ". Builds of this game use it."), 6);
+        android.content.Context app = a.getApplicationContext();
+        String id = titleId;
+        Button rm = PUi.button(a, "Remove kit", PUi.Kind.TONAL, Haptics.on(Haptics.Word.TICK, v -> PUi.confirmDanger(a, "Remove the .pnk kit?",
+                "The kit and its controller layouts are deleted. Build the game again to play it without the kit"
+                        + (('\n' + dev.peanuts.app.BuildConfig.NX_PROFILES).contains("\n" + id + "\t") ? "." : ". This app version does not include the game, so it leaves the list."),
+                "Remove", () -> new Thread(() -> {
+                    boolean gone = dev.peanuts.build.PnkStore.remove(app, id);
+                    try { dev.peanuts.app.TouchPage.dropKitControls(app, id); }
+                    catch (RuntimeException e) { android.util.Log.w("peanuts", "pnk " + id + ": the kit's controller layouts were not removed: " + e); }
+                    Upstream.reloadProfiles();
+                    a.runOnUiThread(() -> {
+                        if (a.isFinishing() || a.isDestroyed()) return;
+                        Library.kitsChanged();
+                        Toasts.makeText(a, gone ? "Kit removed." : "The kit could not be removed.", Toast.LENGTH_LONG).show();
+                        afterPnkImported();
+                    });
+                }, "pnk-remove").start())));
+        PUi.add(c, rm, 12, PUi.wrap());
+        PUi.add(box, c, gap());
+        explain(c, () -> show(start("pnk", "build", ".pnk kit", what + ". Remove kit deletes it; the next build is made without it.", null),
+                keys(new String[] {"A", "Remove kit"}, new String[] {"B", "Back"})));
+    }
+
+    private void afterPnkImported() {
+        Runnable pageAgain = again != null ? again : GamePage.again();
+        if (pageAgain != null && !a.isFinishing() && !a.isDestroyed()) {
+            pageAgain.run();
+        } else {
+            refresh();
+        }
     }
 
     private void explainLive() {

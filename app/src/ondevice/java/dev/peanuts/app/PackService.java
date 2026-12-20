@@ -698,6 +698,8 @@ public final class PackService extends Service {
         try {
             // A job of a game this app version does not include (a job.json an APK with its profile made: the launcher remembers it across installs): its steps would
             // run with no profile in tools.zip and stop at an error no one can act on. One sentence instead, and no Retry (the card shows none for FIX_NONE)
+            boolean pnk = dev.peanuts.build.PnkStore.installedMeta(this, j.titleId()) != null;   // an installed .pnk kit (PnkStore): its game may be one this APK lacks
+            if (pnk) Profile.reload();   // this process read the table before the kit came (a kit installed while the packer ran)
             String missing = Profile.missing(j.titleId(), j.name());
             if (missing != null) {
                 stepLog(j, "not started: " + missing);
@@ -719,13 +721,30 @@ public final class PackService extends Service {
             j.state("running", null, null);
             save(j, true);
             RewriteBeside.stopLeftover(besidePid(j));   // a rewrite an earlier packer process left running
+            boolean fresh = false;   // the game's folder was just written from the build kit
             if (dev.peanuts.build.Kits.remote()) {
                 // program n of a multi-program game (nextProgram, Ondevice.programDue) has a kit of its own, which the game's build gets with its own
                 // (BuildService.stepKit); one not on the phone yet (a build before that, a download that failed) is fetched here, else the job says why
-                if (j.program() > 0 && dev.peanuts.build.Kits.kit(this, j.titleId()) == null)
+                if (!pnk && j.program() > 0 && dev.peanuts.build.Kits.kit(this, j.titleId()) == null)
                     dev.peanuts.build.Kits.fetch(this, j.titleId(), j.name(), (done, total) -> { }, line -> stepLog(j, line));
-                dev.peanuts.build.Kits.place(this, PackNative.repo(), j.titleId());   // a remote APK's build kit, over the game's folder of the unpacked tools
+                if (!pnk || dev.peanuts.build.Kits.kit(this, j.titleId()) != null) {
+                    dev.peanuts.build.Kits.place(this, PackNative.repo(), j.titleId());   // a remote APK's build kit, over the game's folder of the unpacked tools
+                    fresh = true;
+                }
             }
+            // the .pnk kit's tables and seeds over the game's folder, last: the player chose it. Without one (removed), the folder a kit was placed over is the APK's again
+            if (pnk) dev.peanuts.build.PnkStore.placeForPack(dev.peanuts.build.PnkStore.dir(this), PackNative.repo(), j.titleId(), fresh,
+                    dev.peanuts.build.Kits.ownPatchesSha256(this, j.titleId()));
+            else dev.peanuts.build.PnkStore.unplace(PackNative.repo(), j.titleId(), fresh);
+            // the kit this build uses, in the pack: a kit installed, updated or removed since makes the pack need a build (Kits.fix, Ondevice). "pending" until the
+            // job is done, so a build that fails or stops part way is never taken for one made with this kit
+            String kitNow = dev.peanuts.build.PnkStore.identity(dev.peanuts.build.PnkStore.dir(this), j.titleId());
+            if (dev.peanuts.build.PnkStore.resumedWithOtherKit(dev.peanuts.build.PnkStore.builtWith(j.pack()), kitNow)) {   // a Retry after the kit changed
+                stepLog(j, "build kit: the .pnk kit changed since this build started: its code, shaders and pack are made again");
+                for (int k = Job.REWRITE; k < Job.STEPS.length; k++) j.stepState(Job.STEPS[k], "pending");
+                save(j, true);
+            }
+            if (!"none".equals(kitNow) || j.pack().isDirectory()) dev.peanuts.build.PnkStore.recordBuilt(j.pack(), dev.peanuts.build.PnkStore.pending(kitNow));
             int i;
             while ((i = nextStep(j)) >= 0) {   // nextStep (the rewrite beside)
                 if (!waitWhileAuto(j)) break;
@@ -771,6 +790,7 @@ public final class PackService extends Service {
                 if (s.equals("split")) Job.deleteTree(j.splitScan(this));   // recorded done: the scan results are no longer needed
             }
             if (j.next() < 0) {
+                dev.peanuts.build.PnkStore.recordBuilt(j.pack(), kitNow);   // every step done: the pack is made with the kit placed above
                 j.state("done", null, null);
                 // the split and the translation results are not needed once the library is in the pack
                 try {
@@ -1341,7 +1361,12 @@ public final class PackService extends Service {
                     System.arraycopy(extra, 0, withMods, argv.length, extra.length);
                     argv = withMods;
                 }
-
+                // An installed .pnk kit's game plays with a profile.bin made from the game.tsv the kit placed (PnkStore.placeForPack), beside the pack, where
+                // GenericProfile reads it first: the host's own format, which the kit's compiled profile.bin is not; an APK without the game has no asset of it
+                if (dev.peanuts.build.PnkStore.installedMeta(this, j.titleId()) != null) {
+                    argv = java.util.Arrays.copyOf(argv, argv.length + 1);
+                    argv[argv.length - 1] = "--own-profile";
+                }
                 break;
             }
             default:
@@ -1575,6 +1600,7 @@ public final class PackService extends Service {
         File have = new File(split, "shader_map.tsv");
         try {
             File want = new File(PackNative.repo(), "games/" + j.titleId() + "/shader_map.tsv");
+            if (!want.isFile() && dev.peanuts.build.PnkStore.installedMeta(this, j.titleId()) != null) return null;   // a .pnk kit's game without a shader map: the split is what the game has
             if (tableRows(Files.readAllBytes(want.toPath())).equals(tableRows(Files.readAllBytes(have.toPath())))) return null;   // without the comment lines (shader_split.py tables_data, upstream's since Banana Native v0.3.22; table_rows before: the header prose changed with the tool's wording on 2026-10-28, and 86 profiles carry the older prose)
             if (ShaderLibs.absentOptional(want.getParentFile(), have, j.version()) != null) return null;   // a registered build that lacks only the profile's optional shaders (the shaders step leaves them out); j.version(): or only what another listed version of the game has, checked before any message below
             if (dev.peanuts.build.RuntimeShaderMap.missingRuntime(want, have) != null) return null;   // boot-generated shaders are completed by Build, not missing DLC
