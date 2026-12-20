@@ -35,6 +35,7 @@
 #define LOST_MS 2000             // a station's link to the host silent this long, with a resume token: dialled again at once
 #define LOST_PLAY_MS 1000        // the same while the game exchanges datagrams (a datagram within SESSION_MS): no datagram and no frame for 1 s
 #define SESSION_MS 3000
+#define PLAY_PING_MS 250         // a station's pings in a session: its PONGs keep a quiet game's link heard
 #define RESUME_MS 10000          // a node waits this long for its station to come back (from the station's last word); the station tries as long
 #define HELLO_TIMEOUT_MS 3000
 #define CONNECT_TIMEOUT_MS 3000
@@ -1410,13 +1411,14 @@ static void link_timers(coop_node *n, conn *c, peer *p, int64_t now) {
         return;
     }
     if (c->state == CONN_READY) {
-        if (now - c->ping_at >= PING_MS) { uint8_t t[MP_PING_LEN]; put64(t, (uint64_t)now); cmp_send_frame(n, c, M_PING, t, sizeof t); c->ping_at = now; }
         int64_t quiet = p && cmp_up(n) == p && n->has_rtok ? LOST_MS : LINK_TIMEOUT_MS;   // a station that can resume does not wait 10 s
+        // in a session (a game datagram from the host within SESSION_MS) a station pings every PLAY_PING_MS, so its PONGs come back several times a
+        // second whatever the game sends, and a second without any frame or datagram is a lost link (a game gives up on a peer after a few seconds:
+        // Mario Kart 8 Deluxe at about 4)
+        int play = quiet == LOST_MS && n->dg_rx_at && now - n->dg_rx_at < SESSION_MS;
+        if (now - c->ping_at >= (play ? PLAY_PING_MS : PING_MS)) { uint8_t t[MP_PING_LEN]; put64(t, (uint64_t)now); cmp_send_frame(n, c, M_PING, t, sizeof t); c->ping_at = now; }
         int64_t heard = c->last_rx;
-        if (quiet == LOST_MS && n->dg_rx_at && now - n->dg_rx_at < SESSION_MS) {   // in a session the game's datagrams come many times a second
-            quiet = LOST_PLAY_MS;   // (a game gives up on a peer after a few seconds: Mario Kart 8 Deluxe at about 4)
-            if (n->dg_rx_at > heard) heard = n->dg_rx_at;
-        }
+        if (play) { quiet = LOST_PLAY_MS; if (n->dg_rx_at > heard) heard = n->dg_rx_at; }
         if (now - heard >= quiet) conn_close(n, c, p, quiet == LOST_PLAY_MS ? "nothing for 1 s while playing" : quiet == LOST_MS ? "silent for 2 s" : "silent for 10 s");
         else if (!p && c->relay && c->node <= 0 && !c->accept_pending && now - c->opened >= RELAY_JOIN_MS) conn_close(n, c, NULL, "through the relay 30 s without joining");
     } else if ((c->state == CONN_HELLO || c->state == CONN_AUTH || c->state == CONN_RELAY) &&

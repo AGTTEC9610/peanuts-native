@@ -60,7 +60,7 @@ Peanuts Co-op carries a game's local wireless mode between devices on the same n
   the lobby's NetworkInfo a scan lists them without a link, and Connect dials the relay with the room's code.
 - **Link stats.** Every link pings each second with its send time (older builds answer without it): the RTT, smoothed. Each datagram's
   sequence number shows the gaps, over the last 256: the loss. The route is `lan`, `relay` or `direct`.
-- **Resume.** A host gives each station a resume token in ACCEPT. A station whose link is silent for 2 s dials again at once (its room's
+- **Resume.** A host gives each station a resume token in ACCEPT. A station whose link is silent for 2 s (1 s in a session, while the host's datagrams come and the station pings every 250 ms) dials again at once (its room's
   relay, or with a code every other try through the relay: it may have left the network) and asks for its node with the token, proven over a
   value of the new link's own keys (never the token itself, so someone with the code who stands in for the host meanwhile learns nothing that
   works at the real host); the host
