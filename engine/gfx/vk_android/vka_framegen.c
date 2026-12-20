@@ -61,10 +61,13 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     if (atomic_load(&g_on) > 0) { atomic_store(&g_state, -1); reason("%s", "not in this build (built without NX_LSFG)"); vka_fps_fg(-1, 1); }
     return 0;
 }
+const char *nxhost_framegen_backend(void) { return ""; }
+void nxhost_framegen_backend_set(const char *name) { (void)name; }
 #else
 enum { NFG = 3 };
 static struct {
     int state;                         // 0 not tried, 1 ready (a backend loaded: be), -1 unavailable
+    int ask;                           // the ask be was picked with (VKA_FG_ASK_*), valid while state is not 0: a different one chosen in game picks again
     const vka_fg_backend *be; int built; VkExtent2D ext; int flow;   // built: be is made for ext (and flow, when it uses one)
     vka_img *out[LSFG_MAX_GENERATIONS]; VkImageView out_view[LSFG_MAX_GENERATIONS];
     VkCommandPool pool; struct { VkCommandBuffer cb; VkFence fence; vka_img *held; int submitted; } fr[NFG]; unsigned fi;
@@ -72,8 +75,18 @@ static struct {
     double out_period, longer_since;   // the output period the window's frame rate is set for, and since when a longer one is wanted
 } F;
 
+// The generator: the one running ("lsfg", "zerofg"; "" before one loaded or when none could), for the launcher's overlay. A choice made in game
+// (nxhost_framegen_backend_set: "lsfg", "zerofg" or "auto") drops the running one at the next game frame and picks again, as DM_FG_BACKEND does at the start
+static _Atomic int g_backend = -1, g_live_ask = -1;
+const char *nxhost_framegen_backend(void) { int b = atomic_load(&g_backend); return b < 0 ? "" : vka_fg_backend_name(b); }
+void nxhost_framegen_backend_set(const char *name) {
+    int ask = vka_fg_backend_ask(name);
+    if (ask == VKA_FG_ASK_UNKNOWN) { VRED("frame generation: generator %s chosen in game is not lsfg, zerofg or auto: ignored", name ? name : "(null)"); return; }
+    atomic_store(&g_live_ask, ask);
+}
+
 static double mono_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
-static void unavailable(const char *why, const char *a) { F.state = -1; reason(why, a); atomic_store(&g_state, -1); VRED("frame generation unavailable: %s", g_reason); }
+static void unavailable(const char *why, const char *a) { F.state = -1; atomic_store(&g_backend, -1); reason(why, a); atomic_store(&g_state, -1); VRED("frame generation unavailable: %s", g_reason); }
 
 // The device must have what the shaders use (Float16, StorageImageExtendedFormats, StorageImageWriteWithoutFormat), null descriptors, and storage images of the chain's formats
 static const char *device_miss(void) {
@@ -91,16 +104,18 @@ static const char *device_miss(void) {
 }
 
 // ---------- LSFG, the backend that reads the player's Lossless.dll ----------
-static struct { lsfg_modules mods; lsfg_chain *chain; } L;
+static struct { lsfg_modules mods; lsfg_chain *chain; int loaded; } L;
 static int lsfg_load(char *why, int n) {
     const char *miss = device_miss();
     if (miss) { snprintf(why, (size_t)n, "the GPU lacks %s", miss); return 0; }
+    if (L.loaded) return 1;   // picked again in the same run (a switch back from ZeroFG in game): the DLL's modules are still here
     const char *path = getenv("DM_LSFG_DLL");
     if (!path || !*path) { snprintf(why, (size_t)n, "%s", "no Lossless.dll (the launcher looks in Documents/Emulation/bios, Switch2 and the app's files; or pick it in the launcher)"); return 0; }
     uint64_t t0 = now_ns();
     int r = lsfg_dll_load(path, &L.mods);
     if (r) { snprintf(why, (size_t)n, "%s: %s", path, lsfg_status_name(r)); return 0; }
     VLOG("frame generation: %d shaders from %s (%.1f ms)", L.mods.n, path, (now_ns() - t0) / 1e6);
+    L.loaded = 1;
     return 1;
 }
 static int lsfg_build(VkExtent2D e, int flow, vka_img *const outs[LSFG_MAX_GENERATIONS], VkImageView views[LSFG_MAX_GENERATIONS]) {
@@ -135,7 +150,9 @@ static const vka_fg_backend *const BACKENDS[VKA_FG_NBACKENDS] = {[VKA_FG_LSFG] =
 static int load(void) {
     if (F.state) return F.state > 0;
     const char *e = getenv("DM_FG_BACKEND");
-    int ask = vka_fg_backend_ask(e), built[VKA_FG_NBACKENDS], order[VKA_FG_NBACKENDS];
+    int live = atomic_load(&g_live_ask), ask = vka_fg_backend_ask(e), built[VKA_FG_NBACKENDS], order[VKA_FG_NBACKENDS];
+    if (live >= 0) { ask = live; e = vka_fg_ask_name(live); }   // chosen in game since the start
+    F.ask = ask;
     for (int b = 0; b < VKA_FG_NBACKENDS; b++) built[b] = BACKENDS[b] != NULL;
     if (ask == VKA_FG_ASK_UNKNOWN) VRED("frame generation: DM_FG_BACKEND=%s is not lsfg, zerofg or auto: auto", e);
     int n = vka_fg_backend_order(ask, built, order);
@@ -148,7 +165,7 @@ static int load(void) {
         if (ask == VKA_FG_ASK_LSFG || ask == VKA_FG_ASK_ZEROFG) VLOG("frame generation: %s (DM_FG_BACKEND=%s)", b->name, e);
         else if (!i) VLOG("frame generation: %s (auto: %s)", b->name, order[i] == VKA_FG_LSFG ? "Lossless.dll loaded" : "LSFG is not in this build");
         else VLOG("frame generation: %s (auto: %s not available: %s)", b->name, BACKENDS[order[0]]->name, why[0]);
-        F.be = b; F.state = 1;
+        F.be = b; F.state = 1; atomic_store(&g_backend, order[i]);
         return 1;
     }
     if (n == 1) { unavailable("%s", why[0]); return 0; }
@@ -295,10 +312,17 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
     *hold = 0; *out_period = 0; *wait_ns = 0;
     if (vka_hung()) return 0;
     int on = atomic_load(&g_on) > 0, mult = atomic_load(&g_mult), target = atomic_load(&g_target), flow = atomic_load(&g_flow);
+    int live = atomic_load(&g_live_ask);
+    if (F.state && vka_fg_backend_switch(live, F.ask)) {   // another generator chosen in game: drop this one (or its failure) and pick again
+        VLOG("frame generation: %s chosen in game (was %s)", vka_fg_ask_name(live), F.be ? F.be->name : "unavailable");
+        teardown(); F.state = 0; F.be = NULL; atomic_store(&g_backend, -1);
+    }
     if (!on) {
         if (F.built) { teardown(); VLOG("frame generation off"); }
-        if (F.state >= 0) { atomic_store(&g_state, 0); reason("%s", "off"); }
-        vka_fps_fg(F.state < 0 ? -1 : 0, 1);
+        // Off forgets a failure (LSFG without its DLL, say): the overlay and the panel say off, and the next on tries the choice again
+        if (F.state < 0) { F.state = vka_fg_state_when_off(F.state); F.be = NULL; atomic_store(&g_backend, -1); }
+        atomic_store(&g_state, 0); reason("%s", "off");
+        vka_fps_fg(0, 1);
         return 0;
     }
     if (!load()) { vka_fps_fg(-1, 1); return 0; }

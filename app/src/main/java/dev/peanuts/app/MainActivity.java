@@ -50,7 +50,7 @@ public final class MainActivity extends Activity {
     private LinearLayout gameBox;   // the game cards (refresh)
     private PeanutBackgroundView bananas;   // the drifting bananas behind the screen
     private TextView poppedText;   // Settings › About: "Bananas Popped: n" (null when Settings is not shown)
-    private Ui.Setting overlayRow, resRow, capRow, upsRow, sharpRow, drsRow, lsfgRow, gpuRow, updateRow, timeRow;
+    private Ui.Setting overlayRow, resRow, capRow, upsRow, sharpRow, drsRow, lsfgRow, fgOptionsRow, gpuRow, updateRow, timeRow;
     private boolean resumed, settingsPage;
     private boolean advancedOpen;   // the Advanced page (AdvancedPage) is open over Settings or a game's page
     private String advancedTitleId, advancedName;   // its game (null: Settings' page for every game)
@@ -405,8 +405,18 @@ public final class MainActivity extends Activity {
         drsRow = new Ui.Setting(this, "📐", "Dynamic resolution", v -> DrsSlider.dialog(this, "", Prefs.drs(this), null, true, w -> Prefs.drsDefault(this, w),
                 this::refreshSettings)).chevron(this);
         perf.addView(drsRow.view);
-        lsfgRow = new Ui.Setting(this, "✨", "Frame generation", v -> frameGen()).chevron(this);
+        // Frame generation as the Upscaler: the generator picked from a list (Off, ZeroFG, LSFG), and its options in a row of their own while one is chosen
+        lsfgRow = new Ui.Setting(this, "✨", "Frame generation", v -> {
+            if (!BuildConfig.NX_LSFG) { frameGen(); return; }
+            int[] o = FrameGenChoice.offered(BuildConfig.NX_ZEROFG);
+            pick("Frame generation", FrameGenChoice.labels(BuildConfig.NX_ZEROFG), FrameGenChoice.index(Lsfg.choice(this), BuildConfig.NX_ZEROFG), w -> {
+                Lsfg.choice(this, null, o[w]);
+                if (o[w] == FrameGenChoice.LSFG && Lsfg.find(this) == null) pickLosslessDll();   // LSFG needs the player's own DLL: the picker at once, never ZeroFG instead
+            });
+        }).chevron(this);
         perf.addView(lsfgRow.view);
+        fgOptionsRow = new Ui.Setting(this, "🎚️", "Frame generation options", v -> frameGen()).chevron(this);
+        perf.addView(fgOptionsRow.view);
         TextView hint = Ui.small(this, "A game's own settings (tap its tile) override these.");
         hint.setPadding(dp(4), 0, dp(4), 0);
         Ui.add(content, hint, 8);
@@ -481,9 +491,9 @@ public final class MainActivity extends Activity {
         StringBuilder ids = new StringBuilder();   // the games this build includes, so a player can tell whether it has theirs (Profile.missing points here)
         for (Profile p : Profile.all()) ids.append("\n· ").append(p.name).append(" (").append(p.titleId).append(")");
         String basedOn = !BuildConfig.NX_PEANUTS_ID.isEmpty()   // the fork credits Banana Native and its maker first (a Peanuts build, whatever its -PnxAppId)
-                ? "Peanuts Native is a fork of Banana Native by moceure (GPL-3.0), which is based on nxnative by seedds. Companions run on the Eden Duo runtime. LSFG from Eden (GPL-3.0)."
-                : "Based on nxnative by seedds. LSFG from Eden (GPL-3.0).";
-        TextView t = Ui.small(this, "Games in this app:" + ids + "\n\n" + basedOn + (BuildConfig.NX_LSFG ? "" : " Built without LSFG."));   // basedOn above
+                ? "Peanuts Native is a fork of Banana Native by moceure (GPL-3.0), which is based on nxnative by seedds. Companions run on the Eden Duo runtime. LSFG from Eden (GPL-3.0). ZeroFG by hy300leosquizz and the ZeroFG contributors (Apache-2.0)."
+                : "Based on nxnative by seedds. LSFG from Eden (GPL-3.0). ZeroFG by hy300leosquizz and the ZeroFG contributors (Apache-2.0).";
+        TextView t = Ui.small(this, "Games in this app:" + ids + "\n\n" + basedOn + (BuildConfig.NX_LSFG ? "" : " Built without LSFG.") + (BuildConfig.NX_ZEROFG ? "" : " Built without ZeroFG."));   // basedOn above
         t.setTextIsSelectable(true);
         Ui.add(about, t, 10);
         refreshSettings();
@@ -508,7 +518,8 @@ public final class MainActivity extends Activity {
         sharpRow.value(GameUpscaler.sharpName(GameUpscaler.sharp(this)));
         sharpRow.view.setVisibility(GameUpscaler.mode(this) == GameUpscaler.MODE_FSR ? View.VISIBLE : View.GONE);
         drsRow.value(Prefs.DRS_NAMES[Prefs.drs(this)]);
-        lsfgRow.value(!BuildConfig.NX_LSFG ? "Not in this build" : Lsfg.on(this) ? "On · " + Lsfg.multiplier(this) + "x" + (Lsfg.find(this) == null ? " · Lossless.dll missing" : "") : "Off");
+        lsfgRow.value(!BuildConfig.NX_LSFG ? "Not in this build" : Lsfg.summary(this, null));   // Lsfg.summary: the generator with its multiplier or target, or that LSFG needs the DLL
+        fgOptionsRow.view.setVisibility(BuildConfig.NX_LSFG && Lsfg.on(this) ? View.VISIBLE : View.GONE);   // as FSR sharpness under the Upscaler: only while a generator is chosen
         GpuDriver.Info d = GpuDriver.selected(this);
         gpuRow.value(d == null ? "System" : d.label());
         timeRow.value(TimeOfDay.label(this));
@@ -1185,6 +1196,8 @@ public final class MainActivity extends Activity {
         if (request == PICK_DLL) {
             String err = Lsfg.install(this, data.getData());
             dev.peanuts.ui.Toasts.makeText(this, err == null ? "Lossless.dll installed" : "Lossless.dll not installed: " + err, Toast.LENGTH_LONG).show();
+            refreshSettings();   // Frame generation's row: no more "needs your Lossless.dll"
+            if (settingsGame != null) gameSettingsAgain();   // the game page's row too, when it was picked from there
             return;
         }
         String path = PathUtil.treeToPath(data.getData());
@@ -1731,17 +1744,23 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Cancel", null).show();
     }
 
-    /** Frame generation's settings and the Lossless.dll found (or a manual pick when it is in none of the known places) */
+    /** Frame generation's options for every game (Lsfg.optionRows: target, multiplier, LSFG's motion estimation), what the chosen generator needs, and the Lossless.dll found
+     *  (or a manual pick when it is in none of the known places) */
     private void frameGen() {
         dev.peanuts.ui.Sheet.Body box = new dev.peanuts.ui.Sheet.Body(this);
         File dll = Lsfg.find(this);
-        Lsfg.rows(this, box, Lsfg.note + (dll != null ? "" : ". Put it in Documents/Emulation/bios or Switch2, or pick it."), null, () -> {});
-        box.group(Ui.small(this, "Ported from Eden (GPL-3.0-or-later). Lossless.dll is yours; it is never part of the app."));
-        Ui.sheet(this, "Frame generation", box).setPositiveButton("Done", null).setOnDismissListener(d -> refreshSettings())
-                .setNeutralButton("Pick Lossless.dll", (d, w) -> {
-                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
-                    startActivityForResult(i, PICK_DLL);
-                }).show();
+        String status = Lsfg.choice(this) == FrameGenChoice.ZEROFG ? "ZeroFG is built in and needs no file."
+                : Lsfg.note + (dll != null ? "" : ". Put it in Documents/Emulation/bios or Switch2, or pick it.");
+        Lsfg.optionRows(this, box, status);
+        box.group(Ui.small(this, "LSFG is ported from Eden (GPL-3.0-or-later) and uses your own Lossless.dll, which is never part of the app. ZeroFG by hy300leosquizz and the ZeroFG contributors (Apache-2.0)."));
+        Ui.sheet(this, "Frame generation options", box).setPositiveButton("Done", null).setOnDismissListener(d -> refreshSettings())
+                .setNeutralButton("Pick Lossless.dll", (d, w) -> pickLosslessDll()).show();
+    }
+
+    /** The system's file picker for Lossless.dll (onActivityResult: Lsfg.install); Settings' and a game page's LSFG choice open it when no DLL is found */
+    void pickLosslessDll() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        startActivityForResult(i, PICK_DLL);
     }
 
     private void shareLog() { shareLog((String) null); }

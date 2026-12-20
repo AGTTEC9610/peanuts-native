@@ -39,6 +39,9 @@ __attribute__((visibility("default"))) void nxhost_framegen_request(int on, int 
 __attribute__((visibility("default"))) int nxhost_env_str(const char *key, char *out, size_t n);
 __attribute__((visibility("default"))) int nxhost_framegen_status(char *buf, int n);
 __attribute__((visibility("default"))) int nxhost_framegen_enabled(void);   // requested state, independent of rendering warm-up
+// The frame generator running ("lsfg", "zerofg"; "" none yet or none could run), and a choice made in game ("lsfg", "zerofg", "auto"): taken at the next game frame
+__attribute__((visibility("default"))) const char *nxhost_framegen_backend(void);
+__attribute__((visibility("default"))) void nxhost_framegen_backend_set(const char *name);
 // Where the letterboxed picture sits in the window's free space, never scaled or cropped: x 0 = left, 1 = right; y 0 = top, 1 = bottom (as the user sees it); 0.5 = centred,
 // the default. Taken from the next present; values outside 0..1 are clamped
 __attribute__((visibility("default"))) void nxhost_picture_place(float x, float y);

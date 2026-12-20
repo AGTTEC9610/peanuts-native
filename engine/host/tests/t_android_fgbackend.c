@@ -1,5 +1,5 @@
 // Frame generation backend choice (engine/gfx/vk_android/vka_fg_backend.h, used by vka_framegen.c load): DM_FG_BACKEND read as lsfg, zerofg or auto, the backends
-// tried in order for each build, and a backend asked for by name never replaced by another.
+// tried in order for each build, a backend asked for by name never replaced by another, and the in-game panel's live switch.
 #include <stdio.h>
 #include <string.h>
 #include "../../gfx/vk_android/vka_fg_backend.h"
@@ -46,6 +46,23 @@ static void order(void) {
     CHECK(!strcmp(order_of(NULL, 0, 0), ""), "%s", order_of(NULL, 0, 0));
 }
 
+// A generator picked in the in-game panel while the game runs: the running one is dropped and the choice made again, only when it differs
+static void live_switch(void) {
+    CHECK(!vka_fg_backend_switch(-1, VKA_FG_ASK_LSFG), "nothing set live: keep the start's");
+    CHECK(!vka_fg_backend_switch(VKA_FG_ASK_ZEROFG, -1), "nothing picked yet: the next load takes the live ask");
+    CHECK(!vka_fg_backend_switch(VKA_FG_ASK_ZEROFG, VKA_FG_ASK_ZEROFG), "the same generator: no rebuild");
+    CHECK(vka_fg_backend_switch(VKA_FG_ASK_ZEROFG, VKA_FG_ASK_LSFG), "LSFG to ZeroFG");
+    CHECK(vka_fg_backend_switch(VKA_FG_ASK_LSFG, VKA_FG_ASK_ZEROFG), "ZeroFG to LSFG");
+    CHECK(vka_fg_backend_switch(VKA_FG_ASK_LSFG, VKA_FG_ASK_AUTO), "auto at the start, LSFG asked for by name");
+    CHECK(!vka_fg_backend_switch(VKA_FG_ASK_UNKNOWN, VKA_FG_ASK_LSFG), "an unknown value never switches");
+    // LSFG failed (no Lossless.dll), then Off: the failure is forgotten (state 0: off, and the next on loads again); a ready backend stays loaded
+    CHECK(vka_fg_state_when_off(-1) == 0, "fail -> off: not tried again yet");
+    CHECK(vka_fg_state_when_off(0) == 0, "never tried stays so");
+    CHECK(vka_fg_state_when_off(1) == 1, "a loaded backend stays loaded while off");
+    CHECK(!strcmp(vka_fg_ask_name(vka_fg_backend_ask("zerofg")), "zerofg") && !strcmp(vka_fg_ask_name(vka_fg_backend_ask("lsfg")), "lsfg")
+          && !strcmp(vka_fg_ask_name(vka_fg_backend_ask(NULL)), "auto"), "ask names round-trip");
+}
+
 // ZeroFG's rules (third_party/zerofg/INTEGRATION.md) as vka_fg_zerofg.c follows them
 static void zerofg(void) {
     CHECK(VKA_FG_ZFG_CONTEXTS <= VKA_FG_ZFG_MAX_CONTEXTS, "%d contexts", VKA_FG_ZFG_CONTEXTS);
@@ -83,6 +100,7 @@ static void zerofg(void) {
 int main(void) {
     ask();
     order();
+    live_switch();
     zerofg();
     if (fails) { printf("t_android_fgbackend: %d failed\n", fails); return 1; }
     printf("t_android_fgbackend: ok\n");

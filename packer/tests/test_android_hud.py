@@ -45,7 +45,7 @@ class Wiring(unittest.TestCase):
         self.assertRegex(sp, r'dev\.peanuts\.ui\.PanelPolish\.apply\(box\);')
         g = (NX / 'GameActivity.java').read_text()
         self.assertRegex(g, r'dev\.peanuts\.overlay\.Hud\.driver\(.*\);')
-        for f, n in (('Overlay.java', 9), ('MainActivity.java', 1), ('SidePanel.java', 1), ('GameActivity.java', 3)):   # the hooks in upstream's files, and no other line
+        for f, n in (('Overlay.java', 10), ('MainActivity.java', 1), ('SidePanel.java', 1), ('GameActivity.java', 3)):   # the hooks in upstream's files, and no other line
             self.assertEqual(sum('dev.peanuts.overlay.Hud' in l for l in (NX / f).read_text().splitlines()), n, f + ': a hook added or gone; change the count with the hook')
         b = (PEA / 'Bridge.java').read_text()
         self.assertIn('public static native int frameTimes(float[] out);', b)
@@ -53,6 +53,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('public static native void graphBars(int n);', b)
         self.assertIn('Bridge.graphBars(bars)', (OV / 'HistogramSpan.java').read_text())
         self.assertIn('Java_dev_peanuts_Bridge_graphBars', (REPO / 'engine' / 'peanuts' / 'peanuts_graph.c').read_text())
+        self.assertIn('dev.peanuts.overlay.Hud.generator(gen);', o)   # the generator's name for the table and the pill (Native.frameGenBackend)
         self.assertIn('PILL_BARS = 6, PILL_FRAMES = 20;', (OV / 'Hud.java').read_text())
         self.assertIn('SECONDARY_SIZE = 1f, GRAPH_SIZE = 1f;', (OV / 'Hud.java').read_text())   # the pill in the in-game menu's look (#1201)
         self.assertIn('new ChipSpan(col)', (OV / 'Hud.java').read_text())

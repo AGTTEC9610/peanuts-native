@@ -123,6 +123,10 @@ final class Native {
 
     /** "<state> <reason>": state 0 off, 1 generating, 2 on and not generating, -1 unavailable, -2 not in this host. */
     static native String frameGenStatus();
+    /** The frame generator running: "lsfg", "zerofg", or "" (none yet, none could run, or an older host). */
+    static native String frameGenBackend();
+    /** The in-game panel's choice of frame generator ("lsfg", "zerofg"): the host drops the running one at the next game frame and starts this one. */
+    static native void frameGenBackendSet(String name);
     /** requested running FG state, including warm-up: 0 off, 1 enabled, -1 unavailable interface. */
     static native int frameGenEnabled();
 

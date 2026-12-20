@@ -60,9 +60,13 @@ class Native {
             throw new AssertionError("native enable preceded request release");
         calls++;
     }
+    static void frameGenBackendSet(String name) {}
 }
+class FrameGenChoice {static String backend(int v){return "zerofg";}}
 class Lsfg {
     static boolean on(Context c,String titleId){return c.enabled;}
+    static int choice(Context c,String titleId){return 1;}
+    static String sentBackend;
     static int multiplier(Context c){return 2;}
     static int target(Context c){return 0;}
     static int flow(Context c){return 50;}

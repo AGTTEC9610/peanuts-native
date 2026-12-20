@@ -31,6 +31,18 @@ static inline int vka_fg_backend_order(int ask, const int built[VKA_FG_NBACKENDS
 }
 
 static inline const char *vka_fg_backend_name(int b) { return b == VKA_FG_LSFG ? "lsfg" : b == VKA_FG_ZEROFG ? "zerofg" : "none"; }
+static inline const char *vka_fg_ask_name(int ask) { return ask == VKA_FG_ASK_LSFG ? "lsfg" : ask == VKA_FG_ASK_ZEROFG ? "zerofg" : "auto"; }
+
+// The backend's state (vka_framegen.c F.state: 0 not tried, 1 ready, -1 unavailable) once frame generation is switched off: a failure is forgotten, so the next
+// on picks again (the player may have fixed what failed, or chosen another generator); a ready backend stays loaded
+static inline int vka_fg_state_when_off(int state) { return state < 0 ? 0 : state; }
+
+// A choice made while the game runs (the in-game panel: nxhost_framegen_backend_set): live is the ask it set (-1: none since the start), cur the ask the running
+// backend was picked with (-1: none picked yet). 1 when the running backend must be dropped and picked again with live; an unknown live value never switches
+static inline int vka_fg_backend_switch(int live, int cur) {
+    if (live < 0 || live == VKA_FG_ASK_UNKNOWN || cur < 0) return 0;
+    return live != cur;
+}
 
 // ZeroFG (third_party/zerofg) allows 1 to 8 frame contexts. Its 1.3 engine has one algorithm context whatever the index (src/zerofg.cc, context_count = 1)
 // and ignores the index it is given: each record takes the next copy of the descriptor sets it writes, round robin over frame_context_count copies

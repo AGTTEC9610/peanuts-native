@@ -109,6 +109,12 @@ public final class FrameStats {
 
     public static int levelOf(char c) { return Math.min(2, Math.max(0, c - 'A') / BUCKETS); }
 
+    /** The frame rate with frame generation on: "30→60", after the generator running when the host names it ("ZeroFG 30→60"; Hud.generator) */
+    public static String fgRate(String generator, float game, float shown) {
+        String r = String.format(java.util.Locale.ROOT, "%.0f→%.0f", game, shown);
+        return generator == null || generator.isEmpty() ? r : generator + " " + r;
+    }
+
     /** Power draw text (" 5.4W") when unplugged and watts is valid, else "" */
     public static String powerText(float watts, boolean charging) {
         return !charging && !Float.isNaN(watts) && watts > 0f ? String.format(java.util.Locale.ROOT, " %.1fW", watts) : "";

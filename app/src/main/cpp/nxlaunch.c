@@ -69,6 +69,8 @@ void peanuts_ovl_block(int slot, void *px, int w, int h, int stride);   // its p
 #pragma weak nxhost_framegen_request
 #pragma weak nxhost_framegen_status
 #pragma weak nxhost_framegen_enabled   // requested state for the running display policy
+#pragma weak nxhost_framegen_backend
+#pragma weak nxhost_framegen_backend_set
 #pragma weak nxhost_picture_place
 #pragma weak nxhost_fps_cap_set
 #pragma weak nxhost_fps_cap_status
@@ -555,6 +557,21 @@ JNIEXPORT jstring JNICALL Java_dev_peanuts_app_Native_frameGenStatus(JNIEnv *env
     int st = nxhost_framegen_status(buf, sizeof buf);
     snprintf(out, sizeof out, "%d %s", st, buf);
     return (*env)->NewStringUTF(env, out);
+}
+
+// The frame generator running ("lsfg", "zerofg"; "" none yet, none could run, or a host without the call), and the in-game panel's choice ("lsfg", "zerofg"), taken at the
+// next game frame (vka_framegen.c)
+JNIEXPORT jstring JNICALL Java_dev_peanuts_app_Native_frameGenBackend(JNIEnv *env, jclass cls) {
+    (void)cls; const char *b = nxhost_framegen_backend ? nxhost_framegen_backend() : NULL;
+    return (*env)->NewStringUTF(env, b ? b : "");
+}
+JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_frameGenBackendSet(JNIEnv *env, jclass cls, jstring name) {
+    (void)cls;
+    if (!nxhost_framegen_backend_set || !name) return;
+    const char *s = (*env)->GetStringUTFChars(env, name, NULL);
+    if (!s) return;
+    nxhost_framegen_backend_set(s);
+    (*env)->ReleaseStringUTFChars(env, name, s);
 }
 
 // an unavailable requested-FG interface leaves display selection unrestricted.
