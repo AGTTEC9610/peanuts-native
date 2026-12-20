@@ -117,7 +117,7 @@ class Wiring(unittest.TestCase):
         m = src(REPO / 'app/src/main/AndroidManifest.xml')
         self.assertRegex(m, r'<queries>\s*<intent>\s*<action android:name="android.intent.action.SEND" />\s*<data android:mimeType="text/plain" />')
         share = body(src(MAIN / 'ingame/PlayersTab.java'), '    private void share() {')
-        self.assertIn('dev.peanuts.Screens.onTv(a)', share, 'on a TV the code is copied')
+        self.assertIn('dev.peanuts.screens.Screens.onTv(a)', share, 'on a TV the code is copied')
         self.assertIn('OnlineGame.copy(a, code)', share)
 
     def test_details_and_block(self):

@@ -842,7 +842,7 @@ public final class PlayersTab extends LinearLayout {
         if (code == null) return;
         Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, OnlineText.share(OnlineGame.game(), OnlineCode.shown(code)));
         boolean any = !a.getPackageManager().queryIntentActivities(send, 0).isEmpty();
-        if (any && !dev.peanuts.Screens.onTv(a)) {
+        if (any && !dev.peanuts.screens.Screens.onTv(a)) {
             try { a.startActivity(Intent.createChooser(send, OnlineText.SHARE_CODE)); return; } catch (ActivityNotFoundException e) { /* copied below */ }
         }
         if (OnlineGame.copy(a, code)) { result = OnlineText.CODE_COPIED; resultBad = false; rebuild(); }
