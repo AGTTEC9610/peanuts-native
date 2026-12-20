@@ -42,7 +42,7 @@ class Docs(unittest.TestCase):
         self.assertNotIn('peanuts-web', s, 'no pointer to a private repository')
         for value in ('NX_ROOMS_RELAY', 'NX_ROOMS_LOBBY', '-PnxRooms=true'):
             self.assertIn(value, s, 'the two build values and the switch')
-        for port in ('47610', '47620', '47621'):
+        for port in ('47610', '47620'):   # the relay, and a test build's own lobby (OnlinePrefs.RELAY_PORT, LOBBY_PORT)
             self.assertIn(port, s)
 
 

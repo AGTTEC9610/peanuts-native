@@ -31,14 +31,13 @@ either value takes Peanuts' own room server. A build without them shows no onlin
 
 | | |
 |---|---|
-| Machine | Any Linux server with Docker, or Go 1.24 or later to build it without Docker. No database, no account, no outbound connection. |
-| Size | Small. With the relay held to two cores, 50 rooms of 8 players (about 35,000 datagrams a second) passed with nothing lost; the relay used 1.1 to 1.7 cores and 15 to 31 MiB of memory. One room of two players carried about 35 KB/s in a game's menus and 10 KB/s in a race, both directions together. |
-| Disk | None besides the image: nothing is written while it runs. |
-| Ports | TCP and UDP 47610 (relay), open to the internet. TCP 47620 (lobby, plain HTTP) on loopback only, behind TLS on 443. TCP 47621 (counts for Prometheus) stays unpublished. |
+| Machine | A small Linux server. Nothing on it is needed beyond the server itself: no database, no account, no outbound connection. |
+| Size | Small, and bounded by the network more than the processor: one room of two players carries a few tens of KB/s in a game's menus and less in a race, both directions together. Size limits (players, rooms, bytes per room) by the uplink and its monthly allowance. |
+| Disk | Nothing is written while it runs. |
+| Ports | TCP and UDP 47610 (relay), open to the internet, on the same IPv4 address and port. The lobby is HTTP behind TLS; a test build that names its own server (`online-server.txt`) reaches the lobby in plain HTTP on 47620. |
 | Names | The relay's name must point straight at the server (behind Cloudflare: DNS only, since its proxy carries neither TCP nor UDP on 47610). The lobby may have a name of its own behind a proxy or a tunnel; the app takes the two as separate build values. |
-| TLS | For the lobby only, from a proxy in front of it (the compose file has a Caddy service that gets and renews the certificate; or a proxy already on 80 and 443). The relay needs no TLS: what it carries is encrypted end to end. |
-| Addresses | Players' addresses must reach the relay unchanged: its limits count per address. Docker's published ports keep them for IPv4. Behind a proxy of your own, `TRUST_PROXY` names it, so only it may name the client in `X-Forwarded-For`. On a machine with several public addresses, bind the relay to the one players use (`RELAY_ADDR`). |
-| Kernel | On a busy server, larger UDP buffers: `sysctl -w net.core.rmem_max=4194304 net.core.wmem_max=4194304`. |
+| TLS | For the lobby only. The relay needs no TLS: what it carries is encrypted end to end. |
+| Addresses | Players' addresses must reach the relay unchanged, so its per-address limits count players, not a proxy. Only a proxy the lobby trusts may name the client to it. |
 
 ## Running one
 
@@ -51,8 +50,9 @@ How to install and run a server is in its own repository. What the app needs fro
 
 ## What the operator can and cannot see
 
-The game's traffic is end to end between the players. Every internet link between two players starts with a handshake in which
-each end makes a fresh X25519 key pair (RFC 7748). The link's keys come from HKDF over two things together: a key derived from the
+The game's traffic is end to end between the players. Every internet link between two players starts with an X25519 exchange
+(RFC 7748): the guest makes a fresh key pair for each link, the host one pair for the whole game start (its public key is what the
+lobby lists for a room everyone can join). The link's keys come from HKDF over two things together: a key derived from the
 room's code and the X25519 shared secret. Both ends prove they know the code with an HMAC over both nonces and both public keys,
 and every frame and datagram after that is sealed with ChaCha20-Poly1305 (RFC 8439), one key per direction and path, a nonce never
 used twice. A link that would give no shared secret (a low-order key) is refused.
@@ -67,7 +67,8 @@ used twice. A link that would give no shared secret (a low-order key) is refused
 ### The threat model, exactly
 
 - **Someone who only watches**, the relay's operator included, cannot read a room, with or without its code: the keys need the
-  X25519 shared secret, which never crosses the wire. This also holds for traffic recorded now and attacked later with the code.
+  X25519 shared secret, which never crosses the wire. This also holds for traffic recorded now and attacked later with the code, as long
+  as the host's private key for that game start stays secret: it lives only in the host's memory and goes when the game stops.
 - **Someone who knows the code can join.** That is what the code is for. A player with the code joins as any guest does, and the
   host can remove and block them.
 - **An active operator who knows an open room's code can put itself in the middle.** The handshake authenticates both ends by the
