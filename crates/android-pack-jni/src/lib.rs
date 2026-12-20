@@ -3,14 +3,19 @@
 //! (peanuts-docs/development/pnk-kits.md) through the `pnk` crates: each answers JSON, `{"ok":false,"code":…,"error":…}`
 //! when it fails.
 
+pub mod feed;
+pub mod trust;
+
 use std::ffi::CStr;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::ptr;
 
-use jni_sys::{JNIEnv, jboolean, jclass, jsize, jstring};
+use jni_sys::{JNIEnv, jboolean, jbyte, jbyteArray, jclass, jlong, jsize, jstring};
 use pnk::ops::{self as kit_ops, error_json, to_json_string};
 use pnk_format::{BaselineWindow, PnkError, TrustPolicy};
+
+const MAX_TRUST_FILE_BYTES: usize = 4 << 20;
 
 /// The library's version: the workspace's (`crates/Cargo.toml`).
 pub fn pack_version() -> &'static str {
@@ -23,7 +28,7 @@ pub fn pack_version() -> &'static str {
 pub const EPOCH_FLOOR: u32 = 0;
 pub const EPOCH_CURRENT: u32 = 3;
 
-fn app_baseline_window() -> BaselineWindow {
+pub(crate) fn app_baseline_window() -> BaselineWindow {
     BaselineWindow {
         floor: EPOCH_FLOOR,
         current: EPOCH_CURRENT,
@@ -31,7 +36,7 @@ fn app_baseline_window() -> BaselineWindow {
 }
 
 /// `{"ok":true,…}`: the `pnk` result's fields after the flag the app reads first.
-fn with_ok(json: String) -> String {
+pub(crate) fn with_ok(json: String) -> String {
     match json.strip_prefix('{') {
         Some("}") => "{\"ok\":true}".to_string(),
         Some(rest) => format!("{{\"ok\":true,{rest}"),
@@ -165,6 +170,102 @@ pub unsafe extern "system" fn Java_dev_peanuts_build_PnkNative_nativeVersion(
     .unwrap_or(ptr::null_mut())
 }
 
+/// Copies an optional Java `byte[]` into Rust (bounded to `MAX_TRUST_FILE_BYTES`).
+///
+/// # Safety
+/// `env` is the calling thread's `JNIEnv`; `arr` is a local reference passed by the JVM or null.
+unsafe fn opt_byte_array(env: *mut JNIEnv, arr: jbyteArray) -> Result<Option<Vec<u8>>, PnkError> {
+    if arr.is_null() {
+        return Ok(None);
+    }
+    let missing = || PnkError::new("jni", "the JVM's byte-array calls are missing");
+    unsafe {
+        let len = (**env).GetArrayLength.ok_or_else(missing)?(env, arr);
+        if len < 0 {
+            return Err(PnkError::new("jni", "negative byte array length"));
+        }
+        let len_usize = len as usize;
+        if len_usize > MAX_TRUST_FILE_BYTES {
+            return Err(PnkError::new("size", "trust document exceeds 4 MiB limit"));
+        }
+        let mut buf = vec![0u8; len_usize];
+        if len_usize > 0 {
+            let region = (**env).GetByteArrayRegion.ok_or_else(missing)?;
+            region(env, arr, 0, len, buf.as_mut_ptr() as *mut jbyte);
+        }
+        Ok(Some(buf))
+    }
+}
+
+/// Verifies and diffs a feed JSON against either an explicit `pubkey_hex` or (when empty) all active
+/// trusted feed signing keys loaded via `nativeSetTrust`.
+pub fn verify_and_filter_feed_trusted(
+    feed_json: &str,
+    sig_hex: &str,
+    pubkey_hex: &str,
+    installed_json: &str,
+) -> String {
+    let trimmed = pubkey_hex.trim();
+    if !trimmed.is_empty() {
+        return feed::verify_and_filter_feed_json(
+            feed_json,
+            sig_hex,
+            trimmed,
+            installed_json,
+            EPOCH_FLOOR,
+            EPOCH_CURRENT,
+        );
+    }
+    let keys = trust::active_feed_pubkeys_hex();
+    if keys.is_empty() {
+        return serde_json::json!({
+            "ok": false,
+            "error": "no trusted feed signing keys are loaded",
+            "signature_verified": false,
+            "channel": "",
+            "generated_at": "",
+            "entries": []
+        })
+        .to_string();
+    }
+    let mut last_err = "feed signature did not verify against any active trusted key".to_string();
+    for key in &keys {
+        let res = feed::verify_and_filter_feed(
+            feed_json,
+            sig_hex,
+            key,
+            installed_json,
+            EPOCH_FLOOR,
+            EPOCH_CURRENT,
+        );
+        if res.signature_verified {
+            return serde_json::to_string(&res).unwrap_or_else(|e| {
+                serde_json::json!({
+                    "ok": false,
+                    "error": format!("serialization failed: {e}"),
+                    "signature_verified": false,
+                    "channel": "",
+                    "generated_at": "",
+                    "entries": []
+                })
+                .to_string()
+            });
+        }
+        if let Some(err) = res.error {
+            last_err = err;
+        }
+    }
+    serde_json::json!({
+        "ok": false,
+        "error": last_err,
+        "signature_verified": false,
+        "channel": "",
+        "generated_at": "",
+        "entries": []
+    })
+    .to_string()
+}
+
 /// `PnkNative.nativeProbeKit(pnkPath)`
 ///
 /// # Safety
@@ -177,7 +278,7 @@ pub unsafe extern "system" fn Java_dev_peanuts_build_PnkNative_nativeProbeKit(
 ) -> jstring {
     json_call(env, || {
         let pnk = unsafe { rust_string(env, pnk_path)? };
-        probe_kit_file(Path::new(&pnk), &TrustPolicy::default())
+        trust::probe_kit_file_trusted(Path::new(&pnk))
     })
 }
 
@@ -195,12 +296,9 @@ pub unsafe extern "system" fn Java_dev_peanuts_build_PnkNative_nativeInstallKit(
 ) -> jstring {
     json_call(env, || {
         let (pnk, dest) = unsafe { (rust_string(env, pnk_path)?, rust_string(env, dest_dir)?) };
-        install_kit_file(
-            Path::new(&pnk),
-            Path::new(&dest),
-            &TrustPolicy::default(),
-            allow_tier2 != 0,
-        )
+        let path = Path::new(&pnk);
+        let policy = trust::policy_for_kit_file(path)?;
+        install_kit_file(path, Path::new(&dest), &policy, allow_tier2 != 0)
     })
 }
 
@@ -244,7 +342,59 @@ pub unsafe extern "system" fn Java_dev_peanuts_build_PnkNative_nativeDiffKitImpa
                 rust_string(env, current_pack_dir)?,
             )
         };
-        diff_kit_impact_files(Path::new(&pnk), Path::new(&cur), &TrustPolicy::default())
+        let path = Path::new(&pnk);
+        let policy = trust::policy_for_kit_file(path)?;
+        diff_kit_impact_files(path, Path::new(&cur), &policy)
+    })
+}
+
+/// `PnkNative.nativeSetTrust(rootKeys, delegations, revocations, minDelegationsSerial, minRevocationsSerial)`
+///
+/// # Safety
+/// The JVM calls it, with the calling thread's JNIEnv and the arguments' local references.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_dev_peanuts_build_PnkNative_nativeSetTrust(
+    env: *mut JNIEnv,
+    _cls: jclass,
+    root_keys: jbyteArray,
+    delegations: jbyteArray,
+    revocations: jbyteArray,
+    min_delegations_serial: jlong,
+    min_revocations_serial: jlong,
+) -> jstring {
+    json_call(env, || {
+        let root = unsafe { opt_byte_array(env, root_keys)? };
+        let del = unsafe { opt_byte_array(env, delegations)? };
+        let rev = unsafe { opt_byte_array(env, revocations)? };
+        trust::set_trust(
+            root.as_deref(),
+            del.as_deref(),
+            rev.as_deref(),
+            min_delegations_serial.max(0) as u64,
+            min_revocations_serial.max(0) as u64,
+        )
+    })
+}
+
+/// `PnkNative.nativeVerifyAndFilterFeed(feedJson, sigHex, pubkeyHex, installedJson)`
+///
+/// # Safety
+/// The JVM calls it, with the calling thread's JNIEnv and the arguments' local references.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_dev_peanuts_build_PnkNative_nativeVerifyAndFilterFeed(
+    env: *mut JNIEnv,
+    _cls: jclass,
+    feed_json: jstring,
+    sig_hex: jstring,
+    pubkey_hex: jstring,
+    installed_json: jstring,
+) -> jstring {
+    json_call(env, || {
+        let feed = unsafe { rust_string(env, feed_json)? };
+        let sig = unsafe { rust_string(env, sig_hex)? };
+        let pubkey = unsafe { rust_string(env, pubkey_hex)? };
+        let installed = unsafe { rust_string(env, installed_json)? };
+        Ok(verify_and_filter_feed_trusted(&feed, &sig, &pubkey, &installed))
     })
 }
 

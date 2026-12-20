@@ -44,6 +44,25 @@ public final class PnkNative {
     public static native String nativeCompileProfile(String runtimeTomlPath, String outProfileBinPath);
     /** What installing the kit over the one in currentPackDir changes: play only, the shaders or the code to rebuild */
     public static native String nativeDiffKitImpact(String pnkPath, String currentPackDir);
+    /**
+     * Loads the app's `.pnk` trust (bundled `root_keys.toml`, optional root-signed `delegations.toml` / `revocations.toml`)
+     * for every later kit and feed call in this process. A document below the minimum serial is refused (JSON).
+     */
+    public static native String nativeSetTrust(
+            byte[] rootKeys,
+            byte[] delegations,
+            byte[] revocations,
+            long minDelegationsSerial,
+            long minRevocationsSerial);
+    /**
+     * Verifies an Ed25519-signed `.pnk` feed manifest and diffs it against installed kits and engine epochs (JSON).
+     * When `pubkeyHex` is empty, verifies against the active trusted root and unscoped official delegated keys loaded via `nativeSetTrust`.
+     */
+    public static native String nativeVerifyAndFilterFeed(
+            String feedJson,
+            String sigHex,
+            String pubkeyHex,
+            String installedJson);
 
     public static String probeKit(String pnkPath) {
         try { load(); return nativeProbeKit(pnkPath); } catch (UnsatisfiedLinkError e) { return unavailable(e); }
@@ -59,6 +78,40 @@ public final class PnkNative {
 
     public static String diffKitImpact(String pnkPath, String currentPackDir) {
         try { load(); return nativeDiffKitImpact(pnkPath, currentPackDir); } catch (UnsatisfiedLinkError e) { return unavailable(e); }
+    }
+
+    public static String setTrust(
+            byte[] rootKeys,
+            byte[] delegations,
+            byte[] revocations,
+            long minDelegationsSerial,
+            long minRevocationsSerial) {
+        try {
+            load();
+            return nativeSetTrust(rootKeys, delegations, revocations, minDelegationsSerial, minRevocationsSerial);
+        } catch (UnsatisfiedLinkError e) {
+            return unavailable(e);
+        }
+    }
+
+    public static String verifyAndFilterFeed(
+            String feedJson,
+            String sigHex,
+            String pubkeyHex,
+            String installedJson) {
+        if (feedJson == null || sigHex == null) {
+            return "{\"ok\":false,\"error\":\"null feed argument\",\"signature_verified\":false,\"channel\":\"\",\"generated_at\":\"\",\"entries\":[]}";
+        }
+        try {
+            load();
+            return nativeVerifyAndFilterFeed(
+                    feedJson,
+                    sigHex,
+                    pubkeyHex == null ? "" : pubkeyHex,
+                    installedJson == null ? "[]" : installedJson);
+        } catch (UnsatisfiedLinkError e) {
+            return unavailable(e);
+        }
     }
 
     /** A kit call's answer when the library cannot be loaded: the importer shows its error as any other */

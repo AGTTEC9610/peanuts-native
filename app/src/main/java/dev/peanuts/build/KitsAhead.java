@@ -200,7 +200,19 @@ public final class KitsAhead extends JobService {
             Kits.Log log = s -> Log.i(TAG, s);
             try {
                 if (!t.network()) t.end(Kits.Tally.End.METERED);
-                else { ModKits.refresh(app, log); Kits.ahead(app, wanted(app), log, t); }
+                else {
+                    ModKits.refresh(app, log);
+                    if (PnkFeedClient.feedAllowed(app)) {
+                        PnkFeedClient.FeedSnapshot snap = PnkFeedClient.syncFeed(app, new PnkFeedClient.Progress() {
+                            @Override public void at(long done, long total) {}
+                            @Override public boolean stopped() { return t.stop; }
+                        });
+                        if (snap.error != null && !snap.error.isEmpty()) {
+                            log.line("pnk feed: " + snap.error);
+                        }
+                    }
+                    Kits.ahead(app, wanted(app), log, t);
+                }
             } catch (RuntimeException e) { Log.w(TAG, "build kits ahead: " + e); }   // background work never ends the app
             if (t.end == null) t.end(Kits.Tally.End.FAILED);
             List<Runnable> l;
