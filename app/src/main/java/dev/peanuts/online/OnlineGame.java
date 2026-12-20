@@ -210,7 +210,8 @@ public final class OnlineGame {
     /** A room everyone can join, published while it is open at the relay; deleted when it closes or stops being public */
     private static void publish(RoomState r, long now) {
         RoomCompat.Local here = LocalGame.here();
-        boolean want = r.hosting() && RoomState.ACCESS_PUBLIC.equals(r.access) && RoomState.RELAY_UP.equals(r.relay) && r.code != null && here != null && here.build != null;
+        boolean want = r.hosting() && RoomState.ACCESS_PUBLIC.equals(r.access) && RoomState.RELAY_UP.equals(r.relay) && r.code != null && r.hostKey != null
+                && here != null && here.build != null;   // listed only with its key: everyone who joins from the list checks it is this host
         if (!want && pubId != null && !publishing) {
             String id = pubId, secret = pubSecret;
             pubId = pubSecret = null;
@@ -222,7 +223,7 @@ public final class OnlineGame {
         if (info.isEmpty()) return;
         RoomState.Node h = r.node(0);
         String name = h != null && !h.name.isEmpty() ? h.name : LocalGame.nickname();
-        org.json.JSONObject body = Lobby.body(titleId, here.build, here.mods, name, r.nodes.size(), r.max, r.closed, r.code, info, r.relayMs);
+        org.json.JSONObject body = Lobby.body(titleId, here.build, here.mods, name, r.nodes.size(), r.max, r.closed, r.code, info, r.relayMs, r.hostKey);
         String id = pubId, secret = pubSecret;
         publishing = true;
         putAt = now + PUT_MS;

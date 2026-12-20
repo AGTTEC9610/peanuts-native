@@ -29,6 +29,7 @@ import java.util.TreeMap;
  * access=lan|code|public       who can join, as set
  * relay=off|down|up            the room at the relay
  * relay_ms=&lt;ms&gt;                the host's RTT to the relay (the lobby's host_ms)
+ * host_key=&lt;64 hex&gt;           the host's X25519 public key for this start (the lobby's host_key: guests check it)
  * closed=1                     the room takes no joins (the game's accept policy: a race runs)
  * link=&lt;ms&gt;\t&lt;loss per mille&gt;\t&lt;route&gt;\t&lt;lost ms&gt;   a station's link to the host; lost ms 0 while up
  * node=&lt;i&gt;\t&lt;ip&gt;\t&lt;name&gt;\t&lt;uid hex&gt;\t&lt;ms&gt;\t&lt;loss per mille&gt;\t&lt;route&gt;\t&lt;joined s&gt;   the host fills every station, a station itself and the host
@@ -73,7 +74,7 @@ public final class RoomState {
     }
 
     /** No co-op node in this run (or nothing the host said could be read) */
-    public static final RoomState NONE = new RoomState(false, 0, false, NONE_PHASE, 0, false, 0, 0, 0, -1, Collections.emptyList(), null, null, null, false, -1, null);
+    public static final RoomState NONE = new RoomState(false, 0, false, NONE_PHASE, 0, false, 0, 0, 0, -1, Collections.emptyList(), null, null, null, false, -1, null, null);
 
     public final boolean present;   // false: the run has no co-op node
     public final boolean browsing;  // looking=1: the game looks for rooms
@@ -88,13 +89,14 @@ public final class RoomState {
     public final String relay;      // v=2, the host: off, down or up; null when not said
     public final boolean closed;    // v=2: the room takes no joins (a race runs)
     public final int relayMs;       // v=2, the host: its RTT to the relay, -1 when not known
+    public final String hostKey;    // v=2, the host with internet play: its X25519 public key, 64 lowercase hex; null none
     public final Link link;         // v=2, a station: its link to the host; null when not said
 
     private RoomState(boolean present, int version, boolean host, String phase, int reason, boolean browsing, int port, int max, int count, int self,
-                      List<Node> nodes, String code, String access, String relay, boolean closed, int relayMs, Link link) {
+                      List<Node> nodes, String code, String access, String relay, boolean closed, int relayMs, String hostKey, Link link) {
         this.present = present; this.version = version; this.host = host; this.phase = phase; this.reason = reason; this.browsing = browsing;
         this.port = port; this.max = max; this.count = count; this.self = self; this.nodes = nodes;
-        this.code = code; this.access = access; this.relay = relay; this.closed = closed; this.relayMs = relayMs; this.link = link;
+        this.code = code; this.access = access; this.relay = relay; this.closed = closed; this.relayMs = relayMs; this.hostKey = hostKey; this.link = link;
     }
 
     /** Whether this device's room is open online now (access code or public, the relay room up) */
@@ -120,7 +122,7 @@ public final class RoomState {
         if (text == null || text.isEmpty()) return NONE;
         int version = 0, reason = 0, port = 0, max = 0, count = 0, self = -1, relayMs = -1;
         boolean host = false, any = false, browsing = false, closed = false;
-        String phase = NONE_PHASE, code = null, access = null, relay = null;
+        String phase = NONE_PHASE, code = null, access = null, relay = null, hostKey = null;
         Link link = null;
         TreeMap<Integer, Node> nodes = new TreeMap<>();
         for (String line : text.split("\n", -1)) {
@@ -156,6 +158,7 @@ public final class RoomState {
                 case "access": access = v.equals(ACCESS_LAN) || v.equals(ACCESS_CODE) || v.equals(ACCESS_PUBLIC) ? v : null; break;
                 case "relay": relay = v.equals(RELAY_OFF) || v.equals(RELAY_DOWN) || v.equals(RELAY_UP) ? v : null; break;
                 case "relay_ms": relayMs = num(v, -1, 0, 600000); break;
+                case "host_key": hostKey = v.matches("[0-9a-f]{64}") ? v : null; break;
                 case "closed": closed = v.equals("1"); break;
                 case "link": {
                     String[] f = v.split("\t", -1);
@@ -170,7 +173,7 @@ public final class RoomState {
         if (!any) return NONE;
         if (!phase.equals(LEFT)) reason = 0;
         return new RoomState(true, version, host, phase, reason, browsing, port, max, count, self, Collections.unmodifiableList(new ArrayList<>(nodes.values())),
-                code, access, relay, closed, relayMs, link);
+                code, access, relay, closed, relayMs, hostKey, link);
     }
 
     private static String route(String v) { return v.equals(ROUTE_LAN) || v.equals(ROUTE_RELAY) || v.equals(ROUTE_DIRECT) ? v : null; }

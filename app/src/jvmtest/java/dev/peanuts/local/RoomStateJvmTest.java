@@ -83,7 +83,7 @@ public final class RoomStateJvmTest {
         // v=2 (Peanuts Online): the host's room open online, with a Wi-Fi guest and an online guest
         String uidK = "0123456789abcdef0123456789abcdef", uidM = "fedcba9876543210fedcba9876543210";
         RoomState o = RoomState.parse("v=2\nrole=host\nphase=open\nport=47600\nmax=8\ncount=3\nself=0\ncode=7KQ2M9XD4TBAWP3R\naccess=public\nrelay=up\n"
-                + "relay_ms=31\nnode=0\t169.254.1.1\tLena\t" + uidK.replace('0', '1') + "\t0\t0\tlan\t300\n"
+                + "relay_ms=31\nhost_key=" + uidK + uidM + "\nnode=0\t169.254.1.1\tLena\t" + uidK.replace('0', '1') + "\t0\t0\tlan\t300\n"
                 + "node=1\t169.254.1.2\tKai\t" + uidK + "\t4\t0\tlan\t240\n"
                 + "node=2\t169.254.1.3\tMara\t" + uidM + "\t48\t4\trelay\t61\n");
         eq(o.version, 2, "v=2");
@@ -91,6 +91,7 @@ public final class RoomStateJvmTest {
         eq(o.access, RoomState.ACCESS_PUBLIC, "access");
         eq(o.relay, RoomState.RELAY_UP, "relay");
         eq(o.relayMs, 31, "relay_ms");
+        eq(o.hostKey, uidK + uidM, "host_key");
         eq(o.closed, false, "not closed");
         eq(o.online(), true, "open online");
         eq(o.node(1).uid, uidK, "uid");
@@ -114,12 +115,13 @@ public final class RoomStateJvmTest {
         eq(RoomState.parse("v=2\nrole=station\nlink=40\t0\trelay\t0\n").link.lost(), false, "up");
 
         // v=2 lines that do not fit: skipped, never thrown on
-        RoomState b = RoomState.parse("v=2\nrole=host\ncode=7KQ2-M9XD\naccess=everyone\nrelay=maybe\nrelay_ms=-4\nclosed=yes\nlink=1\t2\nlink=x\ty\trelay\tz\n"
+        RoomState b = RoomState.parse("v=2\nrole=host\ncode=7KQ2-M9XD\naccess=everyone\nrelay=maybe\nrelay_ms=-4\nhost_key=ABCD\nclosed=yes\nlink=1\t2\nlink=x\ty\trelay\tz\n"
                 + "node=1\t169.254.1.2\tKai\tNOTHEX\t-5\t2000\tcarrier\tsoon\nnode=3\t169.254.1.4\tJun\t" + uidM + "\t7\t0\trelay\t1\t2500\tlater\n");
         eq(b.code, null, "a code that is not 16 symbols");
         eq(b.access, null, "unknown access");
         eq(b.relay, null, "unknown relay");
         eq(b.relayMs, -1, "negative ms");
+        eq(b.hostKey, null, "a key that is not 64 lowercase hex digits");
         eq(b.closed, false, "closed only 1");
         eq(b.link, null, "link lines that do not fit");
         eq(b.node(1).uid, null, "a uid that is not hex");

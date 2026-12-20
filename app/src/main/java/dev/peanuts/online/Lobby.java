@@ -47,7 +47,8 @@ public final class Lobby {
             JSONObject r = a.optJSONObject(i);
             OnlineRooms.Room room = r == null ? null : OnlineRooms.room(r.optString("title", null), r.optString("build", null), r.optString("mods", null),
                     r.optString("peanuts", null), r.optString("name", null), r.optInt("count", -1), r.optInt("max", -1), r.optBoolean("closed", false),
-                    r.optString("code", null), r.optString("info", null), r.isNull("host_ms") ? -1 : r.optInt("host_ms", -1), titleId);
+                    r.optString("code", null), r.optString("info", null), r.isNull("host_ms") ? -1 : r.optInt("host_ms", -1),
+                    r.isNull("host_key") ? null : r.optString("host_key", null), titleId);
             if (room != null) out.add(room);
         }
         return out;
@@ -55,11 +56,18 @@ public final class Lobby {
 
     /** The body of POST and PUT /v1/rooms: this device's public room (hostMs below 0: not known, left out) */
     public static JSONObject body(String titleId, String build, String mods, String name, int count, int max, boolean closed, String code, String info, int hostMs) {
+        return body(titleId, build, mods, name, count, max, closed, code, info, hostMs, null);
+    }
+
+    /** The same with the host's X25519 public key (64 hex, RoomState.hostKey; null: left out), which guests check when they join */
+    public static JSONObject body(String titleId, String build, String mods, String name, int count, int max, boolean closed, String code, String info, int hostMs,
+                                  String hostKey) {
         JSONObject o = new JSONObject();
         try {
             o.put("title", titleId.toUpperCase(Locale.ROOT)).put("build", build).put("mods", mods).put("peanuts", String.valueOf(OnlineRooms.PEANUTS)).put("name", name)
                     .put("count", count).put("max", max).put("closed", closed).put("code", code).put("info", info);
             if (hostMs >= 0) o.put("host_ms", Math.min(hostMs, 60000));
+            if (hostKey != null) o.put("host_key", hostKey);
         } catch (JSONException e) {
             throw new IllegalStateException(e);   // only for a NaN or a null key, which never come here
         }

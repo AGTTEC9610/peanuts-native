@@ -111,6 +111,17 @@ public final class OnlineRoomsJvmTest {
         eq(bidi.name, "Ma ra", "a direction override and a zero-width space go");
         OnlineRooms.Room emoji = OnlineRooms.room(MK8D, BUILD, MODS, "4", "Kai \uD83D\uDC69\u200D\uD83D\uDCBB", 1, 8, false, "7KQ2M9XD4TBAWP3R", "", 20, MK8D);
         eq(emoji.name, "Kai \uD83D\uDC69\u200D\uD83D\uDCBB", "the joiner of an emoji sequence stays");
+        // the host's X25519 key as the lobby lists it: the node then takes only that host
+        String key = repeat("Ab", 32);
+        OnlineRooms.Room keyed = OnlineRooms.room(MK8D, BUILD, MODS, "4", "Mara", 1, 8, false, code, info, 18, key, MK8D);
+        eq(keyed.hostKey, key.toLowerCase(), "a listed key, in lower case");
+        eq(OnlineRooms.room(MK8D, BUILD, MODS, "4", "Mara", 1, 8, false, code, info, 18, null, MK8D).hostKey, "", "no key listed: none");
+        eq(OnlineRooms.room(MK8D, BUILD, MODS, "4", "Mara", 1, 8, false, code, info, 18, key.substring(2), MK8D), null, "a key that is not 64 hex digits: the room left out");
+        eq(OnlineRooms.room(MK8D, BUILD, MODS, "4", "Mara", 1, 8, false, code, info, 18, repeat("g", 64), MK8D), null, "a key that is not hex: the room left out");
+        String fedKeyed = OnlineRooms.feed(Collections.singletonList(keyed), here, own, null, new ArrayList<>(), RELAY);
+        eq(fedKeyed, code + "\t" + RELAY + "\t" + info + "\t" + key.toLowerCase() + "\n", "the node gets the key as a 4th field");
+        eq(OnlineRooms.feed(Collections.singletonList(keyed), here, own, null, new ArrayList<>(Collections.singletonList(code)), RELAY),
+                code + "\t" + RELAY + "\t" + info + "\t" + key.toLowerCase() + "\n", "a typed code of a listed room: its key too");
         System.out.println("ok");
     }
 
