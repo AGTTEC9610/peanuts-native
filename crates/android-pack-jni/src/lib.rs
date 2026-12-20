@@ -403,7 +403,9 @@ pub unsafe extern "system" fn Java_dev_peanuts_build_PnkNative_nativeVerifyAndFi
         let sig = unsafe { rust_string(env, sig_hex)? };
         let pubkey = unsafe { rust_string(env, pubkey_hex)? };
         let installed = unsafe { rust_string(env, installed_json)? };
-        Ok(verify_and_filter_feed_trusted(&feed, &sig, &pubkey, &installed))
+        Ok(verify_and_filter_feed_trusted(
+            &feed, &sig, &pubkey, &installed,
+        ))
     })
 }
 
@@ -536,14 +538,9 @@ mod tests {
         )
         .unwrap();
 
-        let store = trust::TrustStore::load(
-            root_toml.as_bytes(),
-            Some(&del_toml),
-            Some(&rev_toml),
-            0,
-            0,
-        )
-        .unwrap();
+        let store =
+            trust::TrustStore::load(root_toml.as_bytes(), Some(&del_toml), Some(&rev_toml), 0, 0)
+                .unwrap();
         let active_keys = store.feed_pubkeys_hex("2026-12-20");
 
         let feed = serde_json::json!({
