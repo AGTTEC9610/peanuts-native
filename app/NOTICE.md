@@ -162,6 +162,22 @@ headers (MIT, [third_party/fidelityfx-fsr1](../third_party/fidelityfx-fsr1/LICEN
 Super Resolution 3.1's upscaler passes from the FidelityFX SDK 1.1.4, compiled to SPIR-V (`engine/gfx/vk_android/fsr3/*.h`): Copyright (c) Advanced Micro Devices, Inc., under the MIT
 license in [third_party/fidelityfx-fsr3](../third_party/fidelityfx-fsr3/LICENSE.txt).
 
+Frame generation without `Lossless.dll` runs [ZeroFG](https://github.com/ZeroFGLabs/ZeroFG) by hy300leosquizz and the ZeroFG contributors, dual-licensed
+Apache-2.0 or GPL-2.0-or-later and used here under Apache-2.0. It is shipped unmodified in [third_party/zerofg](../third_party/zerofg/PEANUTS.md) with both license
+texts ([LICENSE](../third_party/zerofg/LICENSE), [LICENSE-GPL-2.0](../third_party/zerofg/LICENSE-GPL-2.0)); ZeroFG has no NOTICE file. Its notice, as its
+`ATTRIBUTION.md` asks:
+
+```text
+ZeroFG: frame generation for mobile GPUs
+https://github.com/ZeroFGLabs/ZeroFG
+Copyright 2026 hy300leosquizz and the ZeroFG contributors
+Version: 1.3.0 (commit 1e4b887)
+Used under: Apache-2.0
+Local changes: none
+```
+
+Thanks to them.
+
 `Lossless.dll` belongs to Lossless Scaling (proprietary, sold separately). It is never in this repository or in an APK: the user supplies their own copy, which the
 launcher finds on the phone or lets the user pick, and copies into the app's private files.
 
