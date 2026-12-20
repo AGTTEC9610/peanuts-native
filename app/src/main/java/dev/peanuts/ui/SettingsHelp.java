@@ -112,6 +112,8 @@ public final class SettingsHelp {
         put(m, "Graphics self-test", "Draws a test picture for a few seconds, with no game, and says whether the GPU and its driver passed.", null);
         put(m, "Questions and answers", "Answers to common questions, and what to try when something fails. Opens the browser.", null);
         put(m, "Share log", "Sends the newest log of a game run or of a build, for a bug report.", null);
+        put(m, "Send log", "Sends a report with the newest log of a game run to peanuts-native.dev, after you say how the game runs. Shows only while this user is linked.", null);
+        put(m, "peanuts-native.dev", "Links this user to an account on peanuts-native.dev: you approve a code there, and the app can then send your reports and logs. Unlink removes the link from this phone and the site.", "Not linked");
         // Developer
         put(m, "Advanced", "Every switch the app's host offers, by area, with a search. Each starts at Auto, which writes nothing.", "Auto");
         put(m, "Tester settings", "Shows the rows made for testing in a game's settings: advanced resolution, Upscaler and Dynamic resolution.", "Off");

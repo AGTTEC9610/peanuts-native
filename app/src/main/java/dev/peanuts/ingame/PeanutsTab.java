@@ -266,6 +266,32 @@ public final class PeanutsTab extends LinearLayout {
         sl.leftMargin = Look.dp(a, 8);
         buttons.addView(export, el);
         buttons.addView(share, sl);
+        // peanuts-native.dev (BuildConfig.NX_SITE_LINK): Send, a report from this session's own file (latest.json is rewritten every minute) and this run's log
+        String uid = dev.peanuts.users.WhoPlays.uid(a.getIntent().getStringExtra(dev.peanuts.users.WhoPlays.EXTRA), dev.peanuts.users.UsersPort.defaultUid(a));
+        if (dev.peanuts.app.SiteSend.can(a, uid)) {
+            TextView send = button(a, "Send", false);
+            send.setOnClickListener(v -> {
+                File f = Session.save();
+                dev.peanuts.app.SiteSend.Draft d = new dev.peanuts.app.SiteSend.Draft();
+                d.uid = uid;
+                d.titleId = tid;
+                try {
+                    org.json.JSONObject j = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(new File(f.getParentFile(), f.getName().replace(".txt", ".json")).toPath()), java.nio.charset.StandardCharsets.UTF_8));
+                    d.game = j.optString("name", null);
+                    d.gameVersion = j.optString("version", null);
+                    double fps = j.optDouble("fps_avg", -1);
+                    d.fps = fps > 0 ? fps : null;
+                } catch (java.io.IOException | org.json.JSONException | RuntimeException e) {
+                    android.util.Log.w("peanuts", "session report for Send: " + e.getClass().getSimpleName());   // the report goes without the session's numbers
+                }
+                d.log = dev.peanuts.app.SiteSend.newestLog(a, tid);
+                d.logName = d.log == null ? null : d.log.getName();
+                dev.peanuts.app.SiteSend.sheet(a, d);
+            });
+            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, Look.dp(a, 38), 1);
+            nl.leftMargin = Look.dp(a, 8);
+            buttons.addView(send, nl);
+        }
         card.addView(buttons);
         live.add(() -> {
             graph.set(Session.fpsHistory(60));

@@ -292,7 +292,22 @@ final class ExitWatch {
                 AlertDialog.Builder b = new dev.peanuts.ui.Sheet(a).setTitle(ExitNotice.TITLE).setMessage(text)
                         .setPositiveButton("OK", null);
                 FixOffer.add(a, b, fix, rec);
-                if (log != null) b.setNeutralButton("Share log", (d, w) -> dev.peanuts.ui.BuildLogUi.shareLog(a, rec.get("title"), rec.get("name"), log, () -> a.shareLog(log, dg != null && dg.isFile() ? dg : null)));   // asks between this run and the game's build when it has one (dev.peanuts.ui.BuildLogUi.shareLog)
+                Runnable share = () -> dev.peanuts.ui.BuildLogUi.shareLog(a, rec.get("title"), rec.get("name"), log, () -> a.shareLog(log, dg != null && dg.isFile() ? dg : null));   // asks between this run and the game's build when it has one
+                if (log != null) b.setNeutralButton("Share log", (d, w) -> share.run());
+                String siteUid = SiteLink.on() ? SiteLink.uidFor(a, rec.get("title")) : null;
+                if (log != null && SiteSend.can(a, siteUid)) b.setNeutralButton("Share or send", (d, w) -> showing = new dev.peanuts.ui.Sheet(a).setTitle("The log")   // peanuts-native.dev: Send report beside Share log (SiteSend)
+                        .setItems(new CharSequence[] {"Send report to peanuts-native.dev", "Share log"}, (d2, which) -> {
+                            if (which == 1) { share.run(); return; }
+                            SiteSend.Draft sd = new SiteSend.Draft();
+                            sd.uid = siteUid;
+                            sd.titleId = rec.get("title");
+                            sd.game = rec.get("name");
+                            sd.kind = "The game closes or crashes";
+                            sd.head = "Game stopped: " + text + "\n";
+                            sd.log = log;
+                            sd.logName = log.getName();
+                            SiteSend.sheet(a, sd);
+                        }).show());
                 if (v != null && (v.rule != null || err != null)) {
                     // What it means: the catalogue's cause with the technical line below it (small), or the log rule's meaning with its cause
                     String meaning = err != null ? err.cause : v.meaning, detail = err != null ? err.tech : v.cause;

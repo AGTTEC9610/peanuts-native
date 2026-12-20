@@ -465,6 +465,15 @@ public final class MainActivity extends Activity {
                 .value("Can this phone run your games?").chevron(this).view);   // (ReadinessActivity.java)
         help.addView(new Ui.Setting(this, "🧪", "Graphics self-test", v -> startActivity(new Intent(this, SelftestActivity.class))).value("Needs no game").chevron(this).view);
         help.addView(new Ui.Setting(this, "📨", "Share log", v -> dev.peanuts.ui.BuildLogUi.shareLog(this, this::shareLog)).value("The newest log").chevron(this).view);   // the newest build instead, when a build log changed after the newest run (Share build log)
+        if (SiteLink.on()) {   // the peanuts-native.dev link and reports (BuildConfig.NX_SITE_LINK, SiteLink): the default user's link, and Send log for it
+            String uid = dev.peanuts.users.UsersPort.defaultUid(this);
+            Ui.Setting site = new Ui.Setting(this, "🔗", "peanuts-native.dev", null).chevron(this);
+            Runnable shown = () -> site.value(SiteLink.rowText(this, uid));
+            site.view.setOnClickListener(v -> SiteLink.tap(this, uid, shown));
+            shown.run();
+            help.addView(site.view);
+            help.addView(new Ui.Setting(this, "📤", "Send log", v -> sendLog(uid)).value("A report with the newest log, to peanuts-native.dev").chevron(this).view);
+        }
         help.addView(new Ui.Setting(this, "🧰", "Tester settings", null).toggle(this, Prefs.testerRows(this), (b, on) -> Prefs.testerRows(this, on))
                 .says("Showing the rows made for testing: Advanced resolution, Upscaler and Dynamic resolution", "Hidden: a game with Resolution choices shows just those").view);   // (Prefs.simpleRes)
         if (BuildConfig.NX_RELEASE) {   // a test build always takes adb's commands (Prefs.adbControl); the Peanuts release has the switch too
@@ -547,6 +556,7 @@ public final class MainActivity extends Activity {
         if ((settingsPage || settingsGame != null) && (i.hasExtra("game") || i.hasExtra("add_game") || i.hasExtra("ondevice_dump") || i.hasExtra("ondevice_pause"))) page(false);   // these act on Home's cards
         Ondevice.fromIntent(this, i);   // --es ondevice_dump <dump folder> [--ez ondevice_start true] (Ondevice)
         dev.peanuts.ui.BuildsPage.fromIntent(this, i);   // a build's notification opens the Builds page (dev.peanuts.ui.BuildsPage)
+        siteSendBuild(i);   // a failed build's notification: Send report (BuildService)
         GpuDriver.fromIntent(this, i);   // --es gpu_driver_zip <zip> / --es gpu_driver <name | system>
         if (!BuildConfig.NX_RELEASE && i.getBooleanExtra("release_page_sample", false)) Updater.popup(this, ReleasePage.sample(this));   // test builds: --ez release_page_sample true shows the release page with a sample body
         PackUi.fromIntent(this, i);   // test app: --es pack_title <id> --es pack_export <folder> | --es pack_import <zip or folder>
@@ -1796,6 +1806,46 @@ public final class MainActivity extends Activity {
     void openLink(String url) {
         try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
         catch (android.content.ActivityNotFoundException e) { error("No app can open " + url); }
+    }
+
+    /** The extra a failed build's Send report carries: the game's title ID. It only opens the sheet; nothing is sent without the player's Send */
+    public static final String SITE_SEND_BUILD = "dev.peanuts.site_send_build";
+
+    private void siteSendBuild(Intent i) {
+        String tid = i == null ? null : i.getStringExtra(SITE_SEND_BUILD);
+        if (tid == null) return;
+        i.removeExtra(SITE_SEND_BUILD);
+        if (!SiteLink.on() || !tid.matches("[0-9A-Fa-f]{16}")) return;
+        String uid = SiteLink.uidFor(this, tid);
+        if (!SiteSend.can(this, uid)) return;
+        SiteSend.Draft d = new SiteSend.Draft();
+        d.uid = uid;
+        d.titleId = tid;
+        d.rating = 1;
+        d.kind = "The game will not build";
+        d.when = "While building";
+        // the summary from the app's own build history, never from the intent (any app can start this screen)
+        dev.peanuts.build.BuildHistory.Record r = dev.peanuts.build.BuildPipeline.history(this).last(tid.toUpperCase(java.util.Locale.ROOT));
+        d.game = r == null ? null : r.name;
+        d.head = "Build summary: " + (r == null ? "no record" : r.result + ", " + r.code + ", step " + r.stage + " at " + r.percent + "%: " + r.message) + "\nPhone: " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + ", Android " + android.os.Build.VERSION.RELEASE + "\n";
+        File log = dev.peanuts.build.BuildLog.file(dev.peanuts.build.BuildLogShare.dir(this), tid);
+        d.log = log.isFile() ? log : null;
+        d.logName = "build-" + tid.toUpperCase(java.util.Locale.ROOT) + ".log";
+        getWindow().getDecorView().post(() -> SiteSend.sheet(this, d));
+    }
+
+    /** Settings' Send log: a report about the newest run's game, with its log (SiteSend) */
+    private void sendLog(String uid) {
+        if (!SiteSend.can(this, uid)) { error("Link this user to peanuts-native.dev first: Settings, App, Account."); return; }
+        File log = LogProvider.newest(this);
+        String tid = log == null ? null : log.getName().replaceFirst("-.*", "");
+        if (tid == null || !tid.matches("[0-9A-Fa-f]{16}")) { error("There is no log of a game run yet. Play the game, then send the report."); return; }
+        SiteSend.Draft d = new SiteSend.Draft();
+        d.uid = uid;
+        d.titleId = tid;
+        d.log = log;
+        d.logName = log.getName();
+        SiteSend.sheet(this, d);
     }
 
     void error(String msg) { new dev.peanuts.ui.Sheet(this).setMessage(msg).setPositiveButton("OK", null).show(); }
