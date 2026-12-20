@@ -225,7 +225,11 @@ static struct {
     struct { uint64_t tok; int other, used, bound, direct; uint32_t ip; uint16_t port; } u[RU_MAX];
     uint8_t *tap; size_t tapn, tapcap;
     int joins, attaches, peers_sent, data_fwd, direct_binds, hosts;
-    volatile int kill_pairs, replay_last, drop_udp; int64_t hold_joins_until;   // drop_udp: every UDP packet dropped (a network that blocks UDP)   // hold: JOINs answered TIMEOUT until then (a resume that takes a while)
+    volatile int kill_pairs, replay_last, drop_udp; int64_t hold_joins_until;
+    // a slow room: every byte the relay passes to or from a link of room slow_room waits delay_ms (a mobile link's latency, each way); a stalled
+    // room: until stall_until its links are not read and every UDP packet is dropped (a Wi-Fi drop on the way)
+    uint8_t slow_room[16]; int delay_ms; int64_t stall_until;
+    struct { int64_t at; int to; size_t n; uint8_t *b; } q[512]; int qh, qn;   // drop_udp: every UDP packet dropped (a network that blocks UDP)   // hold: JOINs answered TIMEOUT until then (a resume that takes a while)
     uint8_t last_data[2048]; size_t last_n; uint32_t last_ip; uint16_t last_port;
     uint32_t next_vid;
 } R;
@@ -233,9 +237,25 @@ static void tap(const uint8_t *p, size_t n) {
     if (R.tapn + n > R.tapcap) { uint8_t *m = realloc(R.tap, (R.tapn + n) * 2 + 4096); if (!m) return; R.tap = m; R.tapcap = (R.tapn + n) * 2 + 4096; }
     memcpy(R.tap + R.tapn, p, n); R.tapn += n;
 }
+static int r_slow(int i) { return R.delay_ms > 0 && i >= 0 && R.c[i].fd >= 0 && R.c[i].hello_n == 32 && !memcmp(R.c[i].room, R.slow_room, 16); }
+static int r_idx(int fd) { for (int i = 0; i < RC_MAX; i++) if (R.c[i].fd == fd) return i; return -1; }
+static void r_out(int to, const uint8_t *b, size_t n) {   // to a link: at once, or after delay_ms for a slow room's (in order)
+    if (!r_slow(to) || R.qn == (int)(sizeof R.q / sizeof R.q[0])) { if (send(R.c[to].fd, b, n, MSG_NOSIGNAL) != (ssize_t)n) { /* closed: seen next read */ } return; }
+    int k = (R.qh + R.qn++) % (int)(sizeof R.q / sizeof R.q[0]);
+    R.q[k].at = now_ms() + R.delay_ms; R.q[k].to = to; R.q[k].n = n; R.q[k].b = malloc(n); memcpy(R.q[k].b, b, n);
+}
+static void r_due(void) {
+    int64_t now = now_ms();
+    while (R.qn && R.q[R.qh].at <= now) {
+        int to = R.q[R.qh].to;
+        if (R.c[to].fd >= 0 && send(R.c[to].fd, R.q[R.qh].b, R.q[R.qh].n, MSG_NOSIGNAL) != (ssize_t)R.q[R.qh].n) { /* closed */ }
+        free(R.q[R.qh].b); R.qh = (R.qh + 1) % (int)(sizeof R.q / sizeof R.q[0]); R.qn--;
+    }
+}
 static void r_send16(int fd, int type, int code, uint32_t arg, uint32_t cookie) {
     uint8_t m[16] = {0}; put32(m, RLY_MAGIC); m[4] = (uint8_t)type; m[5] = (uint8_t)code; put32(m + 8, arg); put32(m + 12, cookie);
-    if (send(fd, m, 16, MSG_NOSIGNAL) != 16) { /* closed: seen next read */ }
+    int i = r_idx(fd);
+    if (i >= 0) r_out(i, m, 16); else if (send(fd, m, 16, MSG_NOSIGNAL) != 16) { /* closed: seen next read */ }
 }
 static void r_close(int i) {
     rconn *c = &R.c[i];
@@ -283,7 +303,7 @@ static void r_hello(int i) {
 static void r_udp(void) {
     uint8_t b[2048]; struct sockaddr_in sa = {0}; socklen_t sl = sizeof sa;
     ssize_t k = recvfrom(R.ufd, b, sizeof b, 0, (struct sockaddr *)&sa, &sl);
-    if (k < 16 || get32(b) != RLY_X_UMAGIC || R.drop_udp) return;
+    if (k < 16 || get32(b) != RLY_X_UMAGIC || R.drop_udp || now_ms() < R.stall_until) return;
     uint64_t tok = get64(b + 8); int i = -1;
     for (int q = 0; q < RU_MAX && i < 0; q++) if (R.u[q].used && R.u[q].tok == tok) i = q;
     if (i < 0) return;
@@ -319,10 +339,12 @@ static void *r_main(void *arg) {
         }
         f[k].fd = R.lfd; f[k].events = POLLIN; idx[k++] = -1;
         f[k].fd = R.ufd; f[k].events = POLLIN; idx[k++] = -2;
-        for (int i = 0; i < RC_MAX; i++) if (R.c[i].fd >= 0) { f[k].fd = R.c[i].fd; f[k].events = POLLIN; idx[k++] = i; }
+        int stalled = now_ms() < R.stall_until;
+        for (int i = 0; i < RC_MAX; i++) if (R.c[i].fd >= 0 && !(stalled && R.c[i].hello_n == 32 && !memcmp(R.c[i].room, R.slow_room, 16))) { f[k].fd = R.c[i].fd; f[k].events = POLLIN; idx[k++] = i; }
         pthread_mutex_unlock(&R.mu);
-        poll(f, (nfds_t)k, 10);
+        poll(f, (nfds_t)k, R.qn ? 2 : 10);
         pthread_mutex_lock(&R.mu);
+        r_due();
         for (int q = 0; q < k; q++) {
             if (!f[q].revents) continue;
             if (idx[q] == -1) {
@@ -344,7 +366,11 @@ static void *r_main(void *arg) {
                 }
                 uint8_t b[8192]; ssize_t n = recv(c->fd, b, sizeof b, 0);
                 if (n <= 0) { r_close(i); continue; }
-                if (c->pair >= 0 && R.c[c->pair].fd >= 0) { tap(b, (size_t)n); if (send(R.c[c->pair].fd, b, (size_t)n, MSG_NOSIGNAL) != n) r_close(i); }
+                if (c->pair >= 0 && R.c[c->pair].fd >= 0) {
+                    tap(b, (size_t)n);
+                    if (r_slow(i) || r_slow(c->pair)) r_out(c->pair, b, (size_t)n);
+                    else if (send(R.c[c->pair].fd, b, (size_t)n, MSG_NOSIGNAL) != n) r_close(i);
+                }
                 else if (c->kind == RLY_HOST) for (ssize_t o = 0; o + 16 <= n; o += 16) if (get32(b + o) == RLY_MAGIC && b[o + 4] == RLY_PING) r_send16(c->fd, RLY_PONG, 0, 0, 0);
             }
         }
@@ -864,6 +890,41 @@ int main(int argc, char **argv) {
         }
         sleep_ms(200);
         CHECK(st(H).auth_fail >= f0 + 7, "wrong proofs counted, the seventh refused by the limit");
+    }
+
+    // ---------- getting back in quickly: a 2 s drop on a 300 ms link (the relay adds 150 ms each way) is over in under 3 s, before a game's own
+    // timeout (Mario Kart 8 Deluxe gives up on a peer at about 4 s). The guest notices a second without the host's datagrams, dials again during
+    // the drop, and resumes in fewer round trips (its RESUME rides behind its proof) ----------
+    {
+        coop_node *H3 = mk("auto:47780", "56565656565656560000000000000056", 1, "Q7KM2XD94TBAWP3R", 1, COOP_ACCESS_CODE);
+        coop_online_set(H3, COOP_ACCESS_CODE, 0);
+        host_room(H3);
+        WAIT_FOR(strstr(R_(H3), "relay=up"), 5000);
+        static char info3[1600], spec3[2048];
+        assert(online_netinfo(H3, info3, sizeof info3) == 1536);
+        uint8_t ka[32], rid3[16]; croom_keys("Q7KM2XD94TBAWP3R", ka, rid3);
+        pthread_mutex_lock(&R.mu); memcpy(R.slow_room, rid3, 16); R.delay_ms = 150; pthread_mutex_unlock(&R.mu);
+        coop_node *G3 = mk("auto:47783", "78787878787878780000000000000078", 1, NULL, 1, COOP_ACCESS_CODE);
+        coop_online_set(G3, COOP_ACCESS_CODE, COOP_ONLINE_HIDE);   // stays on the relay
+        snprintf(spec3, sizeof spec3, "Q7KM2XD94TBAWP3R\t127.0.0.1:%d\t%s\n", RELAY_PORT, info3);
+        CHECK(online_rooms(G3, spec3) == 1 && join(G3, "Ivy") == 0, "a guest joins through a slow relay (300 ms round trips)");
+        int fh3 = sock_of(H3), fg3 = sock_of(G3); uint8_t tick[64]; memset(tick, 7, sizeof tick);
+        int self3 = node_of(G3); uint64_t r0 = st(G3).resumes;
+        for (int i = 0; i < 100; i++) { send_to(H3, fh3, G3, tick, sizeof tick); sleep_ms(20); }   // a session: the host's datagrams many times a second
+        CHECK(got(G3, fg3, tick, sizeof tick, 1000), "datagrams through the slow relay");
+        int64_t t0 = now_ms(), back = -1;
+        pthread_mutex_lock(&R.mu); R.stall_until = t0 + 2000; pthread_mutex_unlock(&R.mu);
+        while (now_ms() - t0 < 6000) {
+            send_to(H3, fh3, G3, tick, sizeof tick);
+            if (st(G3).resumes > r0) { back = now_ms() - t0; break; }
+            sleep_ms(20);
+        }
+        if (verbose) fprintf(stderr, "  back in after %lld ms\n", (long long)back);
+        CHECK(back >= 0 && back < 3000, "a 2 s drop on a 300 ms relay: back in within 3 s");
+        CHECK(coop_ldn_state(G3) == COOP_LS_STATION_CONNECTED && node_of(G3) == self3, "the same node; the game saw nothing");
+        CHECK(xfer(H3, fh3, G3, fg3, tick, sizeof tick), "datagrams again");
+        pthread_mutex_lock(&R.mu); R.delay_ms = 0; R.stall_until = 0; pthread_mutex_unlock(&R.mu);
+        coop_ldn_finalize(G3); coop_destroy(G3); coop_ldn_finalize(H3); coop_destroy(H3);
     }
 
     // ---------- the player stops the game (the app kills the process next, which tells nobody): a guest leaves at once, the host ends the room ----------

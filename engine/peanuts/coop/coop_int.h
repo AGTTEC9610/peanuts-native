@@ -166,6 +166,9 @@ typedef struct conn {
     uint8_t dh_sk[CAUTH_DH], dh_mine[CAUTH_DH], dh_peer[CAUTH_DH];
     uint8_t rbind[32];    // this link's own value for a resume (HKDF, "p4 resume"): a resume token is proven over it, never sent (cauth_resume_proof)
     int keyed;            // frames and datagrams are sealed from here on
+    int tx_keyed;         // a station getting back in: its keys made at the challenge, so its RESUME goes sealed right after its proof; what it
+                          // receives is sealed only from the host's AUTH_OK on (keyed)
+    int resume_sent;      // that early RESUME went out (not again at the WELCOME)
     caead ktx, krx, kutx, kurx;                  // TCP and UDP, each direction
     uint32_t ltx, lrx, lutx, lurx;               // their nonce labels
     uint64_t seq_tx, seq_rx;                     // frames sent and received since keyed (never sent: each frame's nonce)
@@ -320,6 +323,7 @@ struct coop_node {
     uint64_t token;       // its token from ACCEPT
     uint8_t rtok[CAUTH_RTOK]; int has_rtok;   // the resume token from ACCEPT (newer hosts): a link silent LOST_MS is dialled again and resumed
     int64_t lost_since, joined_at;            // lost_since: the link is down and being resumed since (0: up)
+    int64_t dg_rx_at;                         // the last game datagram from the host (any path): in a session, a second without one is a lost link
     int lost_closed, lost_noroom;             // that loss began with the host's side closing the link through the relay (not silence); the relay's "no room" answers since
     int udp_ok;           // UACK seen
     int64_t next_uhello, uhello_until;

@@ -33,6 +33,8 @@
 #define PING_MS 1000
 #define LINK_TIMEOUT_MS 10000
 #define LOST_MS 2000             // a station's link to the host silent this long, with a resume token: dialled again at once
+#define LOST_PLAY_MS 1000        // the same while the game exchanges datagrams (a datagram within SESSION_MS): no datagram and no frame for 1 s
+#define SESSION_MS 3000
 #define RESUME_MS 10000          // a node waits this long for its station to come back (from the station's last word); the station tries as long
 #define HELLO_TIMEOUT_MS 3000
 #define CONNECT_TIMEOUT_MS 3000
@@ -113,7 +115,7 @@ static void conn_flush(conn *c) {
 }
 void cmp_send_frame(coop_node *n, conn *c, int type, const void *p, size_t len) {
     (void)n;
-    size_t tl = c->keyed ? CAUTH_TAG : 0;   // protocol 4: the tag after the sealed body
+    size_t tl = c->keyed || c->tx_keyed ? CAUTH_TAG : 0;   // protocol 4: the tag after the sealed body
     if (c->state < CONN_HELLO || c->state == CONN_PARKED || c->closing || len + 1 + tl > MP_FRAME_MAX) return;
     if (tl && c->seq_tx == UINT64_MAX) { c->closing = 2; return; }   // a nonce is never used twice: the link ends first
     if (c->txn + len + 5 + tl > TX_MAX || grow(&c->tx, &c->txcap, c->txn + len + 5 + tl)) { c->closing = 2; return; }   // a peer that stopped reading is lost
@@ -386,6 +388,7 @@ static void station_dgram(coop_node *n, peer *p, const uint8_t *b, size_t len, i
     if (udp) n->st_udp_rx++; else n->st_tcp_rx++;
     uint32_t src = get32(b), dst = get32(b + 4);
     if ((src & 0xFFFFFF00u) != n->subnet) return;   // the hub names senders inside the network only
+    n->dg_rx_at = cplat_now_ms();
     if (vip_is_bcast(n, dst) || dst == vip_of(n, n->self)) cvnet_deliver(n, src, get16(b + 8), dst, get16(b + 10), b + MP_DG_HDR, len - MP_DG_HDR);
 }
 // A sealed PCU4 datagram (k bytes at b) for link c: 1 when its tag holds and it is not a repeat; then its body is decrypted in place at
@@ -799,6 +802,14 @@ static void station_frame(coop_node *n, peer *p, int type, const uint8_t *b, siz
         cmp_send_frame(n, c, M_AUTH_PROOF, pr, 32);
         cwipe(pr, sizeof pr);
         c->state = CONN_AUTH;
+        if (cmp_up(n) == p && n->lost_since && n->has_rtok) {   // getting back in: two round trips fewer. The keys are the exchange's either way;
+            // the RESUME's proof is bound to this link's own value, so a host that then fails its proof (not the room's host) gets nothing it can use
+            if (cauth_link_keys(c, p->k_auth, c->ns, c->nh, 0)) { bad_input(n, c, "host", "an X25519 key that gives no shared secret"); c->closing = 2; return; }
+            c->keyed = 0; c->tx_keyed = 1;   // sealed out from here; in, after AUTH_OK
+            uint8_t rp[32]; cauth_resume_proof(n->rtok, c, rp);
+            cmp_send_frame(n, c, M_RESUME, rp, sizeof rp); cwipe(rp, sizeof rp);
+            c->resume_sent = 1;
+        }
         return;
     }
     if (c->state == CONN_AUTH) {   // the host's answer: its own proof, or a refusal of this one
@@ -818,7 +829,8 @@ static void station_frame(coop_node *n, peer *p, int type, const uint8_t *b, siz
             if (cmp_up(n) == p) station_give_up(n, "the host did not prove the room code");
             return;
         }
-        int bad = cauth_link_keys(c, p->k_auth, c->ns, c->nh, 0);
+        int bad = c->tx_keyed ? 0 : cauth_link_keys(c, p->k_auth, c->ns, c->nh, 0);   // made at the challenge while getting back in
+        if (c->tx_keyed) { c->keyed = 1; c->tx_keyed = 0; }
         cwipe(c->ns, sizeof c->ns); cwipe(c->nh, sizeof c->nh);
         if (bad) { bad_input(n, c, "host", "an X25519 key that gives no shared secret"); c->closing = 2; return; }
         n->auth_ok++;
@@ -845,7 +857,7 @@ static void station_frame(coop_node *n, peer *p, int type, const uint8_t *b, siz
         peer_compat(n, p);
         coop_logf(n, "mp: host link up: %s%s%s", peer_tag(p, t, sizeof t), c->relay ? " through the relay" : "", c->keyed ? ", room code proven" : "");
         if (c->x_rtok) cmp_send_frame(n, c, M_X_RUDP, NULL, 0);   // relay UDP extension
-        if (cmp_up(n) == p && n->lost_since) {   // back for the node this station had: its token proven on this link, never the token itself
+        if (cmp_up(n) == p && n->lost_since && !c->resume_sent) {   // back for the node this station had: its token proven on this link, never the token itself
             uint8_t pr[32]; cauth_resume_proof(n->rtok, c, pr);
             cmp_send_frame(n, c, M_RESUME, pr, sizeof pr); cwipe(pr, sizeof pr);
         }
@@ -1400,7 +1412,12 @@ static void link_timers(coop_node *n, conn *c, peer *p, int64_t now) {
     if (c->state == CONN_READY) {
         if (now - c->ping_at >= PING_MS) { uint8_t t[MP_PING_LEN]; put64(t, (uint64_t)now); cmp_send_frame(n, c, M_PING, t, sizeof t); c->ping_at = now; }
         int64_t quiet = p && cmp_up(n) == p && n->has_rtok ? LOST_MS : LINK_TIMEOUT_MS;   // a station that can resume does not wait 10 s
-        if (now - c->last_rx >= quiet) conn_close(n, c, p, quiet == LOST_MS ? "silent for 2 s" : "silent for 10 s");
+        int64_t heard = c->last_rx;
+        if (quiet == LOST_MS && n->dg_rx_at && now - n->dg_rx_at < SESSION_MS) {   // in a session the game's datagrams come many times a second
+            quiet = LOST_PLAY_MS;   // (a game gives up on a peer after a few seconds: Mario Kart 8 Deluxe at about 4)
+            if (n->dg_rx_at > heard) heard = n->dg_rx_at;
+        }
+        if (now - heard >= quiet) conn_close(n, c, p, quiet == LOST_PLAY_MS ? "nothing for 1 s while playing" : quiet == LOST_MS ? "silent for 2 s" : "silent for 10 s");
         else if (!p && c->relay && c->node <= 0 && !c->accept_pending && now - c->opened >= RELAY_JOIN_MS) conn_close(n, c, NULL, "through the relay 30 s without joining");
     } else if ((c->state == CONN_HELLO || c->state == CONN_AUTH || c->state == CONN_RELAY) &&
                now - c->opened >= (p && cmp_up(n) == p && n->lost_since ? RESUME_DIAL_MS :   // getting back in: a stuck try makes room for the next
