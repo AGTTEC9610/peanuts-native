@@ -101,6 +101,9 @@ ICONS = {
     "build": [("k", "M13.1 6.6 17.4 10.9 16.3 12 12 7.7Z"), ("s", "M12.73 4.91 19.09 11.27 16.27 14.09 9.91 7.73Z"),
               ("s", "M12.9 11.1 4.8 19.2")],
     "update": [("s", "M18.36 8.78A7.5 7.5 0 1 1 11.48 5.27"), ("s", "M11.83 2.95L14.97 5.20L11.91 7.55Z"), ("f", "M11.83 2.95L14.97 5.20L11.91 7.55Z")],   # one circle, closed but for the gap before its solid, rounded head, which lies on the circle's own line
+    "sync": [("s", "M4.95 9.43A7.5 7.5 0 0 1 18.14 7.70M18.20 4.70L18.14 7.70L15.31 6.72"),
+             ("s", "M19.05 14.57A7.5 7.5 0 0 1 5.86 16.30M5.80 19.30L5.86 16.30L8.69 17.28"),
+             ("k", circle(12, 12, 1.5))],   # two opposing circular arrows with a centered kernel dot
     # a folder by what is in it (Settings › Library › Folders, Add folder): games, updates and DLC, builds; and what is done with one
     "folder_games": [("s", FOLDER), ("k", "M10.2 9.9 15.6 13.2 10.2 16.5Z")],
     "addons": [("s", FOLDER), ("k", "M12 9.3 15.3 12.6H13.1V16.4H10.9V12.6H8.7Z")],
