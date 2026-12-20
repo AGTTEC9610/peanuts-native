@@ -389,6 +389,14 @@ void cauth_resume_proof(const uint8_t tok[CAUTH_RTOK], const conn *c, uint8_t ou
     chmac_once(tok, CAUTH_RTOK, m, sizeof m, out);
     cwipe(m, sizeof m);
 }
+void cauth_resumed_proof(const uint8_t tok[CAUTH_RTOK], const conn *c, const uint8_t *body, size_t n, uint8_t out[32]) {
+    chmac k; csha h;
+    chmac_key(&k, tok, CAUTH_RTOK);
+    chmac_start(&k, &h);
+    csha_update(&h, "coop resumed", 12); csha_update(&h, c->rbind, 32); csha_update(&h, body, n);
+    chmac_end(&k, &h, out);
+    cwipe(&k, sizeof k); cwipe(&h, sizeof h);
+}
 // Datagrams arrive unordered: a 64-packet window below the highest sequence number seen; a number seen before or older than the window is refused
 int cauth_replay_ok(uint64_t *max, uint64_t *win, uint64_t seq) {
     if (!seq) return 0;

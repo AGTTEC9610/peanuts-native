@@ -495,10 +495,11 @@ static void host_resume(coop_node *n, conn *c, const uint8_t *tok) {   // tok: t
     c->node = x->node; c->lcv = x->lcv; c->platform = x->platform; memcpy(c->user, x->user, sizeof c->user); c->joined_at = x->joined_at;
     if (c->srtt8 < 0) c->srtt8 = x->srtt8;
     cplat_random(&c->token, sizeof c->token); cplat_random(c->rtok, sizeof c->rtok); c->has_rtok = 1; c->accept_pending = 0; c->newer = 1;
-    unjoin(x);   // the old link goes without a word
-    if (x->state == CONN_PARKED) conn_init(n, x, CSOCK_BAD, CONN_FREE); else x->closing = 2;
     uint8_t *m = n->scratch;
     m[0] = (uint8_t)c->node; put64(m + 1, c->token); memcpy(m + 9, c->rtok, CAUTH_RTOK); memcpy(m + 9 + CAUTH_RTOK, n->info, LDN_NETINFO);
+    cauth_resumed_proof(x->rtok, c, m, MP_RESUMED_BODY, m + MP_RESUMED_BODY);   // the old token proves this is the host that gave it
+    unjoin(x);   // the old link goes without a word
+    if (x->state == CONN_PARKED) conn_init(n, x, CSOCK_BAD, CONN_FREE); else x->closing = 2;
     cmp_send_frame(n, c, M_RESUMED, m, MP_RESUMED_LEN);
     n->resumes++;
     coop_logf(n, "mp: node %d is back%s", c->node, c->relay ? " through the relay" : "");
@@ -877,6 +878,12 @@ static void station_frame(coop_node *n, peer *p, int type, const uint8_t *b, siz
     case M_RESUMED: {
         if (len < MP_RESUMED_LEN) { bad_input(n, c, "host", "a short RESUMED"); return; }
         if (cmp_up(n) != p || !n->lost_since) break;   // not asked for: ignored
+        {   // only the host that gave the resume token can prove it has it: anyone else with the room code (a stand-in while the host's link is
+            // down) is not taken for the host, and the station goes on trying until RESUME_MS
+            uint8_t want[32]; cauth_resumed_proof(n->rtok, c, b, MP_RESUMED_BODY, want);
+            int good = cct_eq(want, b + MP_RESUMED_BODY, 32); cwipe(want, sizeof want);
+            if (!good) { bad_input(n, c, "host", "a RESUMED without the proof of the resume token"); return; }
+        }
         uint8_t *info = n->scratch; char why[96];
         memcpy(info, b + 9 + CAUTH_RTOK, LDN_NETINFO);
         int ok = b[0] == n->self && cldn_info_sane(info, why, sizeof why) && info_lists(n, info, n->self) && (get32(info + 0x68) & 0xFFFFFF00u) == n->subnet &&

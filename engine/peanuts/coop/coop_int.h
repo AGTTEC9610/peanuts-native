@@ -195,6 +195,9 @@ int cauth_link_keys(conn *c, const uint8_t k_auth[32], const uint8_t ns[16], con
 // A resume token proven on link c: HMAC-SHA256 keyed with the token over c's rbind. Whoever forwards the proof to another link (a host stand-in that has
 // the room code) gets nothing the host takes there: that link has another rbind
 void cauth_resume_proof(const uint8_t tok[CAUTH_RTOK], const conn *c, uint8_t out[32]);
+// The host's answer to it: HMAC-SHA256 keyed with the same (old) resume token over a label, c's rbind and the RESUMED body (node, UDP token, the new
+// resume token, the NetworkInfo). Only the host that gave the token has it, so a stand-in with the room code cannot give a station a node back
+void cauth_resumed_proof(const uint8_t tok[CAUTH_RTOK], const conn *c, const uint8_t *body, size_t n, uint8_t out[32]);
 void cauth_wipe(conn *c);
 int cauth_replay_ok(uint64_t *max, uint64_t *win, uint64_t seq);
 
@@ -423,9 +426,11 @@ enum { U_HELLO = 1, U_ACK, U_DGRAM, U_PROBE, U_PROBE_ACK };   // PROBE / PROBE_A
 enum { M_AUTH_CHAL = 0x20, M_AUTH_PROOF, M_AUTH_OK, M_AUTH_FAIL };
 // Resume (both protocols, hosts that gave a resume token in ACCEPT): a station whose link went silent dials again and, after the handshake, sends
 // M_RESUME (its resume token); the host gives the same node back on the new link with M_RESUMED (node id, a new UDP token, a new resume token,
-// the NetworkInfo), or M_KICK with why it was removed, or M_REFUSE. Older hosts never gave a token, so they never see M_RESUME
+// the NetworkInfo, then the host's proof that it holds the old resume token, cauth_resumed_proof), or M_KICK with why it was removed, or M_REFUSE.
+// Older hosts never gave a token, so they never see M_RESUME
 enum { M_RESUME = 0x30, M_RESUMED };
-#define MP_RESUMED_LEN (1 + 8 + CAUTH_RTOK + LDN_NETINFO)
+#define MP_RESUMED_BODY (1 + 8 + CAUTH_RTOK + LDN_NETINFO)
+#define MP_RESUMED_LEN (MP_RESUMED_BODY + 32)
 
 // The relay (tools/coop-relay, the same values as its coop_relay.h): a link's first 32 bytes say what it is (magic, kind, version 1, 2 reserved,
 // room id, visitor id, cookie); the relay answers in 16-byte messages (magic, type, code, 2 reserved, arg, cookie), and once it pairs a visitor's

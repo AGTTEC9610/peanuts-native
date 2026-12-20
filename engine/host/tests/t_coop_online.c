@@ -162,6 +162,19 @@ static void rfc8439(void) {
         cauth_resume_proof(tok, &other, pe);
         CHECK(memcmp(pa, pe, 32) != 0, "the same token on another link: another proof (a forwarded proof is refused)");
         CHECK(memcmp(pa, tok, CAUTH_RTOK) != 0, "the token itself never goes on the wire");
+        // the host's RESUMED proves the old token back: a stand-in with the room code but not the token cannot give a node back
+        static uint8_t body[MP_RESUMED_BODY]; uint8_t ra[32], rb[32], rc[32], rd[32], tok2[CAUTH_RTOK];
+        for (size_t i = 0; i < sizeof body; i++) body[i] = (uint8_t)rnd();
+        memcpy(tok2, tok, sizeof tok2); tok2[0] ^= 1;
+        cauth_resumed_proof(tok, &hs_, body, sizeof body, ra); cauth_resumed_proof(tok, &st_, body, sizeof body, rb);
+        CHECK(!memcmp(ra, rb, 32), "the host's RESUMED proof is the one the station checks on that link");
+        cauth_resumed_proof(tok2, &hs_, body, sizeof body, rc);
+        CHECK(memcmp(ra, rc, 32) != 0, "another token: another RESUMED proof (a stand-in without the token is refused)");
+        cauth_resumed_proof(tok, &other, body, sizeof body, rd);
+        CHECK(memcmp(ra, rd, 32) != 0, "the same token on another link: another RESUMED proof");
+        body[0] ^= 1; cauth_resumed_proof(tok, &hs_, body, sizeof body, rd);
+        CHECK(memcmp(ra, rd, 32) != 0, "a changed node, token or NetworkInfo: another RESUMED proof");
+        CHECK(memcmp(ra, pa, 32) != 0, "the RESUMED proof is not the station's RESUME proof sent back");
         cauth_wipe(&other);
     }
     // a low-order public key (all zero here): no shared secret, the link is refused, never keyed from the room code alone
