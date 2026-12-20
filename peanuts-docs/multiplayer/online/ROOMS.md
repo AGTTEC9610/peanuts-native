@@ -21,9 +21,10 @@ Online, or from the quick menu's **Play online too**. It never comes up by itsel
 A game's **Peanuts Online** area then has:
 
 - **ONLINE ROOMS**: **Online rooms**, this game's switch (off: this Wi-Fi only), and **Who can join new rooms**.
-- **CONNECTION**: **Check connection**, which tries the internet and Peanuts' room server and keeps the result in its line, for
-  example whether friends reach you directly or only through Peanuts' relay. **Hide my internet address** sends every online room
-  through the relay, with a bit more delay.
+- **CONNECTION**: **Check connection**, which tries the internet and Peanuts' room list and keeps the result in its line, for
+  example whether friends reach you directly or only through Peanuts' relay. It does not try the relay itself, so a network that
+  blocks the relay's port still shows the room list as reached. **Hide my internet address** sends every online room through the
+  relay, with a bit more delay.
 - **IN ROOMS**: the name others see, and **Blocked players**, with **Unblock**.
 
 Settings › Console › Online has **Online rooms** for every game and **Hide my internet address**.
@@ -87,11 +88,11 @@ Online rooms work for the games Peanuts Local works for. The game page says **Te
   its own key exchange (X25519) and seals every message (ChaCha20-Poly1305), so the relay forwards what it cannot read. No saves,
   files or accounts leave the device. The room code and the keys never appear in a log.
 
-What this does not cover, in plain words: anyone with the code can join, which is what the code is for. Whoever runs a room server
-learns the codes of the rooms everyone can join from the room list, so for such a room the operator could actively put itself between
-two players the way a player with the code joins, and then read that room. For a room shared only by its code, the operator never has
-the code. Only watching what passes through reads nothing either way. The exact threat model is in [the room server's
-page](SERVER.md#the-threat-model-exactly).
+What this does not cover, in plain words: anyone with the code can join, which is what the code is for. A room everyone can join is
+listed with its host's key, and a player who joins it from the list takes only that host, so the relay's operator cannot put itself
+between two players; whoever runs the room list is trusted not to list another key. For a room shared only by its code, the operator
+never has the code. Only watching what passes through reads nothing either way. The relay is reached over IPv4 only: on a mobile
+network with IPv6 alone, rooms stay on this Wi-Fi. The exact threat model is in [the room server's page](SERVER.md#the-threat-model-exactly).
 
 ## Run a room server
 
@@ -99,9 +100,9 @@ Peanuts' room server is one small program with the relay (TCP and UDP port 47610
 a public server). It needs any Linux machine with Docker, no account, no database and no outbound connection, and it keeps
 everything in memory. What it needs and how to run it: [the room server](SERVER.md).
 
-- The app finds the room list at `https://<name>` and the relay at `<name>:47610`, so one name serves both and must point straight at
-  the server. Behind Cloudflare, that name must be DNS only.
-- The app names its room server in `dev.peanuts.online.OnlinePrefs`. A test build can name another one in its files folder
+- The app takes the relay (`host:port`) and the room list (`https://` base URL) as two build values, so the room list can sit behind a
+  proxy while the relay's name points straight at the server (behind Cloudflare, DNS only).
+- Online rooms are in a build only with `-PnxRooms=true` (off by default). A test build can name another server in its files folder
   (`online-server.txt`); a release never does.
 
 ---

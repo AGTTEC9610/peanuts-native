@@ -38,7 +38,10 @@ class Docs(unittest.TestCase):
         self.assertIn('rooms.peanuts.invalid', s, 'the placeholder name, until the server has a home')
         self.assertIn('public static final String PLACEHOLDER = "rooms.peanuts.invalid";', read(JAVA / 'online/OnlinePrefs.java'), 'the page and the app agree')
         self.assertIn('**An active operator who knows an open room\'s code can put itself in the middle.**', s)
-        self.assertIn('private `peanuts-web` repository, folder `online/`', s, 'where the server code lives')
+        self.assertIn('`host_key`', s, 'the lobby lists the host\'s key')
+        self.assertNotIn('peanuts-web', s, 'no pointer to a private repository')
+        for value in ('NX_ROOMS_RELAY', 'NX_ROOMS_LOBBY', '-PnxRooms=true'):
+            self.assertIn(value, s, 'the two build values and the switch')
         for port in ('47610', '47620', '47621'):
             self.assertIn(port, s)
 
