@@ -123,7 +123,24 @@ final class SiteLink {
         if (!tmp.renameTo(f)) throw new IOException("cannot replace the site record");
     }
 
-    static boolean linked(Context c, String uid) { return on() && user(uid) && !record(c, uid).optString("token").isEmpty(); }
+    /**
+     * The user has a token and its signing key. A token without its key (Android cleared the Keystore, or the app's data came back from another
+     * phone) can sign nothing: the link is forgotten and the player is told to link again
+     */
+    static boolean linked(Context c, String uid) {
+        if (!on() || !user(uid) || record(c, uid).optString("token").isEmpty()) return false;
+        try {
+            KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+            ks.load(null);
+            if (ks.containsAlias(alias(uid))) return true;
+        } catch (Exception e) {
+            Log.w(TAG, "the Keystore does not answer (" + e.getClass().getSimpleName() + ")");
+            return false;   // not known: the link stays for the next look
+        }
+        forget(c, uid);
+        SiteUpload.tell(c, "Link again to send reports", "This phone lost the key of its peanuts-native.dev link. Link again in Settings, App, Account.");
+        return false;
+    }
 
     private static File file(Context c, String uid) { return user(uid) ? new File(dir(c), uid + ".acct") : null; }
 
@@ -196,7 +213,10 @@ final class SiteLink {
         if (rec.optString("token").isEmpty()) return;
         try {
             SiteApi.Reply r = api(c).call("GET", "/api/v1/me", rec.optString("token"), signer(uid), null, null, null);
-            if (r.code == 200) write(c, uid, rec.put("name", r.str("name")).put("role", r.str("role")));
+            if (r.code == 200) {
+                JSONObject now = record(c, uid);   // read again: the sender may have stored the device id meanwhile
+                if (!now.optString("token").isEmpty()) write(c, uid, now.put("name", r.str("name")).put("role", r.str("role")));
+            }
             else if (r.act() == SiteRules.Act.RELINK) forget(c, uid);
         } catch (IOException | JSONException e) {
             Log.w(TAG, "account check: " + e.getClass().getSimpleName());
@@ -228,10 +248,16 @@ final class SiteLink {
                 .setPositiveButton("Close", null)
                 .setNegativeButton("Unlink", (d, w) -> new Thread(() -> {
                     JSONObject rec = record(a, uid);
-                    try { api(a).call("DELETE", "/api/v1/me/token", rec.optString("token"), signer(uid), null, null, null); }
-                    catch (IOException e) { Log.w(TAG, "unlink: " + e.getClass().getSimpleName() + "; forgotten here, the account page can revoke it"); }
+                    boolean revoked;
+                    try { SiteApi.Reply r = api(a).call("DELETE", "/api/v1/me/token", rec.optString("token"), signer(uid), null, null, null); revoked = r.code == 200 || r.act() == SiteRules.Act.RELINK; }
+                    catch (IOException e) { Log.w(TAG, "unlink: " + e.getClass().getSimpleName()); revoked = false; }
                     forget(a, uid);
-                    UI.post(done);
+                    boolean gone = revoked;
+                    UI.post(() -> {
+                        done.run();
+                        if (!gone && !a.isFinishing()) new dev.peanuts.ui.Sheet(a).setTitle("Unlinked on this phone").setMessage("peanuts-native.dev could not be reached, so the link "
+                                + "still exists there. To end it, sign in at peanuts-native.dev and revoke this phone's token on your account page.").setPositiveButton("OK", null).show();
+                    });
                 }, "site-unlink").start()).show();
         new Thread(() -> { refresh(a, uid); UI.post(done); }, "site-me").start();
     }

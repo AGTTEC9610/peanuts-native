@@ -1391,7 +1391,7 @@ public final class BuildService extends Service {
         if (!ok && !stoppedByUser && dev.peanuts.app.SiteSend.can(this, dev.peanuts.app.SiteSend.uidFor(this, titleId))) {
             Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
             if (open != null) b.addAction(new Notification.Action.Builder(null, "Send report", PendingIntent.getActivity(this, SITE_SEND,
-                    open.putExtra(dev.peanuts.app.MainActivity.SITE_SEND_BUILD, titleId), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
+                    open.putExtra(dev.peanuts.app.MainActivity.SITE_SEND_BUILD, titleId).putExtra(dev.peanuts.app.MainActivity.SITE_SEND_NONCE, dev.peanuts.app.SiteSend.buildNonce(this, titleId)), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
         }
         return b.build();
     }

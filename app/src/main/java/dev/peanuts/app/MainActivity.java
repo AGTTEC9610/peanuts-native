@@ -83,6 +83,7 @@ public final class MainActivity extends Activity {
         build();
         if (!onHome()) dev.peanuts.ui.PagePlace.restore(saved, pageScroll());   // made again (a fold, dark mode, Android ended the process): the page where it was (dev.peanuts.ui.PagePlace)
         if (saved == null) { setIntent(gated(getIntent())); fromIntent(getIntent()); if (!dev.peanuts.GameReturn.back(this, getIntent())) dev.peanuts.users.WhoPlaysActivity.appOpened(this, getIntent()); /* Home made anew by the app's icon while a game runs (GameReturn); else, opened by the icon, "Who's playing?" first with two users or more (dev.peanuts.users) */ }   // start() reads no_pause from getIntent() too
+        SiteUpload.kickIfWaiting(this);   // a report that waited through a restart goes now (peanuts-native.dev, off unless the build has it)
         GpuGl.probe(this, () -> { if (!isFinishing() && settingsGame != null) gameSettingsAgain(); });   // the GPU's name and, before any readiness check, the system driver's facts for the recommendations
         Updater.onStart(this);   // the release app: a newer release on GitHub opens the update popup (once per process start: not on a resume or a rotation)
         dev.peanuts.ctl.Ctl.attach(this);   // control commands that waited for this screen run now (they come from dev.peanuts.ctl's own queue, never from this intent)
@@ -1808,14 +1809,16 @@ public final class MainActivity extends Activity {
         catch (android.content.ActivityNotFoundException e) { error("No app can open " + url); }
     }
 
-    /** The extra a failed build's Send report carries: the game's title ID. It only opens the sheet; nothing is sent without the player's Send */
-    public static final String SITE_SEND_BUILD = "dev.peanuts.site_send_build";
+    /** The extras a failed build's Send report carries: the game's title ID and the notification's one-time value (SiteSend.buildNonce). It only opens the sheet; nothing is sent without the player's Send */
+    public static final String SITE_SEND_BUILD = "dev.peanuts.site_send_build", SITE_SEND_NONCE = "dev.peanuts.site_send_nonce";
 
     private void siteSendBuild(Intent i) {
         String tid = i == null ? null : i.getStringExtra(SITE_SEND_BUILD);
         if (tid == null) return;
+        String nonce = i.getStringExtra(SITE_SEND_NONCE);
         i.removeExtra(SITE_SEND_BUILD);
-        if (!SiteLink.on() || !tid.matches("[0-9A-Fa-f]{16}")) return;
+        i.removeExtra(SITE_SEND_NONCE);
+        if (!SiteLink.on() || !tid.matches("[0-9A-Fa-f]{16}") || !SiteSend.takeBuildNonce(this, tid, nonce)) return;   // only this app's own notification, once
         String uid = SiteLink.uidFor(this, tid);
         if (!SiteSend.can(this, uid)) return;
         SiteSend.Draft d = new SiteSend.Draft();

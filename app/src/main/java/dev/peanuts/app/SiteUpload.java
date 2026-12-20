@@ -79,7 +79,7 @@ public final class SiteUpload extends JobService {
                 long after = job.optLong("after", 0);
                 if (after > now) { box.back(id, text); next = next < 0 ? after - now : Math.min(next, after - now); continue; }
                 SiteApi.Reply r = send(c, box, id, job, uid);
-                SiteRules.Act a = r == null ? SiteRules.Act.BACK_OFF : r.act();
+                SiteRules.Act a = r == null ? SiteRules.Act.BACK_OFF : job.optBoolean("log_too_large") && r.code == 413 ? SiteRules.Act.WAIT_DAY : r.act();
                 int tries = job.optInt("tries", 0) + 1;
                 if (a == SiteRules.Act.DONE) { box.done(id); Log.i(SiteLink.TAG, "report sent: " + r.str("url")); continue; }
                 if (a == SiteRules.Act.DROP || a == SiteRules.Act.DROP_TELL || tries > SiteRules.MAX_TRIES) {
@@ -107,6 +107,13 @@ public final class SiteUpload extends JobService {
         return next;
     }
 
+    /** The launcher's start: a report still waits (the phone restarted, or the job was dropped by Android): the sender runs again */
+    static void kickIfWaiting(Context c) {
+        if (!SiteLink.on()) return;
+        String[] all = outbox(c).list();
+        if (all != null) for (String n : all) if (n.endsWith(SiteOutbox.JOB) || n.endsWith(SiteOutbox.SENDING)) { kick(c); return; }
+    }
+
     static File outbox(Context c) { return new File(SiteLink.dir(c), "outbox"); }
 
     /** The log (once: its id is kept in the job), then the report; no_device sends the profile again and the report once more. Null: no answer (network) */
@@ -122,8 +129,16 @@ public final class SiteUpload extends JobService {
                 h.put("Content-Encoding", "gzip");
                 h.put("X-Filename", job.optString("log_name", "run.log"));
                 SiteApi.Reply r = api.call("POST", "/api/v1/logs", token(c, uid), key, Files.readAllBytes(log.toPath()), "text/plain", h);
-                if (r.code != 201 || r.str("id").isEmpty()) return r;
-                report.put("log_id", r.str("id"));
+                if (r.code == 413 && report.optInt("rating") < 3) {   // the site needs the log for these: the report waits, the player is told once
+                    if (!job.optBoolean("log_too_large")) tell(c, "A report waits", "The log of the report about " + job.optString("game", "a game")
+                            + " is too large for peanuts-native.dev. The report waits; send a new one with a shorter run's log.");
+                    job.put("log_too_large", true);
+                    return r;
+                }
+                if (r.code == 413) {   // Perfect needs no log: the report goes without it
+                    if (!log.delete()) Log.w(SiteLink.TAG, "report " + id + ": the log copy stays");
+                } else if (r.code != 201 || r.str("id").isEmpty()) return r;
+                else report.put("log_id", r.str("id"));
                 box.back(id, job.toString());   // the log is not sent twice, whatever happens next
                 if (box.claim(id) == null) throw new IOException("the job went");
             }

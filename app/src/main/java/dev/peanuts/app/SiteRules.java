@@ -56,7 +56,7 @@ final class SiteRules {
         BACK_OFF,     // 429 rate limit, 5xx, no network, a clock or signature error: later, with a growing wait
         WAIT_DAY,     // 429 daily_cap: tomorrow
         PAUSED,       // 403 while the site has linking switched off: much later
-        RELINK        // 401 without a code: the token was revoked; the player links again, the report waits
+        RELINK        // 401 revoked: the player links again, the report waits
     }
 
     /** status: the HTTP status, or a negative number when no answer came; code: the site's code word ("" none); error: its text */
@@ -64,7 +64,9 @@ final class SiteRules {
         if (status == 200 || status == 201) return Act.DONE;
         if (status < 0 || status >= 500) return Act.BACK_OFF;
         if (status == 429) return "daily_cap".equals(code) ? Act.WAIT_DAY : Act.BACK_OFF;
-        if (status == 401) return code == null || code.isEmpty() ? Act.RELINK : Act.BACK_OFF;   // bad_time, bad_signature, replayed: never a re-link
+        // revoked (unknown or revoked token, a banned account), no_token, or an older site's 401 without a code: link again.
+        // bad_time, bad_signature, replayed: never a re-link
+        if (status == 401) return code == null || code.isEmpty() || code.equals("revoked") || code.equals("no_token") ? Act.RELINK : Act.BACK_OFF;
         if (status == 403 && error != null && error.contains("paused")) return Act.PAUSED;
         if (status == 422 && "no_device".equals(code)) return Act.PUT_DEVICE;
         if (status == 422 && "unknown_game".equals(code)) return Act.DROP_TELL;
@@ -156,6 +158,49 @@ final class SiteRules {
             else b.append(c);
         }
         b.append('"');
+    }
+
+    // ---- The log's size ----
+
+    /** The log's text the app sends at most (the site inflates up to 64 MiB and refuses more), and its gzip body at most (the site takes 20 MB) */
+    static final long LOG_UNPACKED_MAX = 48L << 20, LOG_GZ_MAX = 19_000_000L;
+
+    /** The text cap for another try when the gzip came out at gzBytes from cap: scaled down with a tenth to spare */
+    static long logCap(long cap, long gzBytes) { return gzBytes <= LOG_GZ_MAX ? cap : Math.max(1L << 20, (long) (cap * 0.9 * LOG_GZ_MAX / gzBytes)); }
+
+    // ---- The site's lists (GET /api/v1/options) ----
+
+    /**
+     * The site's choices from its options answer: {kinds, whens, oftens, regressions, the rating labels by value 1 to 3}; null when the answer does not
+     * read (the bundled copy is used then)
+     */
+    static String[][] options(Object answer) {
+        if (!(answer instanceof Map)) return null;
+        Map<?, ?> m = (Map<?, ?>) answer;
+        String[][] out = new String[5][];
+        String[] keys = {"kinds", "whens", "oftens", "regressions"};
+        for (int i = 0; i < keys.length; i++) {
+            Object v = m.get(keys[i]);
+            if (!(v instanceof java.util.List) || ((java.util.List<?>) v).isEmpty()) return null;
+            java.util.List<?> l = (java.util.List<?>) v;
+            out[i] = new String[l.size()];
+            for (int k = 0; k < l.size(); k++) {
+                if (!(l.get(k) instanceof String) || ((String) l.get(k)).isEmpty()) return null;
+                out[i][k] = (String) l.get(k);
+            }
+        }
+        out[4] = new String[3];
+        Object r = m.get("ratings");
+        if (!(r instanceof java.util.List)) return null;
+        for (Object o : (java.util.List<?>) r) {
+            if (!(o instanceof Map)) return null;
+            Object v = ((Map<?, ?>) o).get("value"), label = ((Map<?, ?>) o).get("label");
+            if (!(v instanceof Number) || !(label instanceof String)) return null;
+            int n = ((Number) v).intValue();
+            if (n >= 1 && n <= 3) out[4][n - 1] = (String) label;
+        }
+        for (String l : out[4]) if (l == null) return null;
+        return out;
     }
 
     // ---- The log's privacy pass (after LogDigest.redact: paths, long hex) ----

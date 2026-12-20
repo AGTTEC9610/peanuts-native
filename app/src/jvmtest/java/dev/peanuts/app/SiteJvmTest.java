@@ -29,6 +29,8 @@ public final class SiteJvmTest {
         device();
         report();
         scrub();
+        sizes();
+        options();
         outbox(Files.createTempDirectory("site-outbox").toFile());
         System.out.println("ok");
     }
@@ -73,6 +75,8 @@ public final class SiteJvmTest {
         same(SiteRules.Act.BACK_OFF, SiteRules.act(-1, "", ""), "no answer");
         for (String c : new String[] {"bad_time", "bad_signature", "replayed"}) same(SiteRules.Act.BACK_OFF, SiteRules.act(401, c, "x"), c + " never asks to link again");
         same(SiteRules.Act.RELINK, SiteRules.act(401, "", "invalid or revoked token"), "revoked");
+        same(SiteRules.Act.RELINK, SiteRules.act(401, "revoked", "invalid or revoked token"), "revoked code");
+        same(SiteRules.Act.RELINK, SiteRules.act(401, "no_token", "send Authorization"), "no token");
         same(SiteRules.Act.PAUSED, SiteRules.act(403, "", "device linking is paused"), "paused");
         same(SiteRules.Act.DROP, SiteRules.act(403, "", "token lacks the reports:write permission"), "scope");
         same(SiteRules.Act.DROP, SiteRules.act(413, "", "too large"), "too large");
@@ -107,6 +111,25 @@ public final class SiteJvmTest {
     private static void scrub() {
         same("mail <e-mail> at <ip>:5555 serialno=<serial>", SiteRules.scrub("mail someone@example.com at 192.168.0.10:5555 serialno=ABC123"), "scrub");
         same("fps 59.94 frame 1.2.3", SiteRules.scrub("fps 59.94 frame 1.2.3"), "versions stay");
+    }
+
+    private static void sizes() {
+        same(SiteRules.LOG_UNPACKED_MAX, SiteRules.logCap(SiteRules.LOG_UNPACKED_MAX, 5_000_000L), "small enough: as it is");
+        long next = SiteRules.logCap(SiteRules.LOG_UNPACKED_MAX, 38_000_000L);
+        check(next < SiteRules.LOG_UNPACKED_MAX / 2 && next > SiteRules.LOG_UNPACKED_MAX / 3, "twice too big: under half the text, " + next);
+        check(SiteRules.LOG_UNPACKED_MAX < 64L << 20, "below the site's 64 MiB unpacked");
+        same(1L << 20, SiteRules.logCap(2L << 20, 1L << 40), "never under a megabyte");
+    }
+
+    private static void options() {
+        String site = "{\"version\":\"0123456789abcdef\",\"kinds\":[\"A\",\"B\"],\"whens\":[\"W\"],\"oftens\":[\"O\"],\"regressions\":[\"R\"],"
+                + "\"ratings\":[{\"value\":3,\"label\":\"Perfect\"},{\"value\":2,\"label\":\"Playable\"},{\"value\":1,\"label\":\"Won't start\"}]}";
+        String[][] o = SiteRules.options(Json.parse(site));
+        check(o != null, "reads");
+        same(List.of("A", "B"), List.of(o[0]), "kinds");
+        same(List.of("Won't start", "Playable", "Perfect"), List.of(o[4]), "ratings by value");
+        same(null, SiteRules.options(Json.parse("{\"kinds\":[]}")), "an answer that does not read: the bundled lists");
+        same(null, SiteRules.options(Json.parse(site.replace("{\"value\":1,\"label\":\"Won't start\"}", "{\"value\":1}"))), "a rating without its label");
     }
 
     private static void outbox(File dir) throws IOException {

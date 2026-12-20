@@ -37,7 +37,8 @@ class Wiring(unittest.TestCase):
         self.assertIn("def nxSiteLink = providers.gradleProperty('nxSiteLink').getOrElse('false').toBoolean()", g)
         self.assertIn("buildConfigField 'boolean', 'NX_SITE_LINK', \"$nxSiteLink\"", g)
         self.assertIn('static boolean on() { return BuildConfig.NX_SITE_LINK; }', read(APP / 'SiteLink.java'))
-        self.assertIn('return on() && user(uid) &&', read(APP / 'SiteLink.java'), 'linked() is false when the build has no site link')
+        self.assertIn('if (!on() || !user(uid) ||', read(APP / 'SiteLink.java'), 'linked() is false when the build has no site link')
+        self.assertIn('ks.containsAlias(alias(uid))', read(APP / 'SiteLink.java'), 'a token without its key is no link')
         self.assertIn('if (!SiteLink.on()) return;', read(APP / 'SiteUpload.java'))
         self.assertIn('if (SiteLink.on()) {', read(APP / 'MainActivity.java'))
 
@@ -64,6 +65,15 @@ class Wiring(unittest.TestCase):
         main = read(APP / 'MainActivity.java')
         self.assertIn('if (!SiteSend.can(this, uid)) return;', main)
         self.assertIn('never from the intent', main, 'the build summary comes from the app\'s own history')
+        self.assertIn('!SiteSend.takeBuildNonce(this, tid, nonce)', main, 'only the app\'s own notification opens the sheet, once')
+        self.assertIn('SiteUpload.kickIfWaiting(this);', main, 'a waiting report goes when the launcher starts')
+
+    def test_log_limits(self):
+        send, up = read(APP / 'SiteSend.java'), read(APP / 'SiteUpload.java')
+        self.assertIn('for (long cap = SiteRules.LOG_UNPACKED_MAX, n = 0; n++ < 4; )', send, 'the text cap, then smaller until the gzip fits')
+        self.assertIn('preview(a, d, attach.isChecked())', send, 'What is sent follows Attach the log')
+        self.assertIn('if (r.code == 413 && report.optInt("rating") < 3)', up, 'a log too large keeps a report that needs it')
+        self.assertIn('if (r.code == 413) {   // Perfect needs no log', up)
         self.assertIn('if (!can(a, d.uid) || d.titleId == null) return;', read(APP / 'SiteSend.java'))
 
 
