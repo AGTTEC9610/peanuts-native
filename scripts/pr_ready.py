@@ -20,7 +20,8 @@ the runs (run, below); --fetch downloads the GitHub attachments the --body links
 Must fix (exit 1):
   base        behind <base> and conflicting with it (behind without a conflict is a warning), carrying another branch's unmerged commits (a PR head)
               or stacked on another PR without "Depends on: #<n>" in the body
-  binary      a binary file, or a .bin / .so / .apk / .dll / shader library / prewarm seed / pack added or changed; anything under third_party/ but a .cs diff
+  binary      a binary file, or a .bin / .so / .apk / .dll / shader library / prewarm seed / pack added or changed; anything under third_party/ but a .cs diff,
+              third_party/README.md (a warning) and the vendored folders (VENDORED_FOLDERS), whose files must match their <NAME>.sha256 manifest where they have one
   size        a file over about 10 MB or 200,000 rows that was under it at the merge-base (already over it there: a warning)
   owned       a hand edit to a generated or maintainer-owned file: the games table in games/README.md (scripts/games_table.py: changed only with that
               script, or alone as the script writes it, games_table.pr_rule), the Supported games page, the contributors page, the credits in README.md, the game
@@ -66,6 +67,7 @@ Usage:  pr_ready.py [--base <ref>] [--body <file>] [--labels <a,b>] [--kit-index
 Exit 0 when nothing must be fixed, 1 when something must, 2 on a usage or git error.
 """
 import argparse
+import hashlib
 import os
 import re
 import shutil
@@ -119,6 +121,10 @@ LEDGER_FILE = 'packer/docs_patches.py'   # its P2 ledgers have an entry per prof
 LEDGERS = ('OPTION_LEDGER', 'PATCH_LEDGER')
 CHARS = {chr(0x2014): 'an em dash', chr(0x2013): 'an en dash', chr(0xB7): 'a middle dot', chr(0x2022): 'a bullet'}   # spelled out: this file stays clean
 VENDORED = re.compile(r'^third_party/')   # libraries imported as their upstream release: their text stays byte for byte, so the text rule skips them
+# the folders of third_party/ a pull request may add or change files in: each holds a library vendored as released, and one with a <NAME>.sha256 manifest
+# (mistel/MISTEL.sha256, zerofg/ZEROFG.sha256) only as its manifest lists it (vendored_mismatch). Anything else under third_party/ is a version bump the maintainer makes
+VENDORED_FOLDERS = ('third_party/mbedtls/', 'third_party/mistel/', 'third_party/zerofg/')
+THIRD_PARTY_INDEX = 'third_party/README.md'   # our own index of third_party/, one row per folder (tests/test_third_party_notices.py): a change is a warning
 BIG = 1000
 GENERATED_TABLE = re.compile(r'^games/[^/]+/(?!game\.tsv$)[^/]+\.tsv$')   # shader tables the tools write: not counted in the size
 DEPENDS_ON = re.compile(r'(?i)\bdepends\s+on\s*:\s*#\d+')
@@ -172,6 +178,37 @@ def git(*a, stdin=None):
     r = subprocess.run(['git', *a], capture_output=True, input=stdin and stdin.encode())
     if r.returncode: raise RuntimeError(r.stderr.decode('utf-8', 'replace').strip() or f'git {a[0]} failed')
     return r.stdout.decode('utf-8', 'replace')
+
+
+def vendored_mismatch(head, p, manifests):
+    """None when p, a file of one of VENDORED_FOLDERS, may be added or changed: the folder has no manifest (mbedtls/), p is the manifest, PEANUTS.md or
+    README.md, or p's blob at head has the SHA-256 of its row in the folder's <NAME>.sha256 (first line '# <name> <40-hex commit> <tag or note>'). Else
+    the must-fix text, naming the manifest. manifests caches each folder's rows (None: no manifest, a str: the manifest is malformed)"""
+    folder = next(f for f in VENDORED_FOLDERS if p.startswith(f))
+    name = folder.rstrip('/').rsplit('/', 1)[1]
+    man = f'{folder}{name.upper()}.sha256'
+    if folder not in manifests:
+        r = subprocess.run(['git', 'show', f'{head}:{man}'], capture_output=True)
+        rows = None
+        if not r.returncode:
+            lines = r.stdout.decode('utf-8', 'replace').splitlines()
+            if not lines or not re.match(rf'^# {re.escape(name)} [0-9a-f]{{40}}( |$)', lines[0]):
+                rows = f'{man}: its first line is not "# {name} <40-hex commit> <tag>"'
+            else:
+                rows = {}
+                for l in lines[1:]:
+                    m = re.fullmatch(r'([0-9a-f]{64})  (\S+)', l)
+                    if not m: rows = f'{man}: a row is not "<sha256>  <path>": {l[:80]}'; break
+                    rows[m.group(2)] = m.group(1)
+        manifests[folder] = rows
+    rows, rel = manifests[folder], p[len(folder):]
+    if rows is None or rel in (man[len(folder):], 'PEANUTS.md', 'README.md'): return None
+    if isinstance(rows, str): return rows
+    if rel not in rows: return f'{p}: not in {man} (vendored code changes as a version bump: the manifest names every file)'
+    r = subprocess.run(['git', 'show', f'{head}:{p}'], capture_output=True)
+    if r.returncode or hashlib.sha256(r.stdout).hexdigest() != rows[rel]:
+        return f'{p}: its SHA-256 is not the one {man} lists (vendored code changes as a version bump)'
+    return None
 
 
 def git_grep(*a):
@@ -697,14 +734,18 @@ def profile_findings(head, paths, files, profiles, mb, index=None):
 def diff_findings(base, head, index=None):
     fix, warn = [], []
     status = dict(reversed(l.split('\t', 1)) for l in git('diff', '--no-renames', '--name-status', f'{base}...{head}').splitlines())
-    size = 0
+    size, manifests = 0, {}
     for l in git('diff', '--no-renames', '--numstat', f'{base}...{head}').splitlines():
         a, d, p = l.split('\t', 2)
         if status.get(p) == 'D': continue
         if a == '-' or BINARY.search(p): fix.append(('binary', f'{p}: a binary or built file; the maintainer builds every binary from source'))
         elif not GENERATED_TABLE.match(p): size += int(a) + int(d)
-        if p.startswith('third_party/') and not p.startswith(('third_party/mbedtls/', 'third_party/mistel/')) and (status.get(p) == 'A' or not p.endswith('.cs')):
-            fix.append(('binary', f'{p}: nothing under third_party/ but a marked .cs diff (vendored code changes as a version bump)'))
+        if p.startswith('third_party/') and (status.get(p) == 'A' or not p.endswith('.cs')):
+            if p == THIRD_PARTY_INDEX: warn.append(('vendored', f'{p}: the third_party index changed: its row says the version, the commit and the licence of the folder it names'))
+            elif not p.startswith(VENDORED_FOLDERS): fix.append(('binary', f'{p}: nothing under third_party/ but a marked .cs diff (vendored code changes as a version bump)'))
+            else:
+                why = vendored_mismatch(head, p, manifests)
+                if why: fix.append(('binary', why))
     files = parse(git('diff', '-U0', '--no-renames', '--no-color', '--no-ext-diff', f'{base}...{head}'))
     paths = [p for p in files if status.get(p) != 'D']
 
