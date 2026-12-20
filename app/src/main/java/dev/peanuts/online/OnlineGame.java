@@ -166,21 +166,22 @@ public final class OnlineGame {
         fetchAt = now + LOBBY_MS;
         String title = titleId;
         net.execute(() -> {
-            int state;
-            Lobby.Found f = null;
+            int state, ms = -1;
+            List<OnlineRooms.Room> f = null;
             try {
                 f = Lobby.rooms(OnlinePrefs.lobby(app), title);   // lobby() reads a test build's file: on this thread
                 state = OK;
+                ms = Ping.relayMs(LocalStart.onlineRelay());   // this device's RTT to the relay: a room's ms is it plus the host's
             } catch (IOException | RuntimeException e) {
                 Lobby.log("rooms", e);
                 state = internet(app) ? DOWN : NO_INTERNET;
             }
-            Lobby.Found got = f;
-            int s = state;
+            List<OnlineRooms.Room> got = f;
+            int s = state, own = ms;
             main.post(() -> {
                 fetching = false;
                 lobby = s;
-                if (got != null) { rooms = got.rooms; ownMs = got.ms; }
+                if (got != null) { rooms = got; ownMs = own; }
             });
         });
     }

@@ -105,6 +105,15 @@ public final class OnlinePagesJvmTest {
         eq(Ping.ms("https://rooms.peanuts.invalid"), -1, "the placeholder never resolves");
         eq(Ping.ms("ftp://127.0.0.1"), -1, "only http and https");
         eq(Ping.ms("not a url"), -1, "not a URL");
+        // a room's ms: this device's RTT to the relay, timed TCP connects (no byte sent), never a lookup
+        try (ServerSocket ss = new ServerSocket(0, 8, InetAddress.getLoopbackAddress())) {
+            int ms = Ping.relayMs("127.0.0.1:" + ss.getLocalPort());
+            if (ms < 1 || ms > 1500) throw new AssertionError("a relay that takes the connect has a time: " + ms);
+        }
+        eq(Ping.relayMs("127.0.0.1:" + closed), -1, "no relay listens");
+        eq(Ping.relayMs("rooms.peanuts.invalid:47610"), -1, "a name is never looked up here");
+        eq(Ping.relayMs("127.0.0.1:0"), -1, "port 0");
+        eq(Ping.relayMs(null), -1, "no relay this start");
         System.out.println("ok");
     }
 

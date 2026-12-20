@@ -13,7 +13,8 @@ import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 
 /**
- * The room server's own RTT for Check connection (SPEC 3.4): the lobby's GET /v1/ping, timed on an open connection, so DNS, TCP and TLS are not in it. A
+ * The room server's own RTT for Check connection (SPEC 3.4): the lobby's GET /v1/ping, timed on an open connection, so DNS, TCP and TLS are not in it; and
+ * this device's RTT to the relay for a room's ms (relayMs). A
  * plain socket rather than HttpURLConnection, so the time is one round trip and nothing else; https checks the server's name as HttpsURLConnection does. Plain
  * Java (blocking, call it off the main thread): OnlinePagesJvmTest runs it against a server of its own.
  */
@@ -68,6 +69,37 @@ public final class Ping {
         } catch (IOException | IllegalArgumentException | SecurityException e) {
             return -1;
         }
+    }
+
+    static final int RELAY_TIMEOUT_MS = 1500;
+
+    /**
+     * This device's round trip to the relay ("a.b.c.d:port", as LocalStart resolved it), in ms (at least 1): the smallest of up to ROUNDS TCP connects,
+     * each closed at once without a byte (the relay drops a link that never says hello). A connect is one round trip, so this is the same kind of number
+     * as the host's (its PING to the relay), which the lobby lists as host_ms: their sum is a room's ms. -1 when the relay does not answer, or for
+     * anything that is not an IPv4 address and a port (no name is looked up here)
+     */
+    public static int relayMs(String ipPort) {
+        if (ipPort == null || !ipPort.matches("(\\d{1,3}\\.){3}\\d{1,3}:\\d{1,5}")) return -1;
+        int colon = ipPort.lastIndexOf(':'), port = Integer.parseInt(ipPort.substring(colon + 1));
+        if (port < 1 || port > 65535) return -1;
+        long best = Long.MAX_VALUE;
+        try {
+            InetSocketAddress at = new InetSocketAddress(java.net.InetAddress.getByName(ipPort.substring(0, colon)), port);   // a literal: no lookup
+            for (int i = 0; i < ROUNDS; i++) {
+                try (Socket s = new Socket()) {
+                    long t0 = System.nanoTime();
+                    s.connect(at, RELAY_TIMEOUT_MS);
+                    best = Math.min(best, System.nanoTime() - t0);
+                    s.setSoLinger(true, 0);   // no FIN wait on either side: the relay sees a link that is gone at once
+                } catch (IOException e) {
+                    if (i == 0) return -1;
+                }
+            }
+        } catch (IOException | IllegalArgumentException | SecurityException e) {
+            return -1;
+        }
+        return best == Long.MAX_VALUE ? -1 : (int) Math.max(1, Math.min(best / 1_000_000L, 60_000));
     }
 
     /** Reads one answer: IOException unless it is a 2xx; then 0 when the connection may be used again, -1 when it may not */

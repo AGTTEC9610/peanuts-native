@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Peanuts' room list (the lobby, CONTRACTS A1) over HTTP JSON (Http): the public rooms of a game, this device's RTT to it, and a public room of this
+ * Peanuts' room list (the lobby, CONTRACTS A1) over HTTP JSON (Http): the public rooms of a game, and a public room of this
  * device's, published and kept fresh. Blocking calls: OnlineGame runs them on its own thread, only with consent, and only while the Players tab shows or
  * the game looks for rooms (publishing while this device hosts a room everyone can join). Everything the lobby answers is untrusted: a room whose fields
  * do not fit is left out (OnlineRooms.room). Nothing is logged that names a room, a code, a secret or an address.
@@ -23,22 +23,16 @@ public final class Lobby {
     static final String TAG = "peanuts-online";
     static final int MAX_ROOMS = 200;
 
-    /** A list: the rooms, this device's RTT to the lobby (-1 not measured) */
-    public static final class Found {
-        public final List<OnlineRooms.Room> rooms;
-        public final int ms;
-        Found(List<OnlineRooms.Room> rooms, int ms) { this.rooms = rooms; this.ms = ms; }
-    }
-
-    /** GET /v1/ping, timed, then GET /v1/rooms?title=. IOException when the lobby cannot be reached or answers what is not a list */
-    public static Found rooms(String base, String titleId) throws IOException {
-        long t0 = System.nanoTime();
+    /**
+     * GET /v1/rooms?title=. IOException when the lobby cannot be reached or answers what is not a list. Not timed: a fresh HTTPS call is DNS, TCP, TLS
+     * and the request (3 to 4 round trips, to a proxy that may sit far from the relay), which hid rooms under 150 ms; a room's ms is this device's RTT
+     * to the relay (Ping.relayMs) plus the host's (host_ms)
+     */
+    public static List<OnlineRooms.Room> rooms(String base, String titleId) throws IOException {
         if (titleId == null || !titleId.matches("[0-9A-Fa-f]{16}")) throw new IOException("lobby: not a title ID");   // the request line takes nothing else
-        Http.call(base + "/v1/ping", "GET", null, null);
-        int ms = (int) Math.min(60000, (System.nanoTime() - t0) / 1_000_000);
         String body = Http.call(base + "/v1/rooms?title=" + titleId.toUpperCase(Locale.ROOT), "GET", null, null);
         try {
-            return new Found(parse(new JSONObject(body), titleId), ms);
+            return parse(new JSONObject(body), titleId);
         } catch (JSONException | StackOverflowError e) {   // org.json recurses: a deeply nested answer must not end the game's process
             throw new IOException("lobby: not a room list");
         }
