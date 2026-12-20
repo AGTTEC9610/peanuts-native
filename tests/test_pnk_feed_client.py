@@ -722,6 +722,41 @@ public final class PnkFeedClientJvmTest {
                 && recSnapNewerApp.entries.get(0).impact == PnkFeedClient.UpdateImpact.NEEDS_NEWER_APP,
                 "requires_newer_app stays NEEDS_NEWER_APP");
 
+        // 12. First-start prompt persistence and syncFeed vs syncFeedManual guard behavior.
+        check(!PnkFeedClient.feedAllowed(ctx) && PnkFeedClient.feedPromptNeeded(ctx),
+                "fresh prefs require first-start feed prompt");
+
+        PnkFeedClient.markFeedPromptSeen(ctx);
+        check(!PnkFeedClient.feedPromptNeeded(ctx) && !PnkFeedClient.feedAllowed(ctx),
+                "markFeedPromptSeen clears prompt without enabling auto feed");
+
+        Prefs.open(ctx, "pnk_feed").edit().putBoolean("feed_prompt_seen", false).commit();
+        check(PnkFeedClient.feedPromptNeeded(ctx), "reset feed_prompt_seen re-enables prompt when feed is off");
+        PnkFeedClient.allowFeed(ctx, false);
+        check(!PnkFeedClient.feedPromptNeeded(ctx) && !PnkFeedClient.feedAllowed(ctx),
+                "allowFeed(false) marks prompt seen and keeps feed off");
+
+        Prefs.open(ctx, "pnk_feed").edit().putBoolean("feed_prompt_seen", false).commit();
+        PnkFeedClient.allowFeed(ctx, true);
+        check(!PnkFeedClient.feedPromptNeeded(ctx) && PnkFeedClient.feedAllowed(ctx),
+                "allowFeed(true) marks prompt seen and enables feed");
+
+        // Disable auto feed again and verify syncFeed refuses while syncFeedManual enters syncFeedInternal.
+        PnkFeedClient.allowFeed(ctx, false);
+        Prefs.open(ctx, "pnk_feed").edit().putString("feed_base_url", "http://127.0.0.1:1/").commit();
+        PnkFeedClient.FeedSnapshot autoRefused = PnkFeedClient.syncFeed(ctx, null);
+        check(!autoRefused.signatureVerified
+                && autoRefused.error != null
+                && autoRefused.error.contains("turned off"),
+                "syncFeed refuses when feedAllowed is false");
+        PnkFeedClient.FeedSnapshot manualEntered = PnkFeedClient.syncFeedManual(ctx, null);
+        check(!manualEntered.signatureVerified
+                && manualEntered.error != null
+                && manualEntered.error.contains("Invalid feed URL")
+                && manualEntered.error.contains("HTTPS"),
+                "syncFeedManual bypasses auto-sync toggle and still enforces HTTPS");
+        Prefs.open(ctx, "pnk_feed").edit().remove("feed_base_url").remove("last_error").commit();
+
         System.out.println("ok");
     }
 }

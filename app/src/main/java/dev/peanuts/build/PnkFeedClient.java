@@ -52,6 +52,7 @@ public final class PnkFeedClient {
 
     private static final String PREFS = "pnk_feed";
     private static final String KEY_ALLOWED = "feed_allowed";
+    private static final String KEY_PROMPT_SEEN = "feed_prompt_seen";
     private static final String KEY_BASE_URL = "feed_base_url";
     private static final String KEY_LAST_SERIAL = "last_feed_serial";
     private static final String KEY_LAST_GENERATED_AT = "last_generated_at";
@@ -198,9 +199,22 @@ public final class PnkFeedClient {
         return Prefs.open(c, PREFS).getBoolean(KEY_ALLOWED, false);
     }
 
+    /** Whether the first-start kit feed prompt should be shown (feed is off and the user has not dismissed it). */
+    public static boolean feedPromptNeeded(Context c) {
+        return !feedAllowed(c) && !Prefs.open(c, PREFS).getBoolean(KEY_PROMPT_SEEN, false);
+    }
+
+    /** Marks the first-start kit feed prompt as seen without enabling automatic feed downloads. */
+    public static void markFeedPromptSeen(Context c) {
+        Prefs.open(c, PREFS).edit().putBoolean(KEY_PROMPT_SEEN, true).commit();
+    }
+
     /** Persists the user's choice for remote `.pnk` feed downloads. */
     public static void allowFeed(Context c, boolean allow) {
-        Prefs.open(c, PREFS).edit().putBoolean(KEY_ALLOWED, allow).commit();
+        Prefs.open(c, PREFS).edit()
+                .putBoolean(KEY_ALLOWED, allow)
+                .putBoolean(KEY_PROMPT_SEEN, true)
+                .commit();
     }
 
     /** Returns the configured HTTPS base URL (defaults to {@link #DEFAULT_BASE_URL}). */
@@ -267,11 +281,24 @@ public final class PnkFeedClient {
      * enforces strict serial + timestamp anti-rollback, and writes cache files atomically.
      */
     public static synchronized FeedSnapshot syncFeed(Context c, Progress progress) {
-        Progress p = progress == null ? (done, total) -> {} : progress;
         if (!feedAllowed(c)) {
             return new FeedSnapshot(false, "", "", 0L, 0L, Collections.emptyList(),
                     "Remote feed downloads are turned off.");
         }
+        return syncFeedInternal(c, progress);
+    }
+
+    /**
+     * Runs an explicit user-triggered feed sync even while automatic remote feed downloads are
+     * turned off. Keeps the same HTTPS-only, size cap, Ed25519 signature, trust-list,
+     * anti-rollback, and atomic cache guarantees as {@link #syncFeed}.
+     */
+    public static synchronized FeedSnapshot syncFeedManual(Context c, Progress progress) {
+        return syncFeedInternal(c, progress);
+    }
+
+    private static FeedSnapshot syncFeedInternal(Context c, Progress progress) {
+        Progress p = progress == null ? (done, total) -> {} : progress;
         String base;
         try {
             base = baseUrl(c);
