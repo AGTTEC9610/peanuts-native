@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -54,6 +55,8 @@ public final class PnkStore {
         public final String compatStatus;
         public final String profileBinPath;
         public final long installedAtMs;
+        public final String archiveSha256;
+        public final String contentSha256;
 
         public InstalledKit(
                 String titleId,
@@ -67,6 +70,24 @@ public final class PnkStore {
                 String compatStatus,
                 String profileBinPath,
                 long installedAtMs) {
+            this(titleId, id, name, version, tier, tierLevel, signatureState, engineBaseline,
+                    compatStatus, profileBinPath, installedAtMs, null, null);
+        }
+
+        public InstalledKit(
+                String titleId,
+                String id,
+                String name,
+                String version,
+                String tier,
+                int tierLevel,
+                String signatureState,
+                int engineBaseline,
+                String compatStatus,
+                String profileBinPath,
+                long installedAtMs,
+                String archiveSha256,
+                String contentSha256) {
             this.titleId = titleId;
             this.id = id;
             this.name = name;
@@ -78,7 +99,21 @@ public final class PnkStore {
             this.compatStatus = compatStatus;
             this.profileBinPath = profileBinPath;
             this.installedAtMs = installedAtMs;
+            this.archiveSha256 = archiveSha256;
+            this.contentSha256 = contentSha256;
         }
+    }
+
+    /** Optional hook invoked after {@link #remove(Context, String)} removes an installed kit. */
+    public interface RemoveListener {
+        void onRemoved(Context c, String titleId);
+    }
+
+    private static volatile RemoveListener removeListener;
+
+    /** Registers (or clears with {@code null}) the listener invoked after {@link #remove(Context, String)}. */
+    public static void setRemoveListener(RemoveListener listener) {
+        removeListener = listener;
     }
 
     /** Returns `true` when `titleId` is 16 hexadecimal characters. */
@@ -193,7 +228,8 @@ public final class PnkStore {
         try {
             PnkImporter.InstallResult result = importer.installKit(probe, pnk, fresh, allowTier2);
             if (!id.equalsIgnoreCase(result.titleId)) throw new IOException("the kit installed is of another game (" + result.titleId + ")");
-            InstalledKit kit = writeMeta(fresh, id, probe, result);
+            String archiveSha = (pnk != null && pnk.isFile()) ? sha256File(pnk) : null;
+            InstalledKit kit = writeMeta(fresh, id, probe, result, archiveSha);
             if (dest.exists()) moveReplacing(dest, old);
             moveReplacing(fresh, dest);
             done = true;
@@ -216,7 +252,7 @@ public final class PnkStore {
         String id = requireTitleId(result.titleId != null ? result.titleId : probe.titleId);
         File dir = kitDir(pnkRoot, id);
         Files.createDirectories(dir.toPath());
-        return writeMeta(dir, id, probe, result);
+        return writeMeta(dir, id, probe, result, null);
     }
 
     /** SHA-256 (hex) over the kit folder's files, each as its path, NUL, its bytes, in path order; `.installed.json` left out */
@@ -261,11 +297,7 @@ public final class PnkStore {
     public static String identity(File pnkRoot, String titleId) {
         InstalledKit meta = installedMeta(pnkRoot, titleId);
         if (meta == null) return "none";
-        String digest = null;
-        try {
-            JSONObject obj = new JSONObject(new String(Files.readAllBytes(new File(kitDir(pnkRoot, meta.titleId), INSTALLED_META).toPath()), StandardCharsets.UTF_8));
-            digest = optNullable(obj, "content_sha256");
-        } catch (Exception e) { /* an unreadable record (org.json's JSONException is checked on Android): read below as unknown */ }
+        String digest = meta.contentSha256;
         return meta.id + " " + meta.version + " " + (digest == null ? "unknown" : digest);
     }
 
@@ -328,9 +360,15 @@ public final class PnkStore {
         return pack != null && isValidTitleId(titleId) && !builtWith(pack).equals(identity(pnkRoot, titleId));
     }
 
-    private static InstalledKit writeMeta(File dir, String id, PnkImporter.ProbeResult probe, PnkImporter.InstallResult result) throws IOException {
+    private static InstalledKit writeMeta(
+            File dir,
+            String id,
+            PnkImporter.ProbeResult probe,
+            PnkImporter.InstallResult result,
+            String archiveSha256) throws IOException {
         String profileBin = result.profileBinPath == null ? null : "profile/profile.bin";   // relative: the library named the folder it unpacked into
         long now = System.currentTimeMillis();
+        String contentSha256 = contentDigest(dir);
 
         JSONObject obj = new JSONObject();
         try {
@@ -345,7 +383,8 @@ public final class PnkStore {
             obj.put("compat_status", probe.compatStatus != null ? probe.compatStatus : JSONObject.NULL);
             obj.put("profile_bin_path", profileBin != null ? profileBin : JSONObject.NULL);
             obj.put("installed_at_ms", now);
-            obj.put("content_sha256", contentDigest(dir));
+            obj.put("content_sha256", contentSha256);
+            obj.put("archive_sha256", archiveSha256 != null ? archiveSha256 : JSONObject.NULL);
         } catch (JSONException e) {
             throw new IOException("Failed to serialize kit metadata", e);
         }
@@ -374,7 +413,9 @@ public final class PnkStore {
                 result.engineBaseline,
                 probe.compatStatus,
                 profileBin,
-                now);
+                now,
+                archiveSha256,
+                contentSha256);
     }
 
     /** Reads `.installed.json` for `titleId`, returning `null` if absent, invalid, or corrupt. */
@@ -410,7 +451,9 @@ public final class PnkStore {
                     obj.optInt("engine_baseline", 0),
                     optNullable(obj, "compat_status"),
                     optNullable(obj, "profile_bin_path"),
-                    obj.optLong("installed_at_ms", 0L));
+                    obj.optLong("installed_at_ms", 0L),
+                    optNullable(obj, "archive_sha256"),
+                    optNullable(obj, "content_sha256"));
         } catch (Exception e) {
             return null;
         }
@@ -688,6 +731,32 @@ public final class PnkStore {
      * hold none, and no build kit of the game was placed), "" when the app has none, null to go by the folder alone
      */
     public static void placeForPack(File pnkRoot, File repo, String titleId, boolean destFresh, String appPatchesSha256) throws IOException {
+        placeForPack(pnkRoot, repo, titleId, destFresh, appPatchesSha256, null);
+    }
+
+    public static void placeForPack(File pnkRoot, File repo, String titleId) throws IOException {
+        placeForPack(pnkRoot, repo, titleId, false, null, null);
+    }
+
+    public static void placeForPack(File pnkRoot, File repo, String titleId, String buildSelector) throws IOException {
+        placeForPack(pnkRoot, repo, titleId, false, null, buildSelector);
+    }
+
+    public static void placeForPack(Context c, File repo, String titleId) throws IOException {
+        placeForPack(dir(c), repo, titleId, false, null, null);
+    }
+
+    public static void placeForPack(Context c, File repo, String titleId, String buildSelector) throws IOException {
+        placeForPack(dir(c), repo, titleId, false, null, buildSelector);
+    }
+
+    /**
+     * Materializes an installed `.pnk` kit into `<repo>/games/<TITLE_ID>/` for the requested `buildSelector`
+     * (display version, numeric dump version mapped via `game.tsv`, or `main` build ID / >=16-hex prefix).
+     * Resolves `.pnk` v1 `shaders/` layouts from `kit.toml` (`base`, `base+<dir>`, `standalone:<dir>`).
+     * Falls back to a single `shaders/<set>/` directory when `kit.toml` defines no `[builds]` table.
+     */
+    public static void placeForPack(File pnkRoot, File repo, String titleId, boolean destFresh, String appPatchesSha256, String buildSelector) throws IOException {
         Objects.requireNonNull(pnkRoot, "pnkRoot");
         Objects.requireNonNull(repo, "repo");
         String id = requireTitleId(titleId);
@@ -726,10 +795,21 @@ public final class PnkStore {
         String gameWhy = gameTsvProblem(meta.tierLevel, kitGame.isFile() ? Files.readAllBytes(kitGame.toPath()) : null,
                 baseGame.isFile() ? Files.readAllBytes(baseGame.toPath()) : null, id);
         if (gameWhy != null) throw new IOException("The .pnk kit of " + id + " was not used: " + gameWhy + ".");
-        File[] sets = new File(kit, "shaders").listFiles(File::isDirectory);
-        if (sets != null && sets.length > 1) {
-            throw new IOException("The .pnk kit of " + id + " has " + sets.length + " shader sets; this app takes a kit with one");
+
+        File srcGameTsv = firstReadableInside(kit, kitGame);   // the file checked above, and no other
+        Map<String, BuildEntry> kitBuilds = parseKitBuilds(kit);
+        List<File> shaderDirs;
+        if (!kitBuilds.isEmpty()) {
+            GameTsvMeta gameMeta = srcGameTsv != null ? parseGameTsvMeta(srcGameTsv) : null;
+            shaderDirs = resolveShaderDirs(kit, kitBuilds, gameMeta, buildSelector);
+        } else {
+            File[] sets = new File(kit, "shaders").listFiles(File::isDirectory);
+            if (sets != null && sets.length > 1) {
+                throw new IOException("The .pnk kit of " + id + " has " + sets.length + " shader sets; this app takes a kit with one unless kit.toml declares [builds]");
+            }
+            shaderDirs = sets != null && sets.length == 1 ? Collections.singletonList(sets[0]) : Collections.emptyList();
         }
+
         if (newBase) {
             File baseTmp = confinedChild(gamesRoot, id + BASE_SUFFIX + ".tmp");
             deleteQuietly(baseTmp);
@@ -744,7 +824,6 @@ public final class PnkStore {
         try {
             copyExistingBaseDir(base, tmp);
 
-            File srcGameTsv = firstReadableInside(kit, kitGame);   // the file checked above, and no other
             File outGameTsv = confinedChild(tmp, "game.tsv");
             if (srcGameTsv != null) {
                 copyGameTsvEnsuringModules(srcGameTsv, outGameTsv);
@@ -752,9 +831,12 @@ public final class PnkStore {
                 writeSynthesizedGameTsv(outGameTsv, meta);
             }
 
-            copyModule(kit, new File(kit, "profile"), tmp, true);
-            if (sets != null && sets.length == 1) copyNamed(kit, sets[0], tmp, SHADER_TABLES);
+            // Deterministic layer order: shaders (base then overlay), seeds, profile (checked game.tsv/patches.tsv last).
+            for (File shaderDir : shaderDirs) {
+                copyNamed(kit, shaderDir, tmp, SHADER_TABLES);
+            }
             copyNamed(kit, new File(kit, "seeds"), tmp, SEEDS);
+            copyModule(kit, new File(kit, "profile"), tmp, true);
 
             if (dest.exists()) {
                 moveReplacing(dest, backup);
@@ -815,44 +897,190 @@ public final class PnkStore {
      * Appends synthetic `Profile.parse()` rows for installed `.pnk` kits not already present in `apkTable`,
      * matching the exact column width of `apkTable` (or at least 57 columns) with empty `CODE_COLUMN` (48); a row `parses` refuses is left out.
      */
+    /**
+     * Overlays installed `.pnk` kits onto `apkTable`: installed kits supersede matching built-in rows
+     * while preserving columns the kit does not define (including positive shader totals and `CODE_COLUMN`),
+     * and populate safe metadata columns from `profile/game.tsv`. Code-writing columns are strictly gated
+     * to verified Tier 0/1 kits. Rows rejected by `parses` keep the original APK row (or are skipped if new).
+     */
+    public static String overlayIndex(File pnkRoot, String apkTable) {
+        return overlayIndex(pnkRoot, apkTable, row -> true);
+    }
+
     public static String overlayIndex(File pnkRoot, String apkTable, java.util.function.Predicate<String> parses) {
         if (pnkRoot == null) return apkTable;
         List<InstalledKit> installed = listInstalled(pnkRoot);
         if (installed.isEmpty()) return apkTable;
 
         String base = apkTable == null ? "" : apkTable;
-        Set<String> existing = new HashSet<>();
+        Map<String, InstalledKit> byId = new LinkedHashMap<>();
+        for (InstalledKit kit : installed) {
+            byId.put(kit.titleId.toUpperCase(Locale.ROOT), kit);
+        }
+
         int width = MIN_INDEX_COLUMNS;
+        List<String> lines = new ArrayList<>();
         if (!base.isEmpty()) {
             for (String line : base.split("\n", -1)) {
                 if (line.isEmpty()) continue;
+                lines.add(line);
                 String[] cols = line.split("\t", -1);
                 if (cols.length >= 5 && isValidTitleId(cols[0])) {
-                    existing.add(cols[0].toUpperCase(Locale.ROOT));
                     width = Math.max(width, cols.length);
                 }
             }
         }
 
-        StringBuilder out = new StringBuilder(base);
+        Set<String> superseded = new HashSet<>();
+        StringBuilder out = new StringBuilder();
+        for (String line : lines) {
+            String[] cols = line.split("\t", -1);
+            String finalLine = line;
+            if (cols.length >= 5 && isValidTitleId(cols[0])) {
+                String id = cols[0].toUpperCase(Locale.ROOT);
+                InstalledKit kit = byId.get(id);
+                if (kit != null) {
+                    superseded.add(id);
+                    String[] row = Arrays.copyOf(cols, width);
+                    for (int i = cols.length; i < width; i++) row[i] = "";
+                    applyKitToRow(row, kitDir(pnkRoot, kit.titleId), kit, true);
+                    String candidate = String.join("\t", row);
+                    if (parses.test(candidate)) {
+                        finalLine = candidate;
+                    }
+                }
+            }
+            if (out.length() > 0) out.append('\n');
+            out.append(finalLine);
+        }
+
         for (InstalledKit kit : installed) {
-            if (!existing.add(kit.titleId)) continue;
+            if (superseded.contains(kit.titleId.toUpperCase(Locale.ROOT))) continue;
             String[] row = new String[width];
             Arrays.fill(row, "");
             row[0] = kit.titleId;
-            row[1] = sanitizeField(kit.name, kit.titleId);
             row[2] = "0";
-            row[4] = buildsColumnOf(kitDir(pnkRoot, kit.titleId));
-            row[6] = "playable".equalsIgnoreCase(kit.compatStatus) ? "playable" : "bring-up";
+            applyKitToRow(row, kitDir(pnkRoot, kit.titleId), kit, false);
             row[CODE_COLUMN] = "";   // a kit carries no code (no patches.py): Kits.overlay's rule for the games a build kit adds
             String line = String.join("\t", row);
             if (!parses.test(line)) continue;   // a row the launcher's reader refuses (Kits.rowParses) would cost the whole table
-            if (out.length() > 0 && out.charAt(out.length() - 1) != '\n') {
-                out.append('\n');
-            }
+            if (out.length() > 0) out.append('\n');
             out.append(line);
         }
         return out.toString();
+    }
+
+    private static void applyKitToRow(String[] row, File kitRoot, InstalledKit kit, boolean superseding) {
+        String name = sanitizeField(kit.name, kit.titleId);
+        row[1] = name;
+        String builds = buildsColumnOf(kitRoot);
+        if (!builds.isEmpty() || !superseding) {
+            row[4] = builds;
+        }
+        Map<String, List<String>> kv = parseGameTsvRows(firstReadableInside(kitRoot, new File(kitRoot, "profile/game.tsv")));
+        String status = firstVal(kv, "status");
+        if (status != null && !status.isEmpty()) {
+            row[6] = sanitizeField(status, "bring-up");
+        } else if (!superseding || row[6].isEmpty()) {
+            row[6] = "playable".equalsIgnoreCase(kit.compatStatus) ? "playable" : "bring-up";
+        }
+        // Safe metadata columns populated from profile/game.tsv when present.
+        setSafe(row, 9, firstVal(kv, "resolution"));
+        setSafe(row, 11, firstVal(kv, "gpu_timestamps"));
+        setFlag(row, 14, firstVal(kv, "drs"));
+        setSafe(row, 15, firstVal(kv, "fps_limit"));
+        setFlag(row, 16, firstVal(kv, "dlss"));
+        setFlag(row, 17, firstVal(kv, "present_only"));
+        setFlag(row, 18, firstVal(kv, "steps"));
+        setFlag(row, 19, firstVal(kv, "vegetation_detail"));
+        setSafe(row, 21, firstVal(kv, "scenes"));
+        setSafe(row, 22, firstVal(kv, "presets"));
+        setSafe(row, 24, firstVal(kv, "recommend"));
+        setSafe(row, 26, firstVal(kv, "preset_from"));
+        setFlag(row, 27, firstVal(kv, "link_play"));
+        setSafe(row, 28, firstVal(kv, "camera_aspects"));
+        setSafe(row, 31, firstVal(kv, "fps_limit_max"));
+        setSafe(row, 34, firstVal(kv, "fps_limit_min"));
+        setSafe(row, 35, firstVal(kv, "fps_modes"));
+        setFlag(row, 38, firstVal(kv, "fps_owned_default"));
+        setFlag(row, 40, firstVal(kv, "aspect_untested"));
+        setSafe(row, 41, firstVal(kv, "fps_target"));
+        setSafe(row, 42, firstVal(kv, "fps_rates"));
+        setFlag(row, 43, firstVal(kv, "thermal_cap"));
+        setSafe(row, 45, firstVal(kv, "local_play"));
+        setSafe(row, 46, firstVal(kv, "android_thread_tuning"));
+        String opMode = firstVal(kv, "op_mode");
+        if (opMode != null) setSafe(row, 47, opMode);
+        setFlag(row, 50, firstVal(kv, "screen_mode_free"));
+        setSafe(row, 51, firstVal(kv, "screen_mode_handheld"));
+        setSafe(row, 52, firstVal(kv, "screen_mode_note"));
+        setFlag(row, 53, firstVal(kv, "needs_firmware_fonts"));
+        setSafe(row, 56, firstVal(kv, "online_play"));
+
+        // Strictly gate code-writing and address-bearing columns to verified Tier 0/1 kits.
+        boolean trusted = "verified".equals(kit.signatureState) && kit.tierLevel <= 1;
+        if (trusted) {
+            if (kv.containsKey("fps_decouple")) row[13] = "1";
+            setSafe(row, 23, joinedVals(kv, "skip_layers"));
+            setSafe(row, 25, joinedVals(kv, "variant"));
+            if (kv.containsKey("cheats")) row[30] = "1";
+            setSafe(row, 32, joinedVals(kv, "fpslocker"));
+            setSafe(row, 33, joinedVals(kv, "fpslocker_plan"));
+            setSafe(row, 36, joinedVals(kv, "fps_plan_120"));
+            if (kv.containsKey("fps_step_elapsed")) row[37] = "1";
+            setSafe(row, 39, joinedVals(kv, "aspect_plan"));
+            setSafe(row, 49, joinedVals(kv, "ue_malloc"));
+            setSafe(row, 54, joinedVals(kv, "fps_lock"));
+            setSafe(row, 55, joinedVals(kv, "drs_floor"));
+        }
+    }
+
+    private static Map<String, List<String>> parseGameTsvRows(File gameTsv) {
+        Map<String, List<String>> map = new LinkedHashMap<>();
+        if (gameTsv == null) return map;
+        try {
+            String text = new String(Files.readAllBytes(gameTsv.toPath()), StandardCharsets.UTF_8);
+            for (String rawLine : text.split("\n", -1)) {
+                String line = rawLine.endsWith("\r") ? rawLine.substring(0, rawLine.length() - 1) : rawLine;
+                String trimmed = line.trim();
+                if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
+                int tab = line.indexOf('\t');
+                if (tab <= 0) continue;
+                String key = line.substring(0, tab).trim();
+                String val = sanitizeField(line.substring(tab + 1), "");
+                if (!val.isEmpty()) {
+                    map.computeIfAbsent(key, k -> new ArrayList<>()).add(val);
+                }
+            }
+        } catch (IOException | RuntimeException ignored) {
+        }
+        return map;
+    }
+
+    private static String firstVal(Map<String, List<String>> kv, String key) {
+        List<String> vals = kv.get(key);
+        return (vals == null || vals.isEmpty()) ? null : vals.get(0);
+    }
+
+    private static String joinedVals(Map<String, List<String>> kv, String key) {
+        List<String> vals = kv.get(key);
+        return (vals == null || vals.isEmpty()) ? null : String.join(";", vals);
+    }
+
+    private static void setSafe(String[] row, int idx, String value) {
+        if (idx < row.length && value != null && !value.isEmpty()) {
+            row[idx] = value;
+        }
+    }
+
+    private static void setFlag(String[] row, int idx, String value) {
+        if (idx < row.length && value != null && !value.isEmpty()) {
+            if ("1".equals(value) || "true".equalsIgnoreCase(value) || "yes".equalsIgnoreCase(value)) {
+                row[idx] = "1";
+            } else if ("0".equals(value) || "false".equalsIgnoreCase(value) || "no".equalsIgnoreCase(value)) {
+                row[idx] = "";
+            }
+        }
     }
 
     // ---- Context helper overloads ----
@@ -894,7 +1122,12 @@ public final class PnkStore {
     }
 
     public static boolean remove(Context c, String titleId) {
-        return remove(dir(c), titleId);
+        boolean removed = remove(dir(c), titleId);
+        if (removed && isValidTitleId(titleId)) {
+            RemoveListener l = removeListener;
+            if (l != null) l.onRemoved(c, requireTitleId(titleId));
+        }
+        return removed;
     }
 
     public static boolean changedSince(Context c, String titleId, File pack) {
@@ -1013,6 +1246,21 @@ public final class PnkStore {
         }
     }
 
+    /** Computes the lowercase hex SHA-256 digest of a file using streaming reads. */
+    public static String sha256File(File file) throws IOException {
+        Objects.requireNonNull(file, "file");
+        try (InputStream in = new FileInputStream(file)) {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[1 << 16];
+            for (int n; (n = in.read(buf)) > 0; ) md.update(buf, 0, n);
+            StringBuilder out = new StringBuilder(64);
+            for (byte x : md.digest()) out.append(String.format(Locale.ROOT, "%02x", x));
+            return out.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private static String sha256Hex(byte[] b) {
         try {
             byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(b);
@@ -1103,6 +1351,462 @@ public final class PnkStore {
         if (raw == null) return fallback;
         String cleaned = raw.replace('\t', ' ').replace('\r', ' ').replace('\n', ' ').trim();
         return cleaned.isEmpty() ? fallback : cleaned;
+    }
+
+    private static final char DQUOTE = 0x22;
+
+    private static final class BuildEntry {
+        String mainBuildId;
+        String shaders;
+    }
+
+    private static final class GameTsvBuild {
+        final String numericVer;
+        final String displayVer;
+        final String mainBuildId;
+
+        GameTsvBuild(String numericVer, String displayVer, String mainBuildId) {
+            this.numericVer = numericVer;
+            this.displayVer = displayVer;
+            this.mainBuildId = mainBuildId;
+        }
+    }
+
+    private static final class GameTsvMeta {
+        final List<GameTsvBuild> builds = new ArrayList<>();
+        String packageVer;
+    }
+
+    private static final class TomlToken {
+        final String value;
+        final int next;
+
+        TomlToken(String value, int next) {
+            this.value = value;
+            this.next = next;
+        }
+    }
+
+    private static Map<String, BuildEntry> parseKitBuilds(File kitRoot) throws IOException {
+        Map<String, BuildEntry> builds = new LinkedHashMap<>();
+        File kitToml = firstReadableInside(kitRoot, new File(kitRoot, "kit.toml"));
+        if (kitToml == null) return builds;
+
+        String text = new String(Files.readAllBytes(kitToml.toPath()), StandardCharsets.UTF_8);
+        if (!text.isEmpty() && text.charAt(0) == '\uFEFF') {
+            text = text.substring(1);
+        }
+        BuildEntry current = null;
+        for (String rawLine : text.split("\n", -1)) {
+            String line = rawLine.endsWith("\r") ? rawLine.substring(0, rawLine.length() - 1) : rawLine;
+            String stripped = stripTomlComment(line).trim();
+            if (stripped.isEmpty()) continue;
+
+            if (stripped.startsWith("[")) {
+                current = null;
+                if (stripped.startsWith("[[") || !stripped.endsWith("]")) continue;
+                String header = stripped.substring(1, stripped.length() - 1).trim();
+                List<String> segs = parseTomlDottedKey(header);
+                if (segs != null && segs.size() == 2 && "builds".equals(segs.get(0)) && !segs.get(1).isEmpty()) {
+                    String ver = segs.get(1);
+                    current = builds.computeIfAbsent(ver, k -> new BuildEntry());
+                }
+                continue;
+            }
+            if (current == null) continue;
+
+            TomlToken keyTok = parseTomlKeyToken(stripped, 0);
+            if (keyTok == null) continue;
+            int pos = skipTomlWs(stripped, keyTok.next);
+            if (pos >= stripped.length() || stripped.charAt(pos) != '=') continue;
+            pos = skipTomlWs(stripped, pos + 1);
+            String rawVal = stripped.substring(pos).trim();
+
+            if ("main".equals(keyTok.value)) {
+                String val = parseTomlStringValue(rawVal);
+                if (val != null) {
+                    current.mainBuildId = val.trim();
+                }
+            } else if ("shaders".equals(keyTok.value)) {
+                String val = parseTomlStringValue(rawVal);
+                if (val != null) {
+                    current.shaders = val;
+                }
+            }
+        }
+        return builds;
+    }
+
+    private static String stripTomlComment(String line) {
+        boolean inDouble = false;
+        boolean inSingle = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (inDouble) {
+                if (c == '\\' && i + 1 < line.length()) {
+                    i++;
+                } else if (c == DQUOTE) {
+                    inDouble = false;
+                }
+            } else if (inSingle) {
+                if (c == '\'') {
+                    inSingle = false;
+                }
+            } else {
+                if (c == DQUOTE) {
+                    inDouble = true;
+                } else if (c == '\'') {
+                    inSingle = true;
+                } else if (c == '#') {
+                    return line.substring(0, i);
+                }
+            }
+        }
+        return line;
+    }
+
+    private static int skipTomlWs(String s, int pos) {
+        while (pos < s.length()) {
+            char c = s.charAt(pos);
+            if (c != ' ' && c != '\t') break;
+            pos++;
+        }
+        return pos;
+    }
+
+    private static List<String> parseTomlDottedKey(String header) {
+        List<String> segs = new ArrayList<>();
+        int pos = 0;
+        while (true) {
+            pos = skipTomlWs(header, pos);
+            TomlToken tok = parseTomlKeyToken(header, pos);
+            if (tok == null) return null;
+            segs.add(tok.value);
+            pos = skipTomlWs(header, tok.next);
+            if (pos == header.length()) return segs;
+            if (header.charAt(pos) != '.') return null;
+            pos++;
+        }
+    }
+
+    private static TomlToken parseTomlKeyToken(String s, int start) {
+        if (start >= s.length()) return null;
+        char c = s.charAt(start);
+        if (c == DQUOTE) {
+            if (s.startsWith("\"\"\"", start)) return null;
+            return parseTomlBasicString(s, start);
+        }
+        if (c == '\'') {
+            if (s.startsWith("'''", start)) return null;
+            return parseTomlLiteralString(s, start);
+        }
+        int pos = start;
+        while (pos < s.length() && isTomlBareKeyChar(s.charAt(pos))) {
+            pos++;
+        }
+        if (pos == start) return null;
+        return new TomlToken(s.substring(start, pos), pos);
+    }
+
+    private static boolean isTomlBareKeyChar(char c) {
+        return (c >= 'A' && c <= 'Z')
+                || (c >= 'a' && c <= 'z')
+                || (c >= '0' && c <= '9')
+                || c == '_'
+                || c == '-';
+    }
+
+    private static String parseTomlStringValue(String raw) {
+        if (raw.isEmpty()) return null;
+        TomlToken tok;
+        if (raw.startsWith("\"")) {
+            if (raw.startsWith("\"\"\"")) return null;
+            tok = parseTomlBasicString(raw, 0);
+        } else if (raw.startsWith("'")) {
+            if (raw.startsWith("'''")) return null;
+            tok = parseTomlLiteralString(raw, 0);
+        } else {
+            return null;
+        }
+        if (tok == null) return null;
+        return skipTomlWs(raw, tok.next) == raw.length() ? tok.value : null;
+    }
+
+    private static TomlToken parseTomlBasicString(String s, int start) {
+        StringBuilder sb = new StringBuilder();
+        int i = start + 1;
+        while (i < s.length()) {
+            char c = s.charAt(i++);
+            if (c == DQUOTE) {
+                return new TomlToken(sb.toString(), i);
+            }
+            if (c == '\\') {
+                if (i >= s.length()) return null;
+                char e = s.charAt(i++);
+                switch (e) {
+                    case DQUOTE: sb.append(DQUOTE); break;
+                    case '\\': sb.append('\\'); break;
+                    case 'b': sb.append('\b'); break;
+                    case 'f': sb.append('\f'); break;
+                    case 'n': sb.append('\n'); break;
+                    case 'r': sb.append('\r'); break;
+                    case 't': sb.append('\t'); break;
+                    case 'u':
+                        if (i + 4 > s.length()) return null;
+                        Integer cp4 = parseHexCodePoint(s.substring(i, i + 4));
+                        if (cp4 == null) return null;
+                        sb.appendCodePoint(cp4);
+                        i += 4;
+                        break;
+                    case 'U':
+                        if (i + 8 > s.length()) return null;
+                        Integer cp8 = parseHexCodePoint(s.substring(i, i + 8));
+                        if (cp8 == null) return null;
+                        sb.appendCodePoint(cp8);
+                        i += 8;
+                        break;
+                    default:
+                        return null;
+                }
+            } else {
+                sb.append(c);
+            }
+        }
+        return null;
+    }
+
+    private static Integer parseHexCodePoint(String hex) {
+        if (!isHexString(hex)) return null;
+        try {
+            int cp = Integer.parseInt(hex, 16);
+            return Character.isValidCodePoint(cp) ? cp : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static TomlToken parseTomlLiteralString(String s, int start) {
+        int end = s.indexOf('\'', start + 1);
+        if (end < 0) return null;
+        return new TomlToken(s.substring(start + 1, end), end + 1);
+    }
+
+    private static GameTsvMeta parseGameTsvMeta(File gameTsv) throws IOException {
+        GameTsvMeta meta = new GameTsvMeta();
+        String text = new String(Files.readAllBytes(gameTsv.toPath()), StandardCharsets.UTF_8);
+        for (String rawLine : text.split("\n", -1)) {
+            String line = rawLine.endsWith("\r") ? rawLine.substring(0, rawLine.length() - 1) : rawLine;
+            String trimmed = line.trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
+            String[] cols = line.split("\t", -1);
+            String tag = cols[0].trim();
+            if ("package".equals(tag) && cols.length >= 2) {
+                String pkg = cols[1].trim();
+                if (!pkg.isEmpty()) {
+                    meta.packageVer = pkg;
+                }
+            } else if ("build".equals(tag) && cols.length >= 3) {
+                String numVer = normalizeNumericVersion(cols[1].trim());
+                if (numVer == null) continue;
+                String disp = cols[2].trim();
+                if (disp.isEmpty() || "-".equals(disp)) {
+                    disp = null;
+                }
+                String mainId = null;
+                for (int i = 3; i < cols.length; i++) {
+                    String col = cols[i].trim();
+                    if (col.isEmpty()) continue;
+                    for (String tok : col.split("\\s+")) {
+                        if (tok.startsWith("main=") && tok.length() > 5) {
+                            mainId = tok.substring(5).trim();
+                            break;
+                        }
+                    }
+                    if (mainId != null) break;
+                }
+                meta.builds.add(new GameTsvBuild(numVer, disp, mainId));
+            }
+        }
+        return meta;
+    }
+
+    private static List<File> resolveShaderDirs(
+            File kitRoot,
+            Map<String, BuildEntry> builds,
+            GameTsvMeta gameMeta,
+            String buildSelector) throws IOException {
+        String sel = buildSelector == null ? "" : buildSelector.trim();
+        String mode;
+        if (!sel.isEmpty()) {
+            BuildEntry matched = matchBuild(builds, gameMeta, sel);
+            mode = matched != null ? effectiveShaderMode(matched) : "base";
+        } else {
+            String shared = sharedShaderMode(builds);
+            if (shared != null) {
+                mode = shared;
+            } else if (gameMeta != null && gameMeta.packageVer != null) {
+                BuildEntry byPkg = matchBuild(builds, gameMeta, gameMeta.packageVer);
+                mode = byPkg != null ? effectiveShaderMode(byPkg) : "base";
+            } else {
+                mode = "base";
+            }
+        }
+        return resolveShaderModeDirs(kitRoot, mode);
+    }
+
+    private static String effectiveShaderMode(BuildEntry entry) {
+        return entry.shaders != null ? entry.shaders : "base";
+    }
+
+    private static String sharedShaderMode(Map<String, BuildEntry> builds) {
+        if (builds.isEmpty()) return null;
+        String shared = null;
+        for (BuildEntry b : builds.values()) {
+            String m = effectiveShaderMode(b);
+            if (shared == null) {
+                shared = m;
+            } else if (!shared.equals(m)) {
+                return null;
+            }
+        }
+        return shared;
+    }
+
+    private static BuildEntry matchBuild(Map<String, BuildEntry> builds, GameTsvMeta gameMeta, String selector) {
+        if (builds.isEmpty() || selector == null || selector.isEmpty()) return null;
+
+        // 1) Exact [builds."<ver>"] key match.
+        BuildEntry exact = builds.get(selector);
+        if (exact != null) return exact;
+
+        // 2) Match via game.tsv build row mapping numeric version to display version and/or main=<id>.
+        String numSel = normalizeNumericVersion(selector);
+        if (numSel != null && gameMeta != null) {
+            for (GameTsvBuild gb : gameMeta.builds) {
+                if (!numSel.equals(gb.numericVer)) continue;
+                if (gb.displayVer != null) {
+                    BuildEntry byDisp = builds.get(gb.displayVer);
+                    if (byDisp != null) return byDisp;
+                }
+                if (gb.mainBuildId != null) {
+                    BuildEntry byMain = matchByMainBuildId(builds, gb.mainBuildId);
+                    if (byMain != null) return byMain;
+                }
+            }
+        }
+
+        // 3) Case-insensitive exact or >=16-hex prefix match on main build ID.
+        return matchByMainBuildId(builds, selector);
+    }
+
+    private static BuildEntry matchByMainBuildId(Map<String, BuildEntry> builds, String candidate) {
+        if (candidate == null) return null;
+        String normCand = candidate.trim().toLowerCase(Locale.ROOT);
+        if (!isHexString(normCand)) return null;
+
+        for (BuildEntry b : builds.values()) {
+            if (b.mainBuildId == null) continue;
+            String normMain = b.mainBuildId.trim().toLowerCase(Locale.ROOT);
+            if (!isHexString(normMain)) continue;
+            if (normMain.equals(normCand)) return b;
+        }
+        for (BuildEntry b : builds.values()) {
+            if (b.mainBuildId == null) continue;
+            String normMain = b.mainBuildId.trim().toLowerCase(Locale.ROOT);
+            if (!isHexString(normMain)) continue;
+            int minLen = Math.min(normMain.length(), normCand.length());
+            if (minLen >= 16 && (normMain.startsWith(normCand) || normCand.startsWith(normMain))) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    private static String normalizeNumericVersion(String raw) {
+        if (raw == null || raw.isEmpty()) return null;
+        int start = 0;
+        char first = raw.charAt(0);
+        if (first == 'v' || first == 'V') {
+            start = 1;
+        }
+        if (start >= raw.length()) return null;
+        for (int i = start; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c < '0' || c > '9') return null;
+        }
+        return raw.substring(start);
+    }
+
+    private static boolean isHexString(String s) {
+        if (s == null || s.isEmpty()) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            boolean hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+            if (!hex) return false;
+        }
+        return true;
+    }
+
+    private static List<File> resolveShaderModeDirs(File kitRoot, String mode) throws IOException {
+        if (mode == null || mode.isEmpty()) {
+            throw new IOException("Unknown shader mode: " + mode);
+        }
+        List<String> relDirs = new ArrayList<>(2);
+        if ("base".equals(mode)) {
+            relDirs.add("base");
+        } else if (mode.startsWith("base+")) {
+            String dir = mode.substring("base+".length());
+            validateShaderSubdir(dir, mode);
+            if ("base".equals(dir)) {
+                throw new IOException("Invalid shader mode (base+base): " + mode);
+            }
+            relDirs.add("base");
+            relDirs.add(dir);
+        } else if (mode.startsWith("standalone:")) {
+            String dir = mode.substring("standalone:".length());
+            validateShaderSubdir(dir, mode);
+            relDirs.add(dir);
+        } else {
+            throw new IOException("Unknown shader mode: " + mode);
+        }
+
+        String kitCanon = kitRoot.getCanonicalPath();
+        String kitPrefix = kitCanon.endsWith(File.separator) ? kitCanon : kitCanon + File.separator;
+        File shadersRoot = new File(kitRoot, "shaders");
+        String shadersCanon = shadersRoot.getCanonicalPath();
+        if (!shadersCanon.startsWith(kitPrefix)) {
+            throw new IOException("Shaders directory escapes kit directory");
+        }
+        String shadersPrefix = shadersCanon.endsWith(File.separator) ? shadersCanon : shadersCanon + File.separator;
+
+        List<File> resolved = new ArrayList<>(relDirs.size());
+        for (String rel : relDirs) {
+            File target = new File(shadersRoot, rel);
+            String targetCanon = target.getCanonicalPath();
+            if (!targetCanon.startsWith(shadersPrefix)) {
+                throw new IOException("Shader directory escapes shaders root: " + rel);
+            }
+            resolved.add(target);
+        }
+        return resolved;
+    }
+
+    private static void validateShaderSubdir(String dir, String mode) throws IOException {
+        if (dir == null || dir.isEmpty() || !dir.equals(dir.trim())) {
+            throw new IOException("Invalid shader directory in mode: " + mode);
+        }
+        if (dir.indexOf('\0') >= 0 || dir.indexOf('\\') >= 0 || dir.indexOf('\r') >= 0 || dir.indexOf('\n') >= 0 || dir.indexOf(':') >= 0) {
+            throw new IOException("Invalid shader directory in mode: " + mode);
+        }
+        if (dir.startsWith("/") || dir.endsWith("/") || dir.contains("//")) {
+            throw new IOException("Invalid shader directory in mode: " + mode);
+        }
+        String[] segs = dir.split("/", -1);
+        for (String seg : segs) {
+            if (seg.isEmpty() || ".".equals(seg) || "..".equals(seg)) {
+                throw new IOException("Invalid shader directory segment in mode: " + mode);
+            }
+        }
     }
 
     private static String optNullable(JSONObject obj, String key) {
