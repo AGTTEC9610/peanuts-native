@@ -36,7 +36,7 @@ class Docs(unittest.TestCase):
     def test_server_page_states_the_limits(self):
         s = read(SERVER)
         self.assertIn('rooms.peanuts.invalid', s, 'the placeholder name, until the server has a home')
-        self.assertIn('public static final String SERVER = "rooms.peanuts.invalid";', read(JAVA / 'online/OnlinePrefs.java'), 'the page and the app agree')
+        self.assertIn('public static final String PLACEHOLDER = "rooms.peanuts.invalid";', read(JAVA / 'online/OnlinePrefs.java'), 'the page and the app agree')
         self.assertIn('**An active operator who knows an open room\'s code can put itself in the middle.**', s)
         self.assertIn('private `peanuts-web` repository, folder `online/`', s, 'where the server code lives')
         for port in ('47610', '47620', '47621'):

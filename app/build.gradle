@@ -79,6 +79,17 @@ def nxPackEngine = providers.gradleProperty('nxPackEngine').getOrElse('native')
 // Nextendo, one provider of Peanuts Online, is parked while its servers are gone: off unless -PnxNextendo=true (BuildConfig.NEXTENDO). Off, nothing of it shows or starts (dev.peanuts.online.Nextendo.on),
 // the build carries no client ID and the release needs none; the players' stored sign-ins stay as they are, for when it is on again
 def nxNextendo = providers.gradleProperty('nxNextendo').getOrElse('false').toBoolean()
+// Online rooms (peanuts-docs/multiplayer/online/ROOMS.md): a game's local rooms over the internet through Peanuts' room server. Off unless -PnxRooms=true
+// (BuildConfig.ROOMS): off, nothing of them shows or starts (OnlinePrefs.available). The room server is two values, because the lobby sits behind a proxy
+// and the relay on a name that points straight at the server: the relay's host:port (-PnxRoomsRelay or NX_ROOMS_RELAY) and the lobby's https base URL
+// (-PnxRoomsLobby or NX_ROOMS_LOBBY). A build with rooms on and neither given takes Peanuts' own room server; empty means none (a test build can still
+// name a server in its files folder, online-server.txt)
+def nxRooms = providers.gradleProperty('nxRooms').getOrElse('false').toBoolean()
+def roomsValue = { String prop, String env, String dflt -> nxRooms ? providers.gradleProperty(prop).getOrElse(System.getenv(env) ?: dflt).trim() : '' }
+def nxRoomsRelay = roomsValue('nxRoomsRelay', 'NX_ROOMS_RELAY', 'rooms.peanuts-native.dev:47610')
+def nxRoomsLobby = roomsValue('nxRoomsLobby', 'NX_ROOMS_LOBBY', 'https://lobby.peanuts-native.dev')
+if (!(nxRoomsRelay ==~ /([A-Za-z0-9.-]{1,253}:[0-9]{1,5})?/)) throw new GradleException("nxRoomsRelay must be host:port, not $nxRoomsRelay")
+if (!(nxRoomsLobby ==~ /(https:\/\/[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?)?/)) throw new GradleException("nxRoomsLobby must be https://host (no path, no slash at the end), not $nxRoomsLobby")
 def nxNextendoClientId = nxNextendo ? providers.gradleProperty('nxNextendoClientId').getOrElse(nxRelease ? (System.getenv('NX_NEXTENDO_CLIENT_ID') ?: '') : '').trim() : ''
 if (nxNextendo && nxRelease && !nxNextendoClientId && !providers.gradleProperty('nxNextendoClientId').isPresent()) throw new GradleException('nxRelease needs the Nextendo client ID: NX_NEXTENDO_CLIENT_ID (or -PnxNextendoClientId=, empty for a release that cannot sign in)')
 if (!(nxNextendoClientId ==~ /(nxc_[A-Za-z0-9_-]{4,64})?/)) throw new GradleException("nxNextendoClientId must be nxc_ followed by letters, digits, _ or -, not $nxNextendoClientId")
@@ -495,6 +506,9 @@ android {
         buildConfigField 'String', 'NX_PEANUTS_ID', "\"$nxPeanutsId\""   // see nxPeanutsId above
         buildConfigField 'String', 'NEXTENDO_CLIENT_ID', "\"$nxNextendoClientId\""   // see nxNextendoClientId above
         buildConfigField 'boolean', 'NEXTENDO', "$nxNextendo"   // see nxNextendo above
+        buildConfigField 'boolean', 'ROOMS', "$nxRooms"   // online rooms compiled in (see nxRooms above)
+        buildConfigField 'String', 'ROOMS_RELAY', "\"$nxRoomsRelay\""   // see nxRoomsRelay above; empty: none
+        buildConfigField 'String', 'ROOMS_LOBBY', "\"$nxRoomsLobby\""   // see nxRoomsLobby above; empty: none
         buildConfigField 'boolean', 'NX_LSFG', "$nxLsfg"
         buildConfigField 'boolean', 'NX_ZEROFG', "$nxZerofg"   // ZeroFG is built in: frame generation runs without a Lossless.dll (see nxZerofg above)
         buildConfigField 'boolean', 'NX_RELEASE', "$nxRelease"   // the Peanuts Native release (adb control is off by default in it, as in a play build: Prefs.adbControl)

@@ -94,14 +94,31 @@ public final class OnlinePrefs {
 
     // ---- The room server (relay and lobby, CONTRACTS A1) ----
 
-    /** shortcut: a placeholder host (".invalid" never resolves) until the maintainer decides where the room server runs; set the real name here then */
-    public static final String SERVER = "rooms.peanuts.invalid";
+    /**
+     * Online rooms are compiled into this build (-PnxRooms=true, BuildConfig.ROOMS). Off by default until they launch: off, no page, row or start
+     * offers them, and nothing reaches the internet for them
+     */
+    public static boolean built() { return dev.peanuts.app.BuildConfig.ROOMS; }
+    /**
+     * The room server this build was made with, two values because the two sit apart (the lobby behind a proxy, the relay on a name that points
+     * straight at the server): the relay's "host:port" (-PnxRoomsRelay or NX_ROOMS_RELAY) and the lobby's base URL without a slash at the end
+     * (-PnxRoomsLobby or NX_ROOMS_LOBBY). Empty: none in this build
+     */
+    public static final String RELAY = dev.peanuts.app.BuildConfig.ROOMS_RELAY, LOBBY = dev.peanuts.app.BuildConfig.ROOMS_LOBBY;
+    /** Where a build without a room server points: a name that never resolves (".invalid"), so nothing is looked up */
+    public static final String PLACEHOLDER = "rooms.peanuts.invalid";
     public static final int RELAY_PORT = 47610, LOBBY_PORT = 47620;
     /** A test build only: this file in the app's external files folder (adb push) names another room server's host, the PC's: its lobby is then plain http */
     public static final String SERVER_FILE = "online-server.txt";
 
-    /** Whether online rooms are in this build: the room server has a name, or a test build (which may name its own, SERVER_FILE). No file read */
-    public static boolean available() { return testBuild() || !placeholder(SERVER); }
+    /**
+     * Whether online rooms are in this build: compiled in, and the build names both the relay and the lobby, or it is a test build (which may name its
+     * own, SERVER_FILE). No file read
+     */
+    public static boolean available() { return built() && (testBuild() || named(RELAY, LOBBY)); }
+
+    /** Both values given (plain Java, for the JVM test) */
+    static boolean named(String relay, String lobby) { return !relay.isEmpty() && !lobby.isEmpty(); }
 
     /** A name that never resolves (Ping.placeholder): no lookup is made for it, not even in a test build */
     public static boolean placeholder(String host) { return Ping.placeholder(host); }
@@ -119,15 +136,18 @@ public final class OnlinePrefs {
         try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f))) { return Ping.host(r.readLine()); } catch (java.io.IOException e) { return null; }
     }
 
-    /** The lobby's address (no slash at the end): https on the room server (TLS from the proxy in front of it), a test build's own server plain on LOBBY_PORT. Off the main thread */
+    /**
+     * The lobby's address (no slash at the end): the build's (https, TLS from the proxy in front of it), a test build's own server plain on LOBBY_PORT,
+     * else the placeholder. Off the main thread
+     */
     public static String lobby(Context c) {
         String d = debugServer(c);
-        return d != null ? "http://" + d + ":" + LOBBY_PORT : "https://" + SERVER;
+        return d != null ? "http://" + d + ":" + LOBBY_PORT : !LOBBY.isEmpty() ? LOBBY : "https://" + PLACEHOLDER;
     }
 
-    /** The relay's host and port (DM_COOP_RELAY once resolved). Off the main thread */
+    /** The relay's host and port (DM_COOP_RELAY once resolved): the build's, a test build's own server, else the placeholder. Off the main thread */
     public static String relay(Context c) {
         String d = debugServer(c);
-        return (d != null ? d : SERVER) + ":" + RELAY_PORT;
+        return d != null ? d + ":" + RELAY_PORT : !RELAY.isEmpty() ? RELAY : PLACEHOLDER + ":" + RELAY_PORT;
     }
 }

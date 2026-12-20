@@ -37,7 +37,7 @@ public final class RoomsArea {
     /**
      * Online rooms as a provider of Peanuts Online (OnlineArea.PROVIDERS): a game's local wireless menu over the internet, for a game with local play
      * (PlayTogether.offered, read once per main image; the page lays again through Peanuts Local's tile once it is known). Available once the room server has
-     * a name (OnlinePrefs.SERVER), and in a test build, which may name its own (OnlinePrefs.SERVER_FILE)
+     * a relay and a lobby (OnlinePrefs.RELAY, OnlinePrefs.LOBBY), and in a test build, which may name its own (OnlinePrefs.SERVER_FILE); never without -PnxRooms=true
      */
     private static final java.util.Set<String> withLocalPlay = new java.util.HashSet<>();   // titles read as having local play in this process; main thread
     static final OnlineProvider PROVIDER = new OnlineProvider() {

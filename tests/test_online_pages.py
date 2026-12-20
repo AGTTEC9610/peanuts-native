@@ -112,7 +112,8 @@ class GamePage(unittest.TestCase):
         a = src('RoomsArea.java')
         self.assertIn('@Override public boolean available() { return OnlinePrefs.available(); }', a)
         prefs = src('OnlinePrefs.java')
-        self.assertIn('public static boolean available() { return testBuild() || !placeholder(SERVER); }', prefs, 'a release shows online rooms only once the room server has a name')
+        self.assertIn('public static boolean available() { return built() && (testBuild() || named(RELAY, LOBBY)); }', prefs,
+                      'only a build with online rooms compiled in, and a release only with both addresses')
         self.assertIn('return available() && consent(c) && gameOn(c, titleId);', prefs, 'and no start goes online without them, whatever was stored')
         self.assertNotIn('.apply();', prefs[:prefs.index('// ---- Check connection')], "the game's process reads them at its start: commit")
         self.assertIn('if (placeholder(host)) return -1;', src('Ping.java'), 'no lookup of the placeholder')
@@ -153,9 +154,18 @@ class GamePage(unittest.TestCase):
 
     def test_room_server_address(self):
         p = src('OnlinePrefs.java')
-        self.assertIn('public static final String SERVER = "rooms.peanuts.invalid";', p, 'a placeholder that never resolves')
+        self.assertIn('public static final String PLACEHOLDER = "rooms.peanuts.invalid";', p, 'a placeholder that never resolves')
+        self.assertIn('public static final String RELAY = dev.peanuts.app.BuildConfig.ROOMS_RELAY, LOBBY = dev.peanuts.app.BuildConfig.ROOMS_LOBBY;', p,
+                      'two build values, not one name in the source')
+        self.assertIn('public static boolean available() { return built() && (testBuild() || named(RELAY, LOBBY)); }', p, 'off unless compiled in')
         self.assertIn('if (!testBuild()) return null;', p, 'the override only in a test build')
-        self.assertIn('return d != null ? "http://" + d + ":" + LOBBY_PORT : "https://" + SERVER;', p)
+        self.assertIn('return d != null ? "http://" + d + ":" + LOBBY_PORT : !LOBBY.isEmpty() ? LOBBY : "https://" + PLACEHOLDER;', p)
+        self.assertIn('return d != null ? d + ":" + RELAY_PORT : !RELAY.isEmpty() ? RELAY : PLACEHOLDER + ":" + RELAY_PORT;', p)
+        g = (APP.parent / 'build.gradle').read_text(encoding='utf-8')
+        self.assertIn("def nxRooms = providers.gradleProperty('nxRooms').getOrElse('false').toBoolean()", g, 'online rooms are off by default')
+        self.assertIn("def nxRoomsRelay = roomsValue('nxRoomsRelay', 'NX_ROOMS_RELAY', 'rooms.peanuts-native.dev:47610')", g)
+        self.assertIn("def nxRoomsLobby = roomsValue('nxRoomsLobby', 'NX_ROOMS_LOBBY', 'https://lobby.peanuts-native.dev')", g)
+        self.assertIn("nxRooms ? providers.gradleProperty(prop).getOrElse(System.getenv(env) ?: dflt).trim() : ''", g, 'no address in a build without rooms')
 
 
 class Pages(unittest.TestCase):
