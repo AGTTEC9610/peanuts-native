@@ -212,7 +212,7 @@ static struct {
     struct { uint64_t tok; int other, used, bound, direct; uint32_t ip; uint16_t port; } u[RU_MAX];
     uint8_t *tap; size_t tapn, tapcap;
     int joins, attaches, peers_sent, data_fwd, direct_binds, hosts;
-    volatile int kill_pairs, replay_last; int64_t hold_joins_until;   // hold: JOINs answered TIMEOUT until then (a resume that takes a while)
+    volatile int kill_pairs, replay_last, drop_udp; int64_t hold_joins_until;   // drop_udp: every UDP packet dropped (a network that blocks UDP)   // hold: JOINs answered TIMEOUT until then (a resume that takes a while)
     uint8_t last_data[2048]; size_t last_n; uint32_t last_ip; uint16_t last_port;
     uint32_t next_vid;
 } R;
@@ -270,7 +270,7 @@ static void r_hello(int i) {
 static void r_udp(void) {
     uint8_t b[2048]; struct sockaddr_in sa = {0}; socklen_t sl = sizeof sa;
     ssize_t k = recvfrom(R.ufd, b, sizeof b, 0, (struct sockaddr *)&sa, &sl);
-    if (k < 16 || get32(b) != RLY_X_UMAGIC) return;
+    if (k < 16 || get32(b) != RLY_X_UMAGIC || R.drop_udp) return;
     uint64_t tok = get64(b + 8); int i = -1;
     for (int q = 0; q < RU_MAX && i < 0; q++) if (R.u[q].used && R.u[q].tok == tok) i = q;
     if (i < 0) return;
@@ -683,6 +683,25 @@ int main(int argc, char **argv) {
     sleep_ms(2500);
     cnode_lock(SX); sxd = cmp_up(SX)->c.d_ip; cnode_unlock(SX);
     CHECK(st(SX).direct == 0 && !sxd, "a room open to everyone stays on the relay");
+    {   // relay UDP that stops mid-session (a network that starts blocking UDP, a NAT that moved): datagrams go on the link within about 2 s, and
+        // back on relay UDP once it works again
+        int fx = sock_of(SX); uint8_t sp[300]; memcpy(sp, pay, sizeof sp);
+        WAIT_FOR(({ cnode_lock(SX); int on = cmp_up(SX)->c.x_on; cnode_unlock(SX); on; }), 5000);
+        int fwd = rget(&R.data_fwd);
+        CHECK(xfer(SX, fx, H, fh, sp, sizeof sp) && xfer(H, fh, SX, fx, sp, sizeof sp) && rget(&R.data_fwd) > fwd, "relay UDP carries the datagrams");
+        pthread_mutex_lock(&R.mu); R.drop_udp = 1; pthread_mutex_unlock(&R.mu);
+        sleep_ms(2600);
+        cnode_lock(SX); uint64_t tcp0 = SX->st_tcp_tx; cnode_unlock(SX);
+        int okx = 1; for (int i = 0; i < 10; i++) okx &= xfer(SX, fx, H, fh, sp, sizeof sp) && xfer(H, fh, SX, fx, sp, sizeof sp);
+        cnode_lock(SX); uint64_t tcp1 = SX->st_tcp_tx; cnode_unlock(SX);
+        CHECK(okx && tcp1 >= tcp0 + 10, "relay UDP blocked: every datagram still arrives, on the link");
+        pthread_mutex_lock(&R.mu); R.drop_udp = 0; pthread_mutex_unlock(&R.mu);
+        sleep_ms(1500);
+        fwd = rget(&R.data_fwd);
+        okx = 1; for (int i = 0; i < 10; i++) okx &= xfer(SX, fx, H, fh, sp, sizeof sp) && xfer(H, fh, SX, fx, sp, sizeof sp);
+        CHECK(okx && rget(&R.data_fwd) >= fwd + 10, "relay UDP back: the datagrams take it again");
+        coop_vnet_close(SX, fx);
+    }
     coop_online_set(H, COOP_ACCESS_CODE, 0);
     CHECK(coop_online_set(H, 3, 0) == -2 && coop_online_set(H, 0, 2) == -2 && coop_online_set(NULL, 0, 0) == -1, "bad values refused");
 

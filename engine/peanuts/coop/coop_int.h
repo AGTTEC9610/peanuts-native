@@ -176,6 +176,10 @@ typedef struct conn {
     // the relay's token before the first frame; x_rtok the token (0: none, the relay or the other end does not do it); x_peer the other end
     // offered it (M_X_RUDP); x_bound the relay said both ends bound; x_on datagrams go this way; binds at x_next, the first ones until x_fast
     int x_rflag, x_rpend, x_peer, x_bound, x_on; uint64_t x_rtok; int64_t x_next, x_fast;
+    // its liveness: x_rx the last packet the relay sent this link over UDP (BOUND, X_PEER, or a DATA that opened); x_said what this end last told
+    // the other in M_X_RUDP (1 its relay UDP arrives, 0 it went quiet); x_peer_ok what the other end last told. Datagrams take relay UDP only
+    // while both hold (coop_mpnet.c x_ready), else the link: blocked UDP or a NAT that moved mid-session costs X_IDLE_MS of datagrams, not the session
+    int64_t x_rx; int x_said, x_peer_ok;
     // the direct path (coop_mpnet.c d_*): the other end's public UDP endpoint from the relay's X_PEER; d_on once a probe was answered, datagrams go
     // there while direct traffic keeps coming (d_last_rx); probes at d_next
     uint32_t d_ip; uint16_t d_port; int d_on; int64_t d_last_rx, d_next, d_since;
@@ -441,7 +445,7 @@ enum { RLY_E_NOROOM = 1, RLY_E_TAKEN, RLY_E_FULL, RLY_E_LIMIT, RLY_E_TIMEOUT, RL
 // UDP to the relay: u32 RLY_X_UMAGIC, u8 type, u8 flags, 2 reserved, u64 the relay token, then for DATA the PCU4 datagram as sent directly
 // (token, sequence number, sealed body, tag: end to end, the relay only forwards it)
 #define RLY_X_UDP 0xC5
-#define M_X_RUDP 0xC5
+#define M_X_RUDP 0xC5   // empty: "I have a relay token for this link"; one byte: 1 my relay UDP arrives, 0 it went quiet (send on the link)
 #define RLY_X_UMAGIC 0x31555250u   // "PRU1"
 #define RLY_X_HDR 16
 enum { RLY_XU_BIND = 1, RLY_XU_BOUND, RLY_XU_DATA, RLY_XU_PEER };

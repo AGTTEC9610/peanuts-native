@@ -71,6 +71,9 @@
 #define RELAY_TIMEOUT_MS 20000
 #define RELAY_RETRY_MS 2000      // a refused or lost control link: dialled again after this (and up to 15 s while it keeps failing)
 #define DIRECT_IDLE_MS 2000      // the direct path without traffic this long: datagrams go through the relay again (probes go on)
+#define X_IDLE_MS 2000           // relay UDP: nothing from the relay over UDP this long, datagrams go on the link (binds go on, faster)
+#define X_QUIET_MS 1000          // relay UDP quiet this long: a bind every X_PROBE_MS, whose BOUND shows when the path is back
+#define X_PROBE_MS 500
 #define PROBE_MS 200             // probes while the direct path is tried: this often for PROBE_FAST_MS, then every PROBE_SLOW_MS
 #define PROBE_FAST_MS 10000
 #define PROBE_GIVEUP_MS 60000    // a direct endpoint that never answered gets no probes after this
@@ -319,6 +322,10 @@ static void x_send(coop_node *n, conn *c, uint64_t token, size_t blen) {
     memset(x, 0, RLY_X_HDR); put32(x, RLY_X_UMAGIC); x[4] = RLY_XU_DATA; put64(x + 8, c->x_rtok);
     cplat_sendto(n->x_rsock, x, RLY_X_HDR + k, c->peer_ip, c->peer_port);
 }
+// Relay UDP carries this link's datagrams: it is on, this end heard the relay over UDP within X_IDLE_MS, and the other end says it does too
+static int x_fresh(const conn *c, int64_t now) { return c->x_on && now - c->x_rx < X_IDLE_MS; }
+static int x_ready(const conn *c, int64_t now) { return x_fresh(c, now) && c->x_peer_ok; }
+static void x_peer_says(coop_node *n, conn *c, const uint8_t *b, size_t len);
 // The direct path: datagrams straight to the other end's public endpoint while it answers (DIRECT_IDLE_MS)
 static int d_ready(const conn *c, int64_t now) { return c->d_on && now - c->d_last_rx < DIRECT_IDLE_MS; }
 static void d_send(coop_node *n, conn *c, int type, uint64_t token, size_t blen) {
@@ -335,7 +342,7 @@ static void dg_out(coop_node *n, conn *c, csock us, uint32_t uip, uint16_t uport
     int64_t now = cplat_now_ms();
     if (!n->cfg.tcp_only && uport && us != CSOCK_BAD && udp_fits(n, c, bl, 0)) { send_udp(n, us, c, U_DGRAM, token, uip, uport, bl); n->st_udp_tx++; }
     else if (d_ready(c, now) && udp_fits(n, c, bl, 0)) { d_send(n, c, U_DGRAM, token, bl); n->st_udp_tx++; }
-    else if (c->x_on && udp_fits(n, c, bl, 1)) { x_send(n, c, token, bl); n->st_udp_tx++; }   // relay UDP extension
+    else if (x_ready(c, now) && udp_fits(n, c, bl, 1)) { x_send(n, c, token, bl); n->st_udp_tx++; }   // relay UDP extension
     else if (dgram_room(n, c)) { cmp_send_frame(n, c, M_DGRAM, n->scratch + DG_OFF, bl); n->st_tcp_tx++; }
 }
 
@@ -591,7 +598,7 @@ static void host_frame(coop_node *n, conn *c, int type, const uint8_t *b, size_t
     case M_DGRAM: host_dgram(n, c, b, len, 0); break;
     case M_PING: pong(n, c, b, len); break;
     case M_PONG: rtt_sample(c, b, len); break;
-    case M_X_RUDP: if (c->x_rtok) c->x_peer = 1; break;   // relay UDP extension
+    case M_X_RUDP: x_peer_says(n, c, b, len); break;   // relay UDP extension
     default: break;   // types of later protocols
     }
 }
@@ -909,7 +916,7 @@ static void station_frame(coop_node *n, peer *p, int type, const uint8_t *b, siz
     case M_DGRAM: station_dgram(n, p, b, len, 0); break;
     case M_PING: pong(n, c, b, len); break;
     case M_PONG: rtt_sample(c, b, len); break;
-    case M_X_RUDP: if (c->x_rtok) c->x_peer = 1; break;   // relay UDP extension
+    case M_X_RUDP: x_peer_says(n, c, b, len); break;   // relay UDP extension
     default: break;
     }
 }
@@ -929,6 +936,13 @@ static int d_want(coop_node *n, const conn *c) {
     if (is_host_conn(n, c)) return c->node > 0 && !c->accept_pending && n->access == COOP_ACCESS_CODE;
     peer *up = cmp_up(n);
     return up && &up->c == c && !n->lost_since;
+}
+// M_X_RUDP from the other end: empty, it has a relay token (and its relay UDP arrives); one byte, whether its relay UDP arrives now
+static void x_peer_says(coop_node *n, conn *c, const uint8_t *b, size_t len) {
+    if (!c->x_rtok) return;
+    int ok = !len || b[0];
+    if (c->x_on && ok != c->x_peer_ok) coop_logf(n, "mp: the other end's relay UDP %s", ok ? "is back" : "went quiet: datagrams on the link");
+    c->x_peer = 1; c->x_peer_ok = ok;
 }
 static void x_bind(coop_node *n, conn *c) {
     uint8_t m[RLY_X_HDR] = {0};
@@ -984,14 +998,24 @@ static void d_rx(coop_node *n, conn *c, peer *p, int type, const uint8_t *body, 
 static void x_tick(coop_node *n, conn *c, int64_t now) {
     if (!c->x_rtok || c->state != CONN_READY || c->closing || n->x_rsock == CSOCK_BAD) return;
     if (!c->x_on && c->x_bound && c->x_peer && c->keyed) {
-        c->x_on = 1;
+        c->x_on = 1; c->x_said = 1;   // its offer (M_X_RUDP) said the other end's relay UDP arrives; the BOUND that set x_bound came to this end
         if (c->relay && c->rly_id) coop_logf(n, "mp: visitor %u datagrams over UDP through the relay", c->rly_id);
         else coop_logf(n, "mp: datagrams over UDP through the relay");
     }
+    if (c->x_on) {   // this end's relay UDP went quiet or came back: the other end hears it, so neither sends where the other does not receive
+        int f = x_fresh(c, now);
+        if (f != c->x_said) {
+            uint8_t v = (uint8_t)f; c->x_said = f;
+            cmp_send_frame(n, c, M_X_RUDP, &v, 1);
+            coop_logf(n, "mp: relay UDP %s", f ? "is back" : "went quiet: datagrams on the link");
+        }
+    }
     d_tick(n, c, now);
+    int quiet = c->x_on && now - c->x_rx >= X_QUIET_MS;
+    if (quiet && c->x_next > now + X_PROBE_MS) c->x_next = now + X_PROBE_MS;   // a bind soon: its BOUND says whether relay UDP still works
     if (now < c->x_next) return;
     x_bind(n, c);
-    c->x_next = now + (d_want(n, c) && !c->d_ip ? 500 : c->x_on ? 5000 : now < c->x_fast ? 100 : 1000);
+    c->x_next = now + (d_want(n, c) && !c->d_ip ? 500 : quiet ? X_PROBE_MS : c->x_on ? 5000 : now < c->x_fast ? 100 : 1000);
 }
 static conn *x_conn(coop_node *n, uint64_t rt, peer **pp) {   // the link with this relay token
     *pp = NULL;
@@ -1024,13 +1048,14 @@ static void x_read(coop_node *n) {
             continue;
         }
         if (k < RLY_X_HDR || get32(b) != RLY_X_UMAGIC || !(c = x_conn(n, get64(b + 8), &p)) || c->closing || ip != c->peer_ip || port != c->peer_port) { n->udp_junk++; continue; }
-        if (b[4] == RLY_XU_BOUND && k == RLY_X_HDR) { if (b[5] & 1) c->x_bound = 1; continue; }
-        if (b[4] == RLY_XU_PEER && k == RLY_X_PEER_LEN) { d_peer(n, c, b + RLY_X_HDR); continue; }
+        if (b[4] == RLY_XU_BOUND && k == RLY_X_HDR) { c->x_rx = cplat_now_ms(); if (b[5] & 1) c->x_bound = 1; continue; }
+        if (b[4] == RLY_XU_PEER && k == RLY_X_PEER_LEN) { c->x_rx = cplat_now_ms(); d_peer(n, c, b + RLY_X_HDR); continue; }
         uint8_t *d = b + RLY_X_HDR; size_t dl = (size_t)k - RLY_X_HDR;
         if (b[4] != RLY_XU_DATA || !c->keyed || dl < MP_UDP_HDR4 + CAUTH_TAG || get32(d) != MP_UMAGIC4 || d[4] != U_DGRAM) { n->udp_junk++; continue; }
         uint64_t token = get64(d + 8);
         if (p ? !n->token || token != n->token || cmp_up(n) != p : c->node <= 0 || token != c->token) { n->udp_junk++; continue; }
         if (!udp_open4(n, c, d, dl, &dn)) continue;
+        c->x_rx = cplat_now_ms();
         if (p) station_dgram(n, p, d + MP_UDP_HDR4, dn, 1); else host_dgram(n, c, d + MP_UDP_HDR4, dn, 1);
     }
 }
