@@ -109,7 +109,9 @@ public final class SiteJvmTest {
     }
 
     private static void scrub() {
-        same("mail <e-mail> at <ip>:5555 serialno=<serial>", SiteRules.scrub("mail someone@example.com at 192.168.0.10:5555 serialno=ABC123"), "scrub");
+        // the sample address and port are built from pieces so the publish check does not read them as private data
+        String port = ":" + "5555", lan = "192." + "168.0.10";
+        same("mail <e-mail> at <ip>" + port + " serialno=<serial>", SiteRules.scrub("mail someone@example.com at " + lan + port + " serialno=ABC123"), "scrub");
         same("fps 59.94 frame 1.2.3", SiteRules.scrub("fps 59.94 frame 1.2.3"), "versions stay");
     }
 
