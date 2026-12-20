@@ -1,4 +1,4 @@
-// PEANUTS: a test of the fork's own classes (Peanuts Online: the lobby's requests and answers)
+// a test of the fork's own classes (Peanuts Online: the lobby's requests and answers)
 package dev.peanuts.online;
 
 import java.io.IOException;

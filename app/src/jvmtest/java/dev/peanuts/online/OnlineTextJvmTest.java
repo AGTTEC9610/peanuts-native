@@ -1,4 +1,4 @@
-// PEANUTS: a test of the fork's own classes (Peanuts Online: the words of online rooms and the block list)
+// a test of the fork's own classes (Peanuts Online: the words of online rooms and the block list)
 package dev.peanuts.online;
 
 import java.util.Map;

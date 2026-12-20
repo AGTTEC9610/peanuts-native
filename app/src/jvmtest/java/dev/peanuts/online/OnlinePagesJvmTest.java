@@ -1,4 +1,4 @@
-// PEANUTS: a test of the fork's own classes (Peanuts Online: the game page's tile, Check connection's ping)
+// a test of the fork's own classes (Peanuts Online: the game page's tile, Check connection's ping)
 package dev.peanuts.online;
 
 import java.io.ByteArrayInputStream;

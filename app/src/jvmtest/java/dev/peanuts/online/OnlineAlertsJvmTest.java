@@ -1,4 +1,4 @@
-// PEANUTS: a test of the fork's own classes (Peanuts Online: which pop-up comes when, SPEC 3.2)
+// a test of the fork's own classes (Peanuts Online: which pop-up comes when, SPEC 3.2)
 package dev.peanuts.online;
 
 import java.util.List;

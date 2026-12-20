@@ -1,4 +1,4 @@
-// PEANUTS: a test of the fork's own classes (Peanuts Online: the public room list, its order and marks, and what the game's own list gets)
+// a test of the fork's own classes (Peanuts Online: the public room list, its order and marks, and what the game's own list gets)
 package dev.peanuts.online;
 
 import java.util.ArrayList;

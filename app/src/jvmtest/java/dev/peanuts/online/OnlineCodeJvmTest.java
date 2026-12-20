@@ -1,4 +1,4 @@
-// PEANUTS: a test of the fork's own classes (Peanuts Online: the room code and the Join with code field)
+// a test of the fork's own classes (Peanuts Online: the room code and the Join with code field)
 package dev.peanuts.online;
 
 import java.security.SecureRandom;
