@@ -99,18 +99,18 @@ Never attach, offer or link game files, keys or firmware. Logs, saves and screen
 
 ## Opening an issue
 
-Open an [issue](https://github.com/igawa6/peanuts-native/issues/new/choose) and pick the form that fits. Most fields are a pick from a list; the forms say where each thing is.
+Game-specific problems, build kit updates, and kit-in-progress claims are tracked in [peanuts-kits](https://github.com/davdxpx/peanuts-kits/issues/new/choose). Open an [issue here](https://github.com/igawa6/peanuts-native/issues/new/choose) for app, setup, build-pipeline, desktop-builder, or shared engine problems and pick the form that fits. Most fields are a pick from a list; the forms say where each thing is.
 
 | Form | For |
 |---|---|
-| **Game problem** | "A game crashes, freezes, shows a black screen, draws wrong, runs slowly, sounds wrong, or its controls or saves misbehave". It asks for the log of that run. |
+| **Game problem** | Shared engine, host, renderer, or GPU driver bugs that affect games across the app. Per-game bugs and kit updates go to [peanuts-kits](https://github.com/davdxpx/peanuts-kits/issues/new/choose). |
 | **Build problem** | "Adding a game went wrong: the import, Prepare or the companion failed, stopped or never finished, or the app closed during it". It asks for the build log's `.zip`. |
 | **Setup or app problem** | "Keys, firmware, the game folder and library, storage, a GPU driver, a companion or mod install, saves, the second screen, or the app itself". |
 | **Desktop builder problem** | Building a game on a computer ([the desktop builder](../../development/BUILDER.md)). A problem with the Peanuts Native Builder app goes to that app's own issues, which the form links. |
 | **Feature request** | One idea per post. Search first, and add a 👍 to an existing one. |
 | **Question, device report or development topic** | "Ask how something works, tell how a game runs on your device, or discuss how to build or contribute something". |
 
-Requests for new games, or for another version or DLC of a game, are not accepted as issues and are closed. The games and versions the app supports are in the README's [Supported games](../../../README.md#supported-games).
+Requests for new games, or for another version or DLC of a game, are not accepted as issues and are closed. The full searchable list of supported games and kit versions is in [peanuts-kits](https://github.com/davdxpx/peanuts-kits#supported-games).
 
 A companion's page that shows something wrong goes to the [companions' own issues](https://github.com/igawa6/eden-duo-companions/issues). A companion that does not install or start is a **Setup or app problem**.
 
