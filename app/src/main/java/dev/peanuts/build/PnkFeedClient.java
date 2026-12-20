@@ -494,7 +494,8 @@ public final class PnkFeedClient {
             Map<String, PnkStore.InstalledKit> instById = new HashMap<>();
             if (installed != null) {
                 for (PnkStore.InstalledKit k : installed) {
-                    instById.put(k.titleId.toUpperCase(Locale.ROOT), k);
+                    String ik = "fixes".equalsIgnoreCase(k.titleId) ? "fixes" : k.titleId.toUpperCase(Locale.ROOT);
+                    instById.put(ik, k);
                 }
             }
 
@@ -616,12 +617,13 @@ public final class PnkFeedClient {
         if (!isHex64(entry.sha256)) {
             throw new IOException("Feed entry is missing a valid SHA-256 digest.");
         }
-        if (!PnkStore.isValidTitleId(entry.titleId)) {
+        boolean isFixes = "fixes".equalsIgnoreCase(entry.titleId);
+        if (!isFixes && !PnkStore.isValidTitleId(entry.titleId)) {
             throw new IOException("Feed entry has an invalid title ID.");
         }
         Files.createDirectories(stagingDir.toPath());
         String expected = entry.sha256.toLowerCase(Locale.ROOT);
-        File target = new File(stagingDir, entry.titleId.toUpperCase(Locale.ROOT) + "-" + expected.substring(0, 12) + ".pnk");
+        File target = new File(stagingDir, (isFixes ? "fixes" : entry.titleId.toUpperCase(Locale.ROOT)) + "-" + expected.substring(0, 12) + ".pnk");
         File tmp = File.createTempFile("pnk-dl-", ".tmp", stagingDir);
         Progress p = progress == null ? (done, total) -> {} : progress;
         IOException last = null;

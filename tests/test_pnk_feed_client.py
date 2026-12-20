@@ -343,12 +343,15 @@ public final class PnkFeedClientJvmTest {
         PnkStore.InstalledKit instAlpha = new PnkStore.InstalledKit(
                 tidOk, "peanuts/alpha", "Alpha", "1.1.0", "official", 0, "verified", 3,
                 "playable", null, 100L, goodSha, goodSha);
+        PnkStore.InstalledKit instFixes = new PnkStore.InstalledKit(
+                "FIXES", "peanuts/fixes", "Fixes", "1.0.0", "official", 0, "verified", 3,
+                "playable", null, 50L, goodSha, goodSha);
         PnkFeedClient.FeedSnapshot snap = PnkFeedClient.verifyAndParseFeed(
                 (f, s, pk, inst) -> evalOk,
                 feedJson,
                 "00".repeat(64),
                 "",
-                Collections.singletonList(instAlpha),
+                Arrays.asList(instAlpha, instFixes),
                 new PnkFeedClient.FeedWatermark(9L, "2026-12-20T10:00:00Z"),
                 "0.2.3",
                 1234L,
@@ -361,6 +364,7 @@ public final class PnkFeedClientJvmTest {
         check(alphaEntry.sizeBytes == 4321L && betaEntry.sizeBytes == 888L && fixesEntry.sizeBytes == 999L,
                 "size and size_bytes parsed properly");
         check("fixes".equals(fixesEntry.titleId), "fixes kit ID retained");
+        check("1.0.0".equals(fixesEntry.installedVersion), "fixes installed lookup matched case-insensitively");
         check(alphaEntry.compatible && alphaEntry.hasUpdate && alphaEntry.impact == PnkFeedClient.UpdateImpact.REBUILD_SHADERS,
                 "alpha impact is REBUILD_SHADERS");
         check(!betaEntry.compatible && betaEntry.impact == PnkFeedClient.UpdateImpact.NEEDS_NEWER_APP,
@@ -483,6 +487,11 @@ public final class PnkFeedClientJvmTest {
         File staged = PnkFeedClient.fetchKitToStage(stageDir, alphaEntry, null,
                 (u, d, m, p) -> Files.writeString(d.toPath(), "hello-pnk", StandardCharsets.UTF_8));
         check(staged.isFile() && goodSha.equals(PnkStore.sha256File(staged)), "matching archive staged");
+
+        File stagedFixes = PnkFeedClient.fetchKitToStage(stageDir, fixesEntry, null,
+                (u, d, m, p) -> Files.writeString(d.toPath(), "hello-pnk", StandardCharsets.UTF_8));
+        check(stagedFixes.isFile() && stagedFixes.getName().startsWith("fixes-") && goodSha.equals(PnkStore.sha256File(stagedFixes)),
+                "fixes kit archive staged with lowercase fixes- prefix");
 
         // 8. PnkStore.overlayIndex: exact packed wire formats + Tier 2 blocking when superseding an existing APK row.
         File pnkRoot = root.resolve("pnk").toFile();
