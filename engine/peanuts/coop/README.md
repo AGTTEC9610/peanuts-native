@@ -62,7 +62,8 @@ Peanuts Co-op carries a game's local wireless mode between devices on the same n
   relay, or with a code every other try through the relay: it may have left the network) and asks for its node with the token, proven over a
   value of the new link's own keys (never the token itself, so someone with the code who stands in for the host meanwhile learns nothing that
   works at the real host); the host
-  kept the node's place for 10 s and gives it back on new keys, and the game sees nothing. A station removed or blocked meanwhile learns it
+  kept the node's place for 10 s and gives it back on new keys (its RESUMED ends with its own proof of the old token over the new link, which a
+  stand-in without the token cannot make, so the station takes no node back from anyone else), and the game sees nothing. A station removed or blocked meanwhile learns it
   when it comes back. After 10 s it is lost as before. Only stations whose HELLO says they resume (a flags byte older hosts read past) have their place kept;
   an older guest's node goes when its link does. On protocol 2 the token travels in clear, as everything there does: anyone on the LAN can
   join such a room anyway.
@@ -77,7 +78,12 @@ Peanuts Co-op carries a game's local wireless mode between devices on the same n
 - **Logs** never hold a room code or a key; `hle_coop.c` takes addresses and anything that looks like a code out of each line as well, and the
   launcher writes `DM_COOP_ROOM` into the run log as `(hidden)`.
 - Through a relay, the relay UDP extension (marked in `coop_int.h` and `coop_mpnet.c`) sends game datagrams over UDP when the host, the
-  visitor and the relay all support it; on the LAN it does nothing.
+  visitor and the relay all support it; on the LAN it does nothing. While it is on, each end watches that the relay still sends it something
+  over UDP: after 2 s of quiet its datagrams go on the control link and it tells the other end (`M_X_RUDP` with one byte), and both go back
+  to relay UDP once a BOUND or a datagram comes again.
+- **The host's key.** The host's X25519 key pair is one for the whole game start (the process). Its public key is in the room's lines
+  (`host_key=`) and in the lobby with a room everyone can join; a station given that key with the room refuses a host with any other key in
+  the handshake, so someone who has the code from the lobby cannot answer as the host.
 
 ## The passphrase hash
 
