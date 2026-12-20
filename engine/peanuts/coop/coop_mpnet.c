@@ -1117,7 +1117,10 @@ static void conn_close(coop_node *n, conn *c, peer *p, const char *why) {
         if (cmp_up(n) == p) {
             int32_t keep = c->srtt8;
             if (n->has_rtok && n->ls == COOP_LS_STATION_CONNECTED && (!n->lost_since || now - n->lost_since < RESUME_MS)) {   // dialled again at once
-                if (!n->lost_since) { n->lost_since = c->state == CONN_READY ? c->last_rx : now; coop_logf(n, "mp: the link to the host is lost: getting back in"); }
+                if (!n->lost_since) {
+                    n->lost_since = c->state == CONN_READY ? c->last_rx : now; n->lost_closed = c->closing == 3 && c->relay; n->lost_noroom = 0;
+                    coop_logf(n, "mp: the link to the host is lost: getting back in");
+                }
                 // the loss itself: dialled again at once; a failed try keeps its pause (a relay's "no room" or "limit" set a longer one): resetting it
                 // here made a guest of a host gone from the relay dial hundreds of times a second
                 int64_t next = c->state == CONN_READY ? now : now + RESUME_RETRY_MS;
@@ -1170,6 +1173,16 @@ static void conn_read(coop_node *n, conn *c, peer *p) {
                 // and a relay at its limit gets the normal pause (every 200 ms ran a guest into the per-address limit on a device run)
                 if (cmp_up(n) == p && n->lost_since && code != RLY_E_LIMIT) p->dead_until = now + (code == RLY_E_NOROOM ? 1000 : RESUME_RETRY_MS);
                 c->closing = 2;
+                // the host's side closed the link (the relay closes a pair when the host's link to it closes) and the relay has no room with this
+                // code any more: the host's game stopped. A goodbye that did not get out before the process went (a kill) reads the same as
+                // its KICK: the room ended, which the game shows as such, not a lost link it waits out. A host that only roams closes nothing
+                // (its links go silent) and keeps or soon reopens its room at the relay
+                // Twice, a second apart: a relay that restarted (it closed every link) may answer "no room" once before the host is back there
+                if (code == RLY_E_NOROOM && cmp_up(n) == p && n->lost_since && n->lost_closed && ++n->lost_noroom >= 2) {
+                    coop_logf(n, "mp: the host's link closed and the relay has no room with this code: the host ended the room");
+                    n->resume_fails++;
+                    cldn_station_lost(n, COOP_DR_DESTROYED_BY_USER);
+                }
             }
         }
         size_t tl = c->keyed ? CAUTH_TAG : 0;
@@ -1642,6 +1655,23 @@ void cmp_stop(coop_node *n) {
     n->io_on = 0; n->hosting = 0; n->bound_port = n->udp_port = 0; n->udp_ok = 0; n->token = 0; n->upi = -1;
     cwipe(n->rtok, sizeof n->rtok); n->has_rtok = 0; n->lost_since = 0;
     cnode_unlock(n);
+}
+
+// ---------- goodbyes out before a kill (coop.h coop_flush) ----------
+static int tx_waiting(const conn *c) { return c->state != CONN_FREE && c->state != CONN_PARKED && c->s != CSOCK_BAD && c->txn > 0 && c->closing != 2 && c->closing != 3; }
+int coop_flush(coop_node *n, int ms) {
+    if (!n) return 1;
+    int64_t end = cplat_now_ms() + ms;
+    for (;;) {
+        int busy = 0;
+        cnode_lock(n);
+        for (int i = 0; i < HOST_CONNS; i++) busy |= tx_waiting(&n->hc[i]);
+        for (int i = 0; i < PEERS; i++) busy |= n->pr[i].used && tx_waiting(&n->pr[i].c);
+        cnode_unlock(n);
+        if (!busy) return 1;
+        if (cplat_now_ms() >= end) return 0;
+        cplat_sleep_ns(5 * 1000000LL);
+    }
 }
 
 // ---------- online rooms (coop.h coop_rooms_set) ----------

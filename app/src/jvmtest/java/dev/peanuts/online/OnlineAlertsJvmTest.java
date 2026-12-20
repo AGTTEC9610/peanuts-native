@@ -141,7 +141,7 @@ public final class OnlineAlertsJvmTest {
         eq(st.get(0).toString(), "END null [online.link]", "the ring ends");
         OnlineAlerts s2 = new OnlineAlerts();
         s2.step(guest(false, 40, 0, 0), 0, false, true);
-        eq(one(s2.step(RoomState.parse("v=2\nrole=station\nphase=left\nreason=4\n"), 1000, false, true)), "WARNING Lena's game stopped / The room closed for everyone [online.room]", "stopped");
+        eq(one(s2.step(RoomState.parse("v=2\nrole=station\nphase=left\nreason=4\n"), 1000, false, true)), "WARNING Lena ended the room / The room closed for everyone [online.room]", "stopped");
         OnlineAlerts s3 = new OnlineAlerts();
         s3.step(guest(false, 40, 0, 0), 0, false, true);
         eq(one(s3.step(RoomState.parse("v=2\nrole=station\nphase=left\nreason=6\n"), 1000, false, true)), "WARNING Lost the connection to Lena's room / The game ends the session on its own [online.link]", "lost at once");

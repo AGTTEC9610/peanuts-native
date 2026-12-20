@@ -162,10 +162,11 @@ static int local_kick(coop_node *n, int node) {
 // The player stops the game: the app then kills the process, and a killed process tells nobody (the guests saw only a lost link, the host a station it keeps
 // 10 s for a resume). The game's own calls, as if it ended its network itself: the host's stations hear it ended (KICK, destroyed), a station says it leaves
 static int local_end(coop_node *n) {
-    int s = n ? coop_ldn_state(n) : COOP_LS_NONE;
-    if (s == COOP_LS_AP_CREATED) return coop_ldn_destroy_network(n) == 0;
-    if (s == COOP_LS_STATION_CONNECTED) return coop_ldn_disconnect(n) == 0;
-    return 0;
+    int s = n ? coop_ldn_state(n) : COOP_LS_NONE, told = 0;
+    if (s == COOP_LS_AP_CREATED) told = coop_ldn_destroy_network(n) == 0;
+    else if (s == COOP_LS_STATION_CONNECTED) told = coop_ldn_disconnect(n) == 0;
+    if (told) coop_flush(n, 600);   // the KICKs or the LEAVE in the kernel before the kill: over a 300 ms relay link a fixed short wait was not enough
+    return told;
 }
 
 static int local_hosts(coop_node *n, const char *spec) {

@@ -320,6 +320,7 @@ struct coop_node {
     uint64_t token;       // its token from ACCEPT
     uint8_t rtok[CAUTH_RTOK]; int has_rtok;   // the resume token from ACCEPT (newer hosts): a link silent LOST_MS is dialled again and resumed
     int64_t lost_since, joined_at;            // lost_since: the link is down and being resumed since (0: up)
+    int lost_closed, lost_noroom;             // that loss began with the host's side closing the link through the relay (not silence); the relay's "no room" answers since
     int udp_ok;           // UACK seen
     int64_t next_uhello, uhello_until;
     int scan_busy, join_wait, join_done, join_peer; uint32_t join_result;

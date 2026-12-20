@@ -97,6 +97,9 @@ int coop_block_set(coop_node *n, const uint8_t (*uids)[16], int count);
 // answers with another key (someone who knows the code but is not the host)
 typedef struct coop_room { char code[COOP_ROOM_LEN + 1]; uint32_t relay_ip; uint16_t relay_port; const uint8_t *info, *host_key; } coop_room;
 int coop_rooms_set(coop_node *n, const coop_room *rooms, int count);
+// Waits up to ms until every goodbye queued on this node's links (a host's KICKs, a station's LEAVE) has gone to the kernel: for a process that is
+// killed right after (the player stops the game), so the room hears it ended instead of a link that closed. 1 when all went out, 0 on timeout
+int coop_flush(coop_node *n, int ms);
 // The Uid DM_UID names when DM_COOP is set: 1 and out filled, else 0 (the host keeps its constant).
 int coop_env_uid(uint8_t out[16]);
 

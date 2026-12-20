@@ -700,7 +700,9 @@ int main(int argc, char **argv) {
         int asked = rget(&R.joins) - j0;   // three stations ask here: this one, S4 on every other try, SX while its game looks (was thousands)
         CHECK(asked >= 2 && asked <= 15, "no room at the relay while getting back in: about one JOIN a second each");
         WAIT_FOR(coop_ldn_state(SR) != COOP_LS_STATION_CONNECTED, 9000);
-        CHECK(coop_ldn_disconnect_reason(SR) == COOP_DR_SIGNAL_LOST, "and after 10 s it is lost");
+        // its link closed through the relay and the relay has no room for the code: that reads as a stopped host (the real relay closes a
+        // pair when the host's side closes, and keeps it when a host only takes its room off the internet); this test's relay closed the pair itself
+        CHECK(coop_ldn_disconnect_reason(SR) == COOP_DR_DESTROYED_BY_USER, "and it is told the room ended");
     }
     CHECK(coop_online_set(H, COOP_ACCESS_PUBLIC, 0) == 0, "everyone may join now");
     WAIT_FOR(strstr(R_(H), "relay=up"), 5000);
@@ -753,6 +755,34 @@ int main(int argc, char **argv) {
         snprintf(spec, sizeof spec, "%s\t127.0.0.1:%d\t%s\t%s\n", ROOM_CODE, RELAY_PORT, info, key);
         CHECK(online_rooms(SK, spec) == 1 && join(SK, "Kit") == 0, "the listed key: joined");
         coop_ldn_disconnect(SK); coop_ldn_finalize(SK); coop_destroy(SK);
+    }
+    {   // a host's process killed before its KICK got out (the player stopped the game): its links just close. A guest through the relay
+        // sees its link closed and the relay with no room for the code: the room ended (destroyed by the user), well before a game's own
+        // timeout, not a lost link it waits out
+        coop_node *H2 = mk("auto:47778", "12121212121212120000000000000012", 1, "M9XD7KQ24TBAWP3R", 1, COOP_ACCESS_CODE);
+        coop_online_set(H2, COOP_ACCESS_CODE, 0);
+        host_room(H2);
+        WAIT_FOR(strstr(R_(H2), "relay=up"), 5000);
+        static char info2[1600], spec2[2048];
+        assert(online_netinfo(H2, info2, sizeof info2) == 1536);
+        coop_node *G2 = mk("auto:47779", "34343434343434340000000000000034", 1, NULL, 1, COOP_ACCESS_CODE);
+        coop_online_set(G2, COOP_ACCESS_CODE, COOP_ONLINE_HIDE);
+        snprintf(spec2, sizeof spec2, "M9XD7KQ24TBAWP3R\t127.0.0.1:%d\t%s\n", RELAY_PORT, info2);
+        CHECK(online_rooms(G2, spec2) == 1 && join(G2, "Gus") == 0, "a guest joins a second host's room through the relay");
+        pthread_mutex_lock(&log_mu); size_t log0 = logn; pthread_mutex_unlock(&log_mu);
+        cnode_lock(H2);   // the kill: every socket of the host closes at once, nothing more is sent
+        for (int i = 0; i < HOST_CONNS; i++) if (H2->hc[i].state != CONN_FREE && H2->hc[i].s != CSOCK_BAD) shutdown(H2->hc[i].s, SHUT_RDWR);
+        if (H2->rc.state != CONN_FREE && H2->rc.s != CSOCK_BAD) shutdown(H2->rc.s, SHUT_RDWR);
+        cnode_unlock(H2);
+        coop_ldn_finalize(H2);   // and it never hosts again (no reopening at the relay)
+        int64_t t0 = now_ms();
+        WAIT_FOR(coop_ldn_state(G2) != COOP_LS_STATION_CONNECTED, 6000);
+        int64_t took = now_ms() - t0;
+        pthread_mutex_lock(&log_mu); int said = logs && strstr(logs + log0, "the host ended the room") != NULL; pthread_mutex_unlock(&log_mu);
+        CHECK(coop_ldn_disconnect_reason(G2) == COOP_DR_DESTROYED_BY_USER && said, "the guest hears the room ended (destroyed by the user), not a lost link");
+        CHECK(took < 3500, "within about two relay answers, before a game's own 4 s timeout");
+        if (verbose) fprintf(stderr, "  room ended after %lld ms\n", (long long)took);
+        coop_ldn_finalize(G2); coop_destroy(G2); coop_destroy(H2);
     }
     coop_online_set(H, COOP_ACCESS_CODE, 0);
     CHECK(coop_online_set(H, 3, 0) == -2 && coop_online_set(H, 0, 2) == -2 && coop_online_set(NULL, 0, 0) == -1, "bad values refused");

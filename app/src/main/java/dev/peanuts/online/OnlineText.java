@@ -178,7 +178,8 @@ public final class OnlineText {
     public static final String GAVE_UP_LINE = "The game ends the session on its own";
     public static final String REMOVED = "Removed by the host";   // no second line: a removed guest may join again, a blocked one may not, and the guest cannot tell which
 
-    public static String stopped(String host) { return host + "'s game stopped"; }
+    /** A station's room ended because its host stopped the game: said plainly, "The host ended the room" when the host's name is not known */
+    public static String stopped(String host) { return ("the host".equals(host) ? "The host" : host) + " ended the room"; }
 
     public static final String STOPPED_LINE = "The room closed for everyone";
     public static final String NO_INTERNET = "No internet", NO_INTERNET_LINE = "Players on this Wi-Fi stay. Online players lost the room.";

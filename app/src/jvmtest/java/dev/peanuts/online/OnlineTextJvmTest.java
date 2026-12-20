@@ -38,7 +38,8 @@ public final class OnlineTextJvmTest {
         eq(OnlineText.gettingBack("Lena"), "Getting back into Lena's room", "lost");
         eq(OnlineText.back("Lena"), "Back in Lena's room", "back");
         eq(OnlineText.gaveUp("Lena"), "Lost the connection to Lena's room", "given up");
-        eq(OnlineText.stopped("Lena"), "Lena's game stopped", "host stopped");
+        eq(OnlineText.stopped("Lena"), "Lena ended the room", "host stopped");
+        eq(OnlineText.stopped("the host"), "The host ended the room", "host stopped, name not known");
         eq(OnlineText.Who.EVERYONE.changed, "Everyone can join your room now", "who changed");
 
         // the game page and outside the game
