@@ -78,10 +78,15 @@ public final class OnlineAlertsJvmTest {
         eq(one(n.step(host(false, "up", mara), 1000, false, false)), "WARNING No internet / Players on this Wi-Fi stay. Online players lost the room. [online.net]", "no internet");
         eq(n.step(host(false, "down", mara), 2000, false, false).size(), 0, "still no internet: nothing more");
         OnlineAlerts d = new OnlineAlerts();
-        eq(one(d.step(host(false, "down"), 0, false, true)), "WARNING Online rooms are down right now / Players on this Wi-Fi can still join [online.net]", "down");
-        eq(d.step(host(false, "down"), 1000, false, true).size(), 0, "once");
-        d.step(host(false, "up"), 2000, false, true);
-        eq(d.step(host(false, "down"), 3000, false, true).size(), 1, "down again after up");
+        eq(d.step(host(false, "down"), 0, false, true).size(), 0, "a room that just opened: relay=down until the relay's OK, nothing said");
+        eq(d.step(host(false, "down"), 1500, false, true).size(), 0, "still opening (a 300 ms link takes a while)");
+        eq(d.step(host(false, "up"), 2000, false, true).size(), 0, "the relay opened it: never down");
+        eq(d.step(host(false, "down"), 3000, false, true).size(), 0, "down again: not yet");
+        eq(one(d.step(host(false, "down"), 3000 + OnlineAlerts.DOWN_MS, false, true)), "WARNING Online rooms are down right now / Players on this Wi-Fi can still join [online.net]", "down for 8 s");
+        eq(d.step(host(false, "down"), 4000 + OnlineAlerts.DOWN_MS, false, true).size(), 0, "once");
+        d.step(host(false, "up"), 5000 + OnlineAlerts.DOWN_MS, false, true);
+        eq(d.step(host(false, "down"), 6000 + OnlineAlerts.DOWN_MS, false, true).size(), 0, "down again after up: not at once");
+        eq(d.step(host(false, "down"), 6000 + 2 * OnlineAlerts.DOWN_MS, false, true).size(), 1, "down again after up, for 8 s");
 
         // a station: weak after 5 s, in menus a pop-up, in a race the mark only; again after 2 min and only after OK or Good in between
         OnlineAlerts g = new OnlineAlerts();

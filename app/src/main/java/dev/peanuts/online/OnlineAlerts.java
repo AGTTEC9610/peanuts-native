@@ -31,13 +31,18 @@ public final class OnlineAlerts {
     }
 
     static final long JOIN_PAIR_MS = 2000, WEAK_MS = 5000, WEAK_AGAIN_MS = 120000, LOST_MS = 2000, GIVE_UP_MS = 10000;
+    /**
+     * The relay room down this long before the room server counts as down: a room that just opened reads relay=down until the relay's OK comes
+     * back (a dial and a round trip, about a second on a 300 ms mobile link, more after a failed try), which said "down" for every new room
+     */
+    static final long DOWN_MS = 8000;
     static final int REJECTED = 5, DESTROYED_BY_USER = 3, DESTROYED_BY_SYSTEM = 4, SIGNAL_LOST = 6;   // the module's disconnect reasons (PlayersList)
 
     private RoomState last = RoomState.NONE;
     private String hostName = "";             // the room's host, for a station's sentences after the room is gone
     private long joinAt = -1;                 // the last join pop-up, for two within 2 s
     private String joinName;                  // its name
-    private long weakSince = -1, weakShownAt = -1;
+    private long weakSince = -1, weakShownAt = -1, downSince = -1;
     private boolean betterSince = true;       // the link was Good or OK since the last weak pop-up
     private boolean hostWeakShown, downShown, lostShown, lostSeen, gaveUp;   // lostSeen: "Connection lost" was on screen (not hidden by the menu)
     private boolean mark;
@@ -79,7 +84,7 @@ public final class OnlineAlerts {
 
     private void reset() {
         joinAt = -1; joinName = null; weakSince = -1; weakShownAt = -1; betterSince = true; hostName = "";
-        hostWeakShown = false; downShown = false; lostShown = false; lostSeen = false; gaveUp = false; mark = false;
+        downSince = -1; hostWeakShown = false; downShown = false; lostShown = false; lostSeen = false; gaveUp = false; mark = false;
     }
 
     private String host() { return hostName.isEmpty() ? "the host" : hostName; }
@@ -162,9 +167,13 @@ public final class OnlineAlerts {
         }
         if (r.online() && wasNet && !net) out.add(new Alert(Kind.WARNING, OnlineText.NO_INTERNET, OnlineText.NO_INTERNET_LINE, OnlineText.KEY_NET));
         else if (r.online() && net && RoomState.RELAY_DOWN.equals(r.relay) && !downShown && !r.closed) {
-            downShown = true;
-            out.add(new Alert(Kind.WARNING, OnlineText.DOWN, OnlineText.DOWN_LINE, OnlineText.KEY_NET));
+            if (downSince < 0) downSince = now;
+            if (now - downSince >= DOWN_MS) {
+                downShown = true;
+                out.add(new Alert(Kind.WARNING, OnlineText.DOWN, OnlineText.DOWN_LINE, OnlineText.KEY_NET));
+            }
         }
+        if (!RoomState.RELAY_DOWN.equals(r.relay)) downSince = -1;
         if (RoomState.RELAY_UP.equals(r.relay)) downShown = false;   // down again later: said again
     }
 
