@@ -268,3 +268,4 @@ EctoInkDev	Builds		MT Framework ARC version 9 and headed SPK records (Resident E
 tronzop	Graphics		Texture upload parts claimed against the active batch, a race in parallel uploads.	#2282
 AlexanderOttenhoff	Saves		Saves on shared storage copy only what changed.	#3194
 GeigeeTech	Builds		Zstd blocks in Unreal paks (BRAVELY DEFAULT II).	#2858
+vfvx001	Graphics		ZeroFG as a second frame generator, so frame generation runs without a Lossless.dll.	#3048
