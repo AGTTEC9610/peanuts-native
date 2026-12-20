@@ -66,6 +66,7 @@ void nxhost_motion_sens(float factor);
 #pragma weak peanuts_ovl_block   // engine/peanuts/peanuts_graph.c, in libnxhost: the overlay graph's bars painted by the host every game frame
 void peanuts_ovl_block(int slot, void *px, int w, int h, int stride);   // its prototype
 #pragma weak nxhost_framegen_set
+#pragma weak nxhost_framegen_request
 #pragma weak nxhost_framegen_status
 #pragma weak nxhost_framegen_enabled   // requested state for the running display policy
 #pragma weak nxhost_picture_place
@@ -544,7 +545,9 @@ JNIEXPORT jint JNICALL Java_dev_peanuts_app_Native_overlayState(JNIEnv *env, jcl
 // Frame generation (nxhost_framegen_set / _status): the in-game settings, and the state with its reason as "<state> <reason>" (state 0 off, 1 generating, 2 on and not
 // generating, -1 unavailable; "-2 ..." when this host has no frame generation)
 JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_frameGenSet(JNIEnv *env, jclass cls, jboolean on, jint mult, jint target, jint flow) {
-    (void)env; (void)cls; if (nxhost_framegen_set) nxhost_framegen_set(on, mult, target, flow);
+    (void)env; (void)cls;
+    if (nxhost_framegen_request) nxhost_framegen_request(on, mult, target, flow);   // live control keeps them (vka_ctl.c)
+    else if (nxhost_framegen_set) nxhost_framegen_set(on, mult, target, flow);
 }
 JNIEXPORT jstring JNICALL Java_dev_peanuts_app_Native_frameGenStatus(JNIEnv *env, jclass cls) {
     (void)cls; char buf[300], out[320];

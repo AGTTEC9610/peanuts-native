@@ -133,6 +133,7 @@ run: $(B)/t_motion $(B)/t_hid $(B)/t_touch $(B)/t_gesture $(B)/t_sf $(B)/t_vorbi
 	$(B)/t_android_prepass
 	$(B)/t_android_tlsig
 	$(B)/t_android_compwake
+	$(B)/t_android_ctlenv
 	$(B)/t_android_gbar
 	$(B)/t_android_memu
 	$(B)/t_android_memuahead
@@ -733,6 +734,14 @@ $(B)/t_android_pend_race: t_android_pend_race.c $(VKA)/vka_pend.h | $(B)
 .PHONY: android-pend-race
 android-pend-race: $(B)/t_android_pend_race
 	$(B)/t_android_pend_race
+# Live control's "env KEY=VALUE" lines leave the process environment alone (vka_ctlenv.h; vka_ctl.c apply): a getenv reader thread beside many new keys under
+# AddressSanitizer, the old setenv order in a child (reported), and what the override-aware readers see. Run by run; android-ctlenv builds and runs it
+run: $(B)/t_android_ctlenv
+$(B)/t_android_ctlenv: t_android_ctlenv.c $(VKA)/vka_ctlenv.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -fno-sanitize-recover=undefined -pthread -o $@ t_android_ctlenv.c
+.PHONY: android-ctlenv
+android-ctlenv: $(B)/t_android_ctlenv
+	$(B)/t_android_ctlenv
 # Placed memory's diagnostics (vka_placediag.h; vka_mem.c "N placements" and "N give-backs" lines): asks by reason, ranges placed again after a give-back, waits for
 # give-backs. Built with run; android-placediag builds and runs it
 run: $(B)/t_android_placediag
