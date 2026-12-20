@@ -77,7 +77,7 @@ class Native(unittest.TestCase):
             return r.stdout
 
     def test_online(self):
-        self.assertIn('0 failed', self.build_run('t_coop_online', ['-DCOOP_INTERNET_PLAY'], 400))
+        self.assertIn('0 failed', self.build_run('t_coop_online', ['-DCOOP_INTERNET_PLAY', '-DCOOP_TEST_HOOKS'], 400))
 
     def test_local_room(self):
         self.assertIn('0 failed', self.build_run('t_peanuts_local', [], 120))

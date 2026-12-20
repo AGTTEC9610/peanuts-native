@@ -464,6 +464,9 @@ static void host_up(coop_node *n, conn *c) {
     if (c->relay) coop_logf(n, "mp: station link %d up through the relay (visitor %u), room code proven", (int)(c - n->hc), c->rly_id);
     else coop_logf(n, "mp: station link %d up from %s:%u%s", (int)(c - n->hc), a, c->peer_port, c->keyed ? ", room code proven" : "");
 }
+#ifdef COOP_TEST_HOOKS
+volatile int coop_test_bad_resumed;
+#endif
 // M_RESUME: the station of a node whose link went down is back on this new link c (its handshake done), with the resume token its ACCEPT gave
 static int resume_is(const conn *c, const uint8_t tok[CAUTH_RTOK], const uint8_t *proof) {   // proof (32 bytes) is this token's, proven on link c
     uint8_t want[32]; cauth_resume_proof(tok, c, want);
@@ -498,6 +501,14 @@ static void host_resume(coop_node *n, conn *c, const uint8_t *tok) {   // tok: t
         cmp_host_drop(n, x);
         return;
     }
+#ifdef COOP_TEST_HOOKS
+    if (coop_test_bad_resumed) {   // a stand-in's answer: the node and the NetworkInfo right, new tokens, but no proof of the old token; nothing here changes
+        uint8_t *f = n->scratch;
+        f[0] = (uint8_t)x->node; cplat_random(f + 1, 8 + CAUTH_RTOK); memcpy(f + 9 + CAUTH_RTOK, n->info, LDN_NETINFO); cplat_random(f + MP_RESUMED_BODY, 32);
+        cmp_send_frame(n, c, M_RESUMED, f, MP_RESUMED_LEN);
+        return;
+    }
+#endif
     // the node moves to c, with new keys (c's handshake), a new UDP token and a new resume token; nothing in the NetworkInfo changes
     c->node = x->node; c->lcv = x->lcv; c->platform = x->platform; memcpy(c->user, x->user, sizeof c->user); c->joined_at = x->joined_at;
     if (c->srtt8 < 0) c->srtt8 = x->srtt8;
@@ -894,7 +905,11 @@ static void station_frame(coop_node *n, peer *p, int type, const uint8_t *b, siz
             // down) is not taken for the host, and the station goes on trying until RESUME_MS
             uint8_t want[32]; cauth_resumed_proof(n->rtok, c, b, MP_RESUMED_BODY, want);
             int good = cct_eq(want, b + MP_RESUMED_BODY, 32); cwipe(want, sizeof want);
-            if (!good) { bad_input(n, c, "host", "a RESUMED without the proof of the resume token"); return; }
+            if (!good) {
+                n->bad_input++; c->closing = 2;
+                peer_say(n, p, 13, "mp: host %s %s", "sent a RESUMED without the proof of the resume token: not taken, still getting back in");
+                return;
+            }
         }
         uint8_t *info = n->scratch; char why[96];
         memcpy(info, b + 9 + CAUTH_RTOK, LDN_NETINFO);

@@ -579,6 +579,24 @@ int main(int argc, char **argv) {
     CHECK(has_prefix(want) && strstr(strstr(room, want), "\t0\n") , "the host's own line ends in lost 0");
     WAIT_FOR((R_(SR), link_lost(room) == 0), 2000);
     CHECK(xfer(SR, fr, H, fh, pay, 300) && xfer(H, fh, SR, fr, pay, 300), "datagrams again after the resume");
+    // a RESUMED without the proof of the resume token (what a stand-in with the code but not the token sends): not taken, the station goes on
+    // trying, and once the real answer comes it is back
+    {
+        uint64_t hres = st(H).resumes, sres = st(SR).resumes, bad = st(SR).bad_input;
+        pthread_mutex_lock(&log_mu); size_t log0 = logn; pthread_mutex_unlock(&log_mu);
+        coop_test_bad_resumed = 1;
+        pthread_mutex_lock(&R.mu); R.kill_pairs = 1; pthread_mutex_unlock(&R.mu);
+        WAIT_FOR(st(SR).bad_input > bad, 6000);
+        int lost_then = (R_(SR), link_lost(room)) > 0;
+        pthread_mutex_lock(&log_mu); int said = logs && strstr(logs + log0, "a RESUMED without the proof of the resume token") != NULL; pthread_mutex_unlock(&log_mu);
+        CHECK(st(H).resumes == hres && st(SR).bad_input > bad && st(SR).resumes == sres, "a RESUMED with a wrong proof: the station does not take it");
+        CHECK(said && lost_then, "it says so and is still getting back in (its link line lost)");
+        coop_test_bad_resumed = 0;
+        WAIT_FOR(st(SR).resumes > sres, 9000);
+        CHECK(st(SR).resumes == sres + 1 && coop_ldn_state(SR) == COOP_LS_STATION_CONNECTED && node_of(SR) == self, "the real answer: back on the same node");
+        WAIT_FOR((R_(SR), link_lost(room) == 0), 2000);
+        CHECK(xfer(SR, fr, H, fh, pay, 300), "datagrams again");
+    }
     // protocol 2 on the LAN resumes too; an older guest (no timed ping, so no resume) is dropped at once as before
     {
         uint64_t r0 = st(H).resumes;

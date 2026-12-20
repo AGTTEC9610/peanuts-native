@@ -198,6 +198,9 @@ void cauth_resume_proof(const uint8_t tok[CAUTH_RTOK], const conn *c, uint8_t ou
 // The host's answer to it: HMAC-SHA256 keyed with the same (old) resume token over a label, c's rbind and the RESUMED body (node, UDP token, the new
 // resume token, the NetworkInfo). Only the host that gave the token has it, so a stand-in with the room code cannot give a station a node back
 void cauth_resumed_proof(const uint8_t tok[CAUTH_RTOK], const conn *c, const uint8_t *body, size_t n, uint8_t out[32]);
+#ifdef COOP_TEST_HOOKS
+extern volatile int coop_test_bad_resumed;   // tests only (t_coop_online): the host's RESUMED goes out with a broken proof while it is set
+#endif
 void cauth_wipe(conn *c);
 int cauth_replay_ok(uint64_t *max, uint64_t *win, uint64_t seq);
 

@@ -1023,7 +1023,7 @@ peanuts-local: $(B)/t_peanuts_local
 	$(B)/t_peanuts_local
 # Peanuts Online: the module's internet play (protocol 4, the relay, the direct path, the resume) against an in-test relay on 127.0.0.1; about a minute
 $(B)/t_coop_online: t_coop_online.c ../../peanuts/peanuts_local.c ../../peanuts/peanuts_local.h ../hle_coop.h $(COOP_TEST_SRC) | $(B)
-	$(CLANG) -O1 -g -Wall -Wno-unused-function -D_GNU_SOURCE -DNX_COOP_VENDOR=1 -DCOOP_INTERNET_PLAY -I.. -I$(COOP_DIR) -o $@ t_coop_online.c $(COOP_TEST_SRC) -lpthread $(COOP_TEST_LIBS)
+	$(CLANG) -O1 -g -Wall -Wno-unused-function -D_GNU_SOURCE -DNX_COOP_VENDOR=1 -DCOOP_INTERNET_PLAY -DCOOP_TEST_HOOKS -I.. -I$(COOP_DIR) -o $@ t_coop_online.c $(COOP_TEST_SRC) -lpthread $(COOP_TEST_LIBS)
 .PHONY: coop-online
 coop-online: $(B)/t_coop_online
 	$(B)/t_coop_online
