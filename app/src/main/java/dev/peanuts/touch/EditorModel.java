@@ -104,6 +104,16 @@ public final class EditorModel {
         if (ControlsDoc.DPAD.equals(c.kind)) c.style = ControlsDoc.CROSS.equals(c.style) ? ControlsDoc.ROUND : ControlsDoc.CROSS;
     }
 
+    /** The D-pad's shape as a cross: its arm width and its reach across and up and down, each 0.5 to 1.5 in steps of 0.1, and whether its centre presses too; nothing
+     *  for another control */
+    public void setShape(int i, float arm, float wide, float tall, boolean centre) {
+        ControlsDoc.Control c = controls.get(i);
+        if (!ControlsDoc.DPAD.equals(c.kind)) return;
+        c.arm = shape(arm); c.wide = shape(wide); c.tall = shape(tall); c.centre = centre;
+    }
+
+    private static float shape(float v) { return Math.max(ControlsDoc.SHAPE_MIN, Math.min(ControlsDoc.SHAPE_MAX, Math.round(v * 10) / 10f)); }
+
     /** Control i's own colour (#RRGGBB), or null: as the others; anything that is not a colour changes nothing */
     public void setColor(int i, String color) {
         if (color == null || ControlsDoc.isColor(color)) controls.get(i).color = color;

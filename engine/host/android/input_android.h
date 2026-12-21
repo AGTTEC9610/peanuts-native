@@ -51,6 +51,9 @@ NXHOST_API void nxhost_touch_controls_state(uint64_t *pressed, int max, float st
 // The launcher's own layout (it draws the controls; the host still decides what each touch drives): n controls in the units above, at most NXT_MAX; n <= 0 or NULL brings
 // the default layout back. Touches held on the old layout are let go. Returns the number of controls now
 NXHOST_API int nxhost_touch_controls_set(const nxhost_touch_control *c, int n);
+// A cross D-pad's shape, after nxhost_touch_controls_set: control i reaches wide radii across and tall up and down (0.5 to 1.5), and with centre its middle presses the
+// direction a touch lies in (no dead spot). False when control i is not a D-pad. A host without this keeps every D-pad round, with the dead spot
+NXHOST_API bool nxhost_touch_dpad_shape(int i, float wide, float tall, bool centre);
 
 // ---- Motion ----
 // The phone's gyro and accelerometer through ASensorManager, at 100 Hz, as player 1's six-axis sensor, and phone shakes as DM_BTN_SHAKE. Start in onResume, stop in onPause.

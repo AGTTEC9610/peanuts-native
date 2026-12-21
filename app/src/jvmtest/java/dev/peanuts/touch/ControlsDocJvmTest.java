@@ -68,6 +68,16 @@ public final class ControlsDocJvmTest {
         check(ControlsDoc.ROUND.equals(ControlsDoc.read(doc("{\"id\": \"dpad\", \"x\": 0.2, \"y\": 0.7, \"style\": \"wavy\"}")).screens.get("20x9").get(0).style), "an unknown style is round");
         check(ControlsDoc.read(doc("{\"id\": \"a\", \"x\": 0.5, \"y\": 0.5, \"style\": \"cross\"}")).screens.get("20x9").get(0).style == null, "a button has no style");
         check(!dr.equals(crossDoc.screens.get("20x9").get(0)), "the style counts in equals (the same D-pad, round and cross)");
+        // a cross's shape: its arm width, its reach across and up and down, its centre; written only when changed, read back, copied, out of 50 to 150 % refused
+        ControlsDoc.Control asBefore = crossDoc.screens.get("20x9").get(0);
+        check(asBefore.arm == 1 && asBefore.wide == 1 && asBefore.tall == 1 && !asBefore.centre && !crossDoc.write().contains("\"wide\"") && !crossDoc.write().contains("centre"), "a cross as before unless shaped");
+        ControlsDoc shapedDoc = ControlsDoc.read(doc("{\"id\": \"dpad\", \"x\": 0.2, \"y\": 0.7, \"style\": \"cross\", \"arm\": 0.6, \"wide\": 1.4, \"tall\": 0.8, \"centre\": true}"));
+        ControlsDoc.Control shaped = shapedDoc.screens.get("20x9").get(0);
+        check(shaped.arm == 0.6f && shaped.wide == 1.4f && shaped.tall == 0.8f && shaped.centre, "the shape is read");
+        check(ControlsDoc.read(shapedDoc.write()).screens.get("20x9").get(0).equals(shaped) && shaped.copy().equals(shaped) && !shaped.equals(asBefore), "the shape is written, copied and counts in equals");
+        check(refused(doc("{\"id\": \"dpad\", \"x\": 0.2, \"y\": 0.7, \"wide\": 1.6}")).contains("50 to 150 %"), "a reach past 150 % is refused");
+        check(refused(doc("{\"id\": \"dpad\", \"x\": 0.2, \"y\": 0.7, \"centre\": \"yes\"}")).contains("centre"), "centre is true or false");
+        check(!ControlsDoc.read(doc("{\"id\": \"a\", \"x\": 0.5, \"y\": 0.5, \"wide\": 1.4}")).write().contains("wide"), "a button has no shape");
         // a control's own look: color and opacity, written only when set, read back; a bad one refused with the player's words
         ControlsDoc.Control own = ControlsDoc.read(doc("{\"id\": \"a\", \"x\": 0.5, \"y\": 0.5, \"color\": \"#2EB88A\", \"opacity\": 0.35}")).screens.get("20x9").get(0);
         check("#2EB88A".equals(own.color) && own.opacity == 0.35f, "its own color and opacity");

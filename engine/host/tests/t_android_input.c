@@ -136,6 +136,23 @@ static void t_touch(void) {
     CHECK(b == (DM_BTN_RIGHT | DM_BTN_DOWN), "D-pad down-right: %#llx", (unsigned long long)b);
     nxin_touch_event(&t, AM_MOVE, 1, D->x, D->y - D->r * 0.8f); nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry); CHECK(b == DM_BTN_UP, "slides to up: %#llx", (unsigned long long)b);
     nxin_touch_event(&t, AM_UP, 1, 0, 0);
+    // a cross D-pad's shape: its centre presses too, and its reach across and up and down follows its arms; only a D-pad has one, a new layout is round again
+    int ai = ctl(&t, DM_BTN_A), kept = 0;
+    CHECK(nxin_touch_dpad_shape(&t, ai, 1, 1, 1) == 0 && nxin_touch_dpad_shape(&t, -1, 1, 1, 1) == 0 && t.wide[ai] == 0, "a button takes no shape");
+    CHECK(nxin_touch_dpad_shape(&t, di, 9, 0.1f, 1) == 1 && t.wide[di] == 1.5f && t.tall[di] == 0.5f && t.centre[di] == 1, "the shape is clamped to 0.5-1.5: %.2f %.2f", t.wide[di], t.tall[di]);
+    nxin_touch_event(&t, AM_DOWN, 1, D->x + D->r * 0.15f / a, D->y); nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry);
+    CHECK(b == DM_BTN_RIGHT, "the centre presses: in the old dead spot, right: %#llx", (unsigned long long)b);
+    nxin_touch_event(&t, AM_MOVE, 1, D->x + D->r * 1.8f / a, D->y); nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry);
+    CHECK(b == DM_BTN_RIGHT, "a long arm across reaches 1.8 radii: %#llx", (unsigned long long)b);
+    nxin_touch_event(&t, AM_UP, 1, 0, 0);
+    CHECK(nxin_touch_event(&t, AM_DOWN, 1, D->x, D->y - D->r * 0.8f) != 1, "a short arm up and down: 0.8 radii up is off the D-pad");
+    nxin_touch_event(&t, AM_UP, 1, 0, 0);
+    nxin_touch_dpad_shape(&t, di, 1, 1, 0);
+    nxin_touch_event(&t, AM_DOWN, 1, D->x + D->r * 0.15f / a, D->y); nxin_touch_pad(&t, &b, &lx, &ly, &rx, &ry); CHECK(b == 0, "centre off: the dead spot again");
+    nxin_touch_event(&t, AM_UP, 1, 0, 0);
+    nxin_touch_dpad_shape(&t, di, 1.2f, 1.2f, 1);
+    nxin_touch_set_layout(&t, t.c, t.n, &kept);
+    CHECK(kept == t.n && t.wide[di] == 0 && t.centre[di] == 0, "a new layout: round");
     // a letterboxed picture: touches map into it, touches in the bars outside any control are dropped
     t.gx = 0.125f; t.gw = 0.75f;
     nxin_touch_event(&t, AM_DOWN, 2, 0.5f, 0.3f); n = nxin_touch_fingers(&t, f, 16);

@@ -289,6 +289,7 @@ static void log_said(void) {   // under g_mu
     for (int i = 0; i < t->n; i++) {   // centres in the view (0..1), radius in view heights
         const nxhost_touch_control *k = &t->c[i];
         LOG("input: on-screen control %d: %s %#llx at %.4f %.4f radius %.4f", i, k->kind == NXT_STICK ? "stick" : k->kind == NXT_DPAD ? "D-pad" : "button", (unsigned long long)k->buttons, k->x, k->y, k->r);
+        if (t->wide[i] > 0) LOG("input: on-screen control %d: reaches %.2f across, %.2f up and down, centre %s", i, t->wide[i], t->tall[i], t->centre[i] ? "presses" : "dead");
     }
 }
 static void log_hold(void) {   // under g_mu
@@ -348,6 +349,13 @@ int nxhost_touch_controls_set(const nxhost_touch_control *c, int n) {
     pthread_mutex_unlock(&g_mu);
     LOG("input: on-screen controls: %d, %s layout", kept, c && n > 0 ? "the launcher's" : "the default");
     return kept;
+}
+bool nxhost_touch_dpad_shape(int i, float wide, float tall, bool centre) {
+    pthread_mutex_lock(&g_mu); touch_once();
+    int ok = nxin_touch_dpad_shape(&g_touch, i, wide, tall, centre);
+    g_layout_said = 0;
+    pthread_mutex_unlock(&g_mu);
+    return ok != 0;
 }
 int nxhost_touch_controls(nxhost_touch_control *out, int max) {
     pthread_mutex_lock(&g_mu); touch_once();

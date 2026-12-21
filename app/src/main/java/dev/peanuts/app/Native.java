@@ -81,6 +81,10 @@ final class Native {
      *  to the view), r (in units of the view's height). The number the host kept; -1 when this host has no such entry point (no controls are drawn). */
     static native int touchControlsSet(float[] controls);
 
+    /** A cross D-pad's shape, after touchControlsSet: control i reaches wide radii across and tall up and down (0.5 to 1.5), and with centre its middle presses the
+     *  direction a touch lies in (no dead spot). False when the host has no such entry point or control i is not a D-pad (it stays round). */
+    static native boolean touchDpadShape(int i, float wide, float tall, boolean centre);
+
     /** What each control holds now (DM_BTN_* bits) and the sticks (lx, ly, rx, ry; -1..1, y up). */
     static native void touchControlsState(long[] pressed, float[] stick);
 

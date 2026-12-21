@@ -17,7 +17,7 @@ import dev.peanuts.ctl.Json;
  * exported file, the overall size and opacity) and one list of controls per screen shape. The shape key is TouchControls' (the view's size in steps of 40
  * units, "20x9"). Each control has its id, its kind, the Switch buttons it presses (buttons only), its centre as a fraction of the view, its size (0.5 to
  * 4.0 times its base radius), whether it is shown, for a stick which one and its mode, and for the D-pad its style (round, or cross: a "+"; written only
- * for a cross, and a style this version does not know is round), and its own look over the layout's when it has one: its colour ("color", #RRGGBB) and
+ * for a cross, and a style this version does not know is round; a cross's shape: "arm", "wide", "tall" and "centre", written only when changed), and its own look over the layout's when it has one: its colour ("color", #RRGGBB) and
  * opacity ("opacity", 0.1 to 1; written only when set). A newer version is refused. Fields this version does not know (a newer Peanuts' additions) are
  * kept where they were, on the document, its look, each screen and each control, and written back there, so they survive this version's editor and
  * Export (extra). A screen shape the layout lacks can take its nearest screen (nearest).
@@ -36,6 +36,8 @@ public final class ControlsDoc {
     public static final String[] MODES = {"fixed", "floating", "hidden", "swipe"};
     /** The D-pad's styles: a disc (the default) or a cross, a "+" of four arms */
     public static final String ROUND = "round", CROSS = "cross";
+    /** A cross's arm width and how far it reaches across and up and down, each a fraction of the default (0.72 of its radius wide, 1 radius long) */
+    public static final float SHAPE_MIN = 0.5f, SHAPE_MAX = 1.5f;
     /** Every control a layout has, in the order the host gets them (today's order, so ties in the host's hit test fall the same way) */
     public static final String[] IDS = {"zl", "l", "zr", "r", "minus", "plus", "stick_l", "dpad", "l3", "a", "b", "x", "y", "stick_r", "r3", "home", "capture"};
     /** The Switch buttons a control can press, at their bit (DM_BTN_*, engine/host/dm_input.h) */
@@ -45,11 +47,15 @@ public final class ControlsDoc {
 
     /** The fields this version knows on the document, its look, a screen and a control; any other is kept in extra */
     private static final Set<String> DOC_FIELDS = Set.of("format", "version", "name", "look", "screens"), LOOK_FIELDS = Set.of("preset", "base", "colors", "opacity", "size"),
-            SCREEN_FIELDS = Set.of("controls"), CONTROL_FIELDS = Set.of("id", "kind", "presses", "stick", "mode", "x", "y", "size", "shown", "style", "color", "opacity");
+            SCREEN_FIELDS = Set.of("controls"), CONTROL_FIELDS = Set.of("id", "kind", "presses", "stick", "mode", "x", "y", "size", "shown", "style", "arm", "wide", "tall", "centre", "color", "opacity");
 
     public static final class Control {
         public String id, kind, stick, mode;
         public String style;   // the D-pad only: ROUND or CROSS
+        /** The D-pad drawn as a cross only: its arm width, its reach across and up and down (SHAPE_MIN to SHAPE_MAX, 1 the default), and whether its centre presses
+         *  the direction a touch lies in (no dead spot in the middle) */
+        public float arm = 1, wide = 1, tall = 1;
+        public boolean centre;
         /** Its own look: its fill (#RRGGBB) over the layout look's, its opacity (0.1 to 1) over the overall one; null and NaN: as the others */
         public String color;
         public float opacity = Float.NaN;
@@ -62,7 +68,7 @@ public final class ControlsDoc {
         public Control copy() {
             Control c = new Control();
             c.id = id; c.kind = kind; c.stick = stick; c.mode = mode; c.style = style; c.presses = presses == null ? null : new ArrayList<>(presses);
-            c.x = x; c.y = y; c.size = size; c.shown = shown; c.color = color; c.opacity = opacity; c.extra.putAll(extra);
+            c.x = x; c.y = y; c.size = size; c.shown = shown; c.arm = arm; c.wide = wide; c.tall = tall; c.centre = centre; c.color = color; c.opacity = opacity; c.extra.putAll(extra);
             return c;
         }
 
@@ -82,7 +88,7 @@ public final class ControlsDoc {
             Control c = (Control) o;
             return id.equals(c.id) && kind.equals(c.kind) && java.util.Objects.equals(stick, c.stick) && java.util.Objects.equals(mode, c.mode)
                     && java.util.Objects.equals(style, c.style) && java.util.Objects.equals(presses, c.presses) && x == c.x && y == c.y && size == c.size
-                    && shown == c.shown && java.util.Objects.equals(color, c.color) && Float.compare(opacity, c.opacity) == 0 && extra.equals(c.extra);
+                    && shown == c.shown && arm == c.arm && wide == c.wide && tall == c.tall && centre == c.centre && java.util.Objects.equals(color, c.color) && Float.compare(opacity, c.opacity) == 0 && extra.equals(c.extra);
         }
 
         @Override public int hashCode() { return id.hashCode(); }
@@ -267,6 +273,16 @@ public final class ControlsDoc {
                 c.mode = (String) md;
             }
             if (DPAD.equals(kind) && CROSS.equals(m.get("style"))) c.style = CROSS;
+            if (DPAD.equals(kind)) {
+                String beyond = "D-pad " + id + " has a shape outside 50 to 150 %";
+                if (m.containsKey("arm")) c.arm = range(m.get("arm"), SHAPE_MIN, SHAPE_MAX, beyond);
+                if (m.containsKey("wide")) c.wide = range(m.get("wide"), SHAPE_MIN, SHAPE_MAX, beyond);
+                if (m.containsKey("tall")) c.tall = range(m.get("tall"), SHAPE_MIN, SHAPE_MAX, beyond);
+                if (m.containsKey("centre")) {
+                    if (!(m.get("centre") instanceof Boolean)) throw damaged("D-pad " + id + " has a centre that is neither on nor off");
+                    c.centre = (Boolean) m.get("centre");
+                }
+            }
             if (m.containsKey("color")) {
                 if (!(m.get("color") instanceof String) || !isColor((String) m.get("color"))) throw damaged("control " + id + " has a colour that is not a colour (" + m.get("color") + ")");
                 c.color = (String) m.get("color");
@@ -296,6 +312,12 @@ public final class ControlsDoc {
                 if (BUTTON.equals(c.kind)) o.put("presses", c.presses == null ? List.of() : new ArrayList<>(c.presses));
                 if (STICK.equals(c.kind)) { o.put("stick", c.stick); o.put("mode", c.mode); }
                 if (CROSS.equals(c.style)) o.put("style", CROSS);   // round, the default, is not written: a file without it reads the same in any version
+                if (DPAD.equals(c.kind)) {   // the shape as changed: a D-pad without it reads the same in any version
+                    if (c.arm != 1) o.put("arm", num(c.arm));
+                    if (c.wide != 1) o.put("wide", num(c.wide));
+                    if (c.tall != 1) o.put("tall", num(c.tall));
+                    if (c.centre) o.put("centre", true);
+                }
                 o.put("x", num(c.x));
                 o.put("y", num(c.y));
                 o.put("size", num(c.size));

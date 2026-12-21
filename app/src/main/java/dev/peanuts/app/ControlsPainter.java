@@ -140,9 +140,9 @@ final class ControlsPainter {
         return any;
     }
 
-    /** The D-pad: a disc with four bold arrows, or (cross) a "+" of four arms reaching r, an arrow in each; held: up, right, down, left as pressed now (a
-     *  diagonal lights two). A skin's pictures go before either */
-    void dpad(Canvas c, float x, float y, float r, boolean[] held, int rgb, boolean cross) {
+    /** The D-pad: a disc with four bold arrows, or (cross) a "+" of four arms reaching r (times wide across, tall up and down; arm times their width), an arrow in
+     *  each; held: up, right, down, left as pressed now (a diagonal lights two). A skin's pictures go before either */
+    void dpad(Canvas c, float x, float y, float r, boolean[] held, int rgb, boolean cross, float arm, float wide, float tall) {
         Bitmap pad = pic("dpad");
         if (pad == null && arrows(c, x, y, r, held)) return;
         if (pad != null) {   // a skin's D-pad, and over it each pressed direction's picture (or the white dot)
@@ -158,7 +158,7 @@ final class ControlsPainter {
             }
             return;
         }
-        if (cross) { cross(c, x, y, r, held, rgb); return; }
+        if (cross) { cross(c, x, y, r, held, rgb, arm, wide, tall); return; }
         base(rgb, false);
         c.drawCircle(x, y, r, fill);
         c.drawCircle(x, y, r, edge);
@@ -181,22 +181,24 @@ final class ControlsPainter {
 
     private final Path arm = new Path();
 
-    /** The cross D-pad: two rounded bars 0.72r wide and 2r long as one shape, its fill and edge as a button's; a pressed arm white with a dark arrow */
-    private void cross(Canvas c, float x, float y, float r, boolean[] held, int rgb) {
-        float a = r * 0.36f, k = r * 0.14f;
+    /** The cross D-pad: two rounded bars 0.72r times aw (its arm width; at most 1.2 times the shorter reach, so every arm stands out) wide, 2r times tall (up and down) and 2r times wide (across) long, as one shape, its fill and edge as a
+     *  button's; a pressed arm white with a dark arrow */
+    private void cross(Canvas c, float x, float y, float r, boolean[] held, int rgb, float aw, float wide, float tall) {
+        float rx = r * wide, ry = r * tall, a = Math.min(r * 0.36f * aw, 0.6f * Math.min(rx, ry)), k = Math.min(r * 0.14f, a * 0.8f);   // every arm stands out of the middle
         path.reset(); arm.reset();
-        rect.set(x - a, y - r, x + a, y + r); path.addRoundRect(rect, k, k, Path.Direction.CW);
-        rect.set(x - r, y - a, x + r, y + a); arm.addRoundRect(rect, k, k, Path.Direction.CW);
+        rect.set(x - a, y - ry, x + a, y + ry); path.addRoundRect(rect, k, k, Path.Direction.CW);
+        rect.set(x - rx, y - a, x + rx, y + a); arm.addRoundRect(rect, k, k, Path.Direction.CW);
         path.op(arm, Path.Op.UNION);
         base(rgb, false);
         c.drawPath(path, fill);
         c.drawPath(path, edge);
         fill.setShadowLayer(0, 0, 0, 0);
-        float s = r * 0.15f, m = r * 0.64f;
+        float s = Math.min(r * 0.15f, a * 0.6f);   // a thin arm keeps its arrow inside
         bar.setStrokeWidth(Math.max(2.6f, r * 0.09f));
         for (int d = 0; d < 4; d++) {
+            float reach = d % 2 == 0 ? ry : rx, m = Math.max(reach * 0.64f, a + s);   // up and down, or across; the arrow past the middle
             if (held[d]) {   // the arm from past the middle to its end, white
-                float[] p = rot(-a, -r, d), q = rot(a, -a * 0.9f, d);
+                float[] p = rot(-a, -reach, d), q = rot(a, -a * 0.9f, d);
                 rect.set(x + Math.min(p[0], q[0]), y + Math.min(p[1], q[1]), x + Math.max(p[0], q[0]), y + Math.max(p[1], q[1]));
                 fill.setColor(argb(0.93f * clear(), 0xFFFFFF));
                 c.drawRoundRect(rect, k, k, fill);

@@ -50,6 +50,7 @@ void nxhost_prewarm_skip(void);
 #pragma weak nxhost_touch_layout
 #pragma weak nxhost_touch_controls_enable
 #pragma weak nxhost_touch_controls_set
+#pragma weak nxhost_touch_dpad_shape
 #pragma weak nxhost_touch_controls_state
 #pragma weak nxhost_motion_start
 #pragma weak nxhost_motion_stop
@@ -504,6 +505,10 @@ JNIEXPORT jint JNICALL Java_dev_peanuts_app_Native_touchControlsSet(JNIEnv *env,
     if (n > 0) (*env)->GetFloatArrayRegion(env, a, 0, n * 6, f);
     for (int i = 0; i < n; i++) { const jfloat *o = f + 6 * i; t[i].kind = (int)o[0]; t[i].buttons = (uint64_t)o[1]; t[i].stick = (int)o[2]; t[i].x = o[3]; t[i].y = o[4]; t[i].r = o[5]; }
     return nxhost_touch_controls_set(n > 0 ? t : NULL, n);
+}
+// A cross D-pad's shape (input_android.h); false when the host has no such entry point or control i is not a D-pad: it stays round
+JNIEXPORT jboolean JNICALL Java_dev_peanuts_app_Native_touchDpadShape(JNIEnv *env, jclass cls, jint i, jfloat wide, jfloat tall, jboolean centre) {
+    (void)env; (void)cls; return nxhost_touch_dpad_shape && nxhost_touch_dpad_shape(i, wide, tall, centre) ? JNI_TRUE : JNI_FALSE;
 }
 // What each control holds now (pressed[i]) and the sticks' deflection (lx, ly, rx, ry; -1..1, y up), for drawing and the haptic tick
 JNIEXPORT void JNICALL Java_dev_peanuts_app_Native_touchControlsState(JNIEnv *env, jclass cls, jlongArray pressed, jfloatArray stick) {

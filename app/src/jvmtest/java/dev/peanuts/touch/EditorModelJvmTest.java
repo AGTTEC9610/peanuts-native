@@ -124,6 +124,15 @@ public final class EditorModelJvmTest {
         check(ControlsDoc.ROUND.equals(sm.get(sd).style), "Reset: round again");
         sm.nextStyle(sa); sm.nextStyle(sl);
         check(sm.get(sa).style == null && sm.get(sl).style == null, "a button and a stick have no style");
+        // a cross's Shape: arm width and reach in steps of 10 %, 50 to 150 %, and its centre; Cancel and Reset put them back; a button has none
+        sm.setShape(sd, 0.64f, 2f, 0.1f, true);
+        check(sm.get(sd).arm == 0.6f && sm.get(sd).wide == 1.5f && sm.get(sd).tall == 0.5f && sm.get(sd).centre, "the shape in steps, clamped: " + sm.get(sd).arm + " " + sm.get(sd).wide);
+        sm.openBar(sd); sm.setShape(sd, 1, 1, 1, false); sm.cancelBar();
+        check(sm.get(sd).wide == 1.5f && sm.get(sd).centre, "Cancel puts the shape back");
+        sm.reset(sd, true);
+        check(sm.get(sd).arm == 1 && sm.get(sd).wide == 1 && sm.get(sd).tall == 1 && !sm.get(sd).centre, "Reset: the default shape");
+        sm.setShape(sa, 0.5f, 0.5f, 0.5f, true);
+        check(sm.get(sa).wide == 1 && !sm.get(sa).centre, "a button has no shape");
         // a control's own look (its bar's Look): a colour or none, an opacity 10 to 100 % in steps of 5 or none; Cancel and Reset put them back
         sm.setColor(sa, "#2EB88A"); sm.setOpacity(sa, 0.33f);
         check("#2EB88A".equals(sm.get(sa).color) && sm.get(sa).opacity == 0.35f, "its own color, its opacity in steps of 5 %: " + sm.get(sa).opacity);

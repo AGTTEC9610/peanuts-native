@@ -90,6 +90,8 @@ final class TouchControls extends View {
     private final int[] kind = new int[ALL], stick = new int[ALL], shape = new int[ALL], src = new int[ALL];
     private final long[] buttons = new long[ALL];
     private final float[] cx = new float[ALL], cy = new float[ALL], r = new float[ALL];
+    private final float[] padArm = new float[ALL], padWide = new float[ALL], padTall = new float[ALL];   // a cross D-pad's shape (1: as round, and every other control)
+    private final boolean[] padCentre = new boolean[ALL];   // a cross D-pad's centre presses too
     private final String[] label = new String[ALL];
     private final boolean[] held = new boolean[ALL];   // Home and Capture pressed now (the host knows nothing of them)
     private final java.util.HashMap<Integer, Integer> ownPtr = new java.util.HashMap<>();   // a finger on Home or Capture: the control
@@ -149,8 +151,8 @@ final class TouchControls extends View {
     /** Run when the preview (no game, no editor) is tapped: Settings' page opens the full-screen editor */
     Runnable onTap;
     private final RectF bar = new RectF(), slider = new RectF();   // the control bar of the control tapped (editor.selected)
-    private final RectF[] barBtn = new RectF[8];
-    private static final String[] BAR = {"−", "+", "Hide", "Reset", "Cancel", "OK", "Mode", "Look"};   // Mode: a stick's, named by the mode it has; the D-pad's style
+    private final RectF[] barBtn = new RectF[9];
+    private static final String[] BAR = {"−", "+", "Hide", "Reset", "Cancel", "OK", "Mode", "Look", "Shape"};   // Mode: a stick's, named by the mode it has; the D-pad's style. Shape: a cross's
     private final DashPathEffect dash = new DashPathEffect(new float[] {6 * getResources().getDisplayMetrics().density, 4 * getResources().getDisplayMetrics().density}, 0);
 
     private final long[] pressed = new long[ALL], prev = new long[ALL];
@@ -388,7 +390,7 @@ final class TouchControls extends View {
     private boolean onControls(float x, float y) {
         int face = 0;
         for (int i = 0; i < n; i++) {
-            float dx = x - cx[i], dy = y - cy[i], d = (float) Math.sqrt(dx * dx + dy * dy) / r[i];
+            float dx = (x - cx[i]) / padWide[i], dy = (y - cy[i]) / padTall[i], d = (float) Math.sqrt(dx * dx + dy * dy) / r[i];   // a cross D-pad by its reach
             if (d <= (kind[i] == STICK ? 1.4f : kind[i] == DPAD ? 1.3f : 1f)) return true;
             if (kind[i] == BUTTON && (buttons[i] & 0xF) != 0 && d <= 1.5f && ++face >= 2) return true;   // A B X Y: bits 0 to 3
         }
@@ -412,6 +414,7 @@ final class TouchControls extends View {
     private int add(int k, long b, int s, int sh, float x, float y, float rad, String lb) {
         if (n >= ALL) return -1;
         kind[n] = k; buttons[n] = b; stick[n] = s; shape[n] = sh; cx[n] = x; cy[n] = y; r[n] = rad; label[n] = lb;
+        padArm[n] = padWide[n] = padTall[n] = 1; padCentre[n] = false;
         return n++;
     }
 
@@ -474,6 +477,7 @@ final class TouchControls extends View {
                 int sh = c.id.equals("zl") || c.id.equals("l") || c.id.equals("zr") || c.id.equals("r") ? SHAPE_SHOULDER : SHAPE_ROUND;
                 int j = add(k, c.bits(), c.id.equals("stick_r") ? 1 : 0, sh, at[0][i], at[1][i], at[2][i], ControlsDoc.label(c));
                 if (j >= 0) src[j] = i;
+                if (j >= 0 && k == DPAD && ControlsDoc.CROSS.equals(c.style)) { padArm[j] = c.arm; padWide[j] = c.wide; padTall[j] = c.tall; padCentre[j] = c.centre; }
             }
             if (pass == 0) nHost = n;
         }
@@ -487,6 +491,8 @@ final class TouchControls extends View {
         }
         if (tried != null) tried.set(w, h, f);
         int kept = input ? Native.touchControlsSet(f) : host ? -1 : nHost;   // without a host everything is drawn
+        if (input && kept == nHost) for (int i = 0; i < nHost; i++)   // a cross D-pad's shape; an older host keeps it round
+            if (kind[i] == DPAD && (padWide[i] != 1 || padTall[i] != 1 || padCentre[i])) Native.touchDpadShape(i, padWide[i], padTall[i], padCentre[i]);
         Arrays.fill(floatId, -1);   // a new layout: the host let go of every pointer
         boolean was = available;
         available = kept == nHost;
@@ -1027,6 +1033,7 @@ final class TouchControls extends View {
                 else pressesDialog(name(editor.get(s)), editor.get(s).presses, got -> { if (editor.barOpen()) { editor.setPresses(s, got); relayout(); saveEdits(); } });
                 break;
             case 7: lookDialog(s); break;
+            case 8: shapeDialog(s); break;
             default: editor.okBar();
         }
         relayout(); saveEdits();
@@ -1053,12 +1060,55 @@ final class TouchControls extends View {
                 .setPositiveButton("Done", null)
                 .setOnDismissListener(d -> { if (editor != null && editor.barOpen()) saveEdits(); invalidate(); })
                 .show();
+        keepClear(sheet, c);
+    }
+
+    /** The game and the control stay clear while a slider of a sheet moves: no blur or dim behind, the sheet at the edge away from the control */
+    private static void keepClear(android.app.AlertDialog sheet, ControlsDoc.Control c) {
         android.view.Window w = sheet.getWindow();
-        if (w != null) {   // the game and the control stay clear while the slider moves: no blur or dim behind, the sheet at the edge away from the control
+        if (w == null) return;
+        android.view.WindowManager.LayoutParams lp = w.getAttributes();
+        lp.setBlurBehindRadius(0);
+        lp.flags &= ~android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND;
+        lp.gravity = (c.y > 0.5f ? android.view.Gravity.TOP : android.view.Gravity.BOTTOM) | android.view.Gravity.CENTER_HORIZONTAL;
+        w.setAttributes(lp);
+    }
+
+    /** The Shape sheet's sliders: 50 to 150 % of the default in steps of 10 */
+    private static final String[] SHAPE_NAMES = {"50 %", "60 %", "70 %", "80 %", "90 %", "100 %", "110 %", "120 %", "130 %", "140 %", "150 %"};
+
+    /**
+     * The bar's Shape for a cross D-pad: its arms' width, how far they reach across and up and down (each a slider, drawn and felt at once), and whether its
+     * middle presses too: no dead spot there, each direction reaches the centre like a slice of a pizza. Kept in the layout being edited; Cancel puts them back
+     */
+    private void shapeDialog(int s) {
+        if (!(getContext() instanceof Activity)) return;
+        ControlsDoc.Control c = editor.get(s);
+        float[] v = {c.arm, c.wide, c.tall};
+        boolean[] mid = {c.centre};
+        Runnable apply = () -> { if (editor.barOpen()) { editor.setShape(s, v[0], v[1], v[2], mid[0]); relayout(); } };
+        dev.peanuts.ui.Sheet.Body body = new dev.peanuts.ui.Sheet.Body(getContext());
+        String[] rows = {"Arm width", "Across", "Up and down"};
+        for (int k = 0; k < rows.length; k++) {
+            int at = k;
+            body.row(dev.peanuts.ui.Sheet.slider(getContext(), rows[k], SHAPE_NAMES, Math.round((v[k] - ControlsDoc.SHAPE_MIN) * 10), "50 %", "150 %",
+                    i -> { v[at] = ControlsDoc.SHAPE_MIN + i / 10f; apply.run(); }));
+        }
+        android.widget.CheckBox centre = new android.widget.CheckBox(getContext());
+        centre.setText("The middle presses too (no dead spot: each direction reaches the centre)");
+        centre.setChecked(c.centre);
+        centre.setOnCheckedChangeListener((b, on) -> { mid[0] = on; apply.run(); });
+        body.row(centre);
+        android.app.AlertDialog sheet = new dev.peanuts.ui.Sheet(getContext()).setTitle(name(c) + ": shape").setView(body)
+                .setPositiveButton("Done", null)
+                .setOnDismissListener(d -> { if (editor != null && editor.barOpen()) saveEdits(); invalidate(); })
+                .show();
+        keepClear(sheet, c);
+        android.view.Window w = sheet.getWindow();
+        if (getWidth() > getHeight() && w != null) {   // landscape: beside the D-pad, not above or below it (the sheet is taller than that room), so its shape shows while a slider moves
             android.view.WindowManager.LayoutParams lp = w.getAttributes();
-            lp.setBlurBehindRadius(0);
-            lp.flags &= ~android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND;
-            lp.gravity = (c.y > 0.5f ? android.view.Gravity.TOP : android.view.Gravity.BOTTOM) | android.view.Gravity.CENTER_HORIZONTAL;
+            lp.gravity = (c.x < 0.5f ? android.view.Gravity.END : android.view.Gravity.START) | android.view.Gravity.CENTER_VERTICAL;
+            lp.width = Math.round(getWidth() * 0.5f);
             w.setAttributes(lp);
         }
     }
@@ -1386,7 +1436,7 @@ final class TouchControls extends View {
             }
             else if (kind[i] == DPAD) {
                 for (int k = 0; k < 4; k++) dir[k] = (pressed[i] & dirs[k]) != 0;
-                painter.dpad(c, cx[i], cy[i], r[i], dir, rgb, ControlsDoc.CROSS.equals(list.get(src[i]).style));
+                painter.dpad(c, cx[i], cy[i], r[i], dir, rgb, ControlsDoc.CROSS.equals(list.get(src[i]).style), padArm[i], padWide[i], padTall[i]);
             } else if (kind[i] == HOME || kind[i] == CAPTURE) painter.icon(c, cx[i], cy[i], r[i], kind[i] == HOME, held[i], rgb);
             else painter.button(c, list.get(src[i]).id, cx[i], cy[i], r[i], label[i], shape[i] == SHAPE_SHOULDER, pressed[i] != 0, rgb);
         }
@@ -1407,14 +1457,16 @@ final class TouchControls extends View {
             for (float gy = g; gy < h; gy += g) c.drawLine(0, gy, w, gy, line);
             line.setStrokeWidth(sw);
         }
-        // The control held or tapped: a yellow ring, and dashed the area a touch reaches it in (the host's: a stick 1.4 times its radius, the D-pad 1.3)
+        // The control held or tapped: a yellow ring, and dashed the area a touch reaches it in (the host's: a stick 1.4 times its radius, the D-pad 1.3 of its reach)
         int s = trying ? -1 : dragI >= 0 ? dragI : editor.selected();
         for (int j = 0; j < n; j++) {
             if (src[j] != s) continue;
             float grab = kind[j] == STICK ? 1.4f : kind[j] == DPAD ? 1.3f : 1f;
             line.setColor(Color.rgb(255, 210, 60));
-            line.setStrokeWidth(3 * dp); c.drawCircle(cx[j], cy[j], r[j] + 6 * dp, line);
-            line.setStrokeWidth(1.5f * dp); line.setPathEffect(dash); c.drawCircle(cx[j], cy[j], r[j] * grab, line);
+            line.setStrokeWidth(3 * dp);
+            rect.set(cx[j] - r[j] * padWide[j] - 6 * dp, cy[j] - r[j] * padTall[j] - 6 * dp, cx[j] + r[j] * padWide[j] + 6 * dp, cy[j] + r[j] * padTall[j] + 6 * dp); c.drawOval(rect, line);
+            line.setStrokeWidth(1.5f * dp); line.setPathEffect(dash);
+            rect.set(cx[j] - r[j] * grab * padWide[j], cy[j] - r[j] * grab * padTall[j], cx[j] + r[j] * grab * padWide[j], cy[j] + r[j] * grab * padTall[j]); c.drawOval(rect, line);
             line.setPathEffect(null); line.setStrokeWidth(sw);
         }
         float hintY;
@@ -1464,7 +1516,7 @@ final class TouchControls extends View {
     }
 
     /**
-     * The control bar of the control tapped: its name, Size (−, the slider from 0.5× to 4.0×, +), then (a stick) its Mode or (the D-pad) Round / Cross, Look, Hide, Reset, Cancel and OK. At the top of the view, or at its
+     * The control bar of the control tapped: its name, Size (−, the slider from 0.5× to 4.0×, +), then (a stick) its Mode or (the D-pad) Round / Cross and for a cross its Shape, Look, Hide, Reset, Cancel and OK. At the top of the view, or at its
      * bottom when the control sits in the top half. Returns where the hint line goes
      */
     private float drawBar(Canvas c, float u) {
@@ -1492,7 +1544,9 @@ final class TouchControls extends View {
         fill.setColor(Color.rgb(255, 210, 60)); rect.set(slider.left, slider.top, tx0, slider.bottom); c.drawRoundRect(rect, 3 * u, 3 * u, fill);
         c.drawCircle(tx0, slider.centerY(), 10 * u, fill);
         boolean st = ControlsDoc.STICK.equals(ctl.kind), bt = ControlsDoc.BUTTON.equals(ctl.kind), dp = ControlsDoc.DPAD.equals(ctl.kind);   // a stick's bar has
-        int[] row = st || bt || dp ? new int[] {6, 7, 2, 3, 4, 5} : new int[] {7, 2, 3, 4, 5};   // its Mode first (a tap: the next), a button's Presses, the D-pad's style
+        boolean cross = dp && ControlsDoc.CROSS.equals(ctl.style);
+        int[] row = cross ? new int[] {6, 8, 7, 2, 3, 4, 5} : st || bt || dp ? new int[] {6, 7, 2, 3, 4, 5} : new int[] {7, 2, 3, 4, 5};   // its Mode first (a tap: the next), a button's Presses, the D-pad's style (a cross: its Shape)
+        if (!cross) barBtn[8].setEmpty();
         float y2 = y1 + rowH + pad, bwn = (bw - 2 * pad - (row.length - 1) * gap) / row.length;
         if (!st && !bt && !dp) barBtn[6].setEmpty();
         for (int k = 0; k < row.length; k++) {
