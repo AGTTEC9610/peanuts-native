@@ -142,6 +142,8 @@ Settings, **Screens**, **Picture position**. Where a game's picture sits on a sc
 ## Players and controllers
 Each connected gamepad is a player of its own. The quick menu's **Controllers > Player 1** (shown while a gamepad is connected) picks which one is player 1, or **Automatic**; the choice is kept for every game. <!-- in-game menus -->
 
+**A wired controller Android does not recognise.** Some controllers in their Xbox mode on a cable (GameSir's, for one) are not a gamepad to Android on every phone. In a game Peanuts reads such a controller itself, its rumble too: Android first asks whether Peanuts may use it; tick **Always open Peanuts Native** and it is not asked again (plugging it in during a game then pauses the game for a moment). The launcher's screens and the **Controllers** page do not see it yet. Over Bluetooth, pick the controller's DS4 (PlayStation) mode if it has one: Android drives that mode with rumble, which its Android mode lacks.
+
 ## Rumble
 - **What it does:** the game's vibration, on the controller or on the phone when there is no controller. Per game; Settings has the default.
 - **When to toggle:** off if it is too much or drains the battery faster for you (battery effect not measured yet).
