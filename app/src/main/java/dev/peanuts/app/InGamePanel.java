@@ -68,6 +68,7 @@ public final class InGamePanel {
     static void attach(Activity a, FrameLayout root, SidePanel panel) {
         reset();
         panelOf = panel;
+        dev.peanuts.ingame.Pop.keys = device -> keys(a, device);
         float scale = PanelLook.textScale(Prefs.panelText(a));
         int size = Prefs.panelSize(a);
         int w = menuWidth(a, a.getResources().getDisplayMetrics().widthPixels);
@@ -414,13 +415,7 @@ public final class InGamePanel {
     }
 
     /** A controller is attached (a real device that is a gamepad: the AYN Thor's own always is) */
-    private static boolean padAttached() {
-        for (int id : InputDevice.getDeviceIds()) {
-            InputDevice d = InputDevice.getDevice(id);
-            if (d != null && !d.isVirtual() && d.supportsSource(InputDevice.SOURCE_GAMEPAD)) return true;
-        }
-        return false;
-    }
+    private static boolean padAttached() { return dev.peanuts.ingame.Pop.padAttached(); }
 
     private static void openGame(Activity a, boolean pad) {
         SidePanel p = panel(a);
@@ -658,6 +653,7 @@ public final class InGamePanel {
     /** SidePanel.open: the sheet slides in (OPEN_MS, decelerating), the scrim fades in */
     static void slideIn(SidePanel p, View sheet) {
         dev.peanuts.ui.MenuFeel.open(sheet);
+        if (rails.get(p) != null) rails.get(p).opened();
         View scrim = p.getChildAt(0);
         sheet.animate().cancel();
         if (p == bottomPanel) {   // up from the bottom edge, decelerating; the live stats behind it dim, and the game on the top screen a little
@@ -702,72 +698,27 @@ public final class InGamePanel {
         }
     }
 
-    /**
-     * SidePanel.look, after a tab is built: what the two menus moved. General (the menu's own settings) keeps the panel's size and text size and Pause when the
-     * game comes back; Pause, Stop and Back to the game are the game menu's. Controls' Button mapping is the game menu's too. A tab switched to fades in
-     */
+    /** SidePanel.look, after a tab is built: the panel's look for a tab built the old way (Mods, Peanuts, Players), and a tab switched to comes up card by card */
     static void laid(SidePanel p, LinearLayout box, int tab) {
-        String name = tab >= 0 && tab < SidePanel.TAB_NAMES.length ? SidePanel.TAB_NAMES[tab] : "";
         if (p == bottomPanel) bottomSheet(p, p.getChildAt(1));
-        if ("General".equals(name)) {
-            for (int i = box.getChildCount() - 1; i >= 0; i--) {
-                View v = box.getChildAt(i);
-                if (!(v instanceof TextView)) continue;
-                String s = String.valueOf(((TextView) v).getText());
-                if (s.equals("Pause the game") || s.equals("Stop the game") || s.equals("Back to the game") || s.startsWith("The game runs on behind this panel")) box.removeViewAt(i);
-                else if (s.equalsIgnoreCase("Panel")) ((TextView) v).setText("Menu");
-                else if (s.startsWith("Pause when the game comes back") && i > 0) box.addView(head(p, "This game"), i);
-            }
-            feelSwitches(p, box);
-            layoutSetting(p, box);
-        } else if ("Controls".equals(name)) {
-            View map = box.findViewById(5300);   // SidePanel.ID_MAP: Button mapping, now the game menu's
-            if (map != null && map.getParent() == box) {
-                int i = box.indexOfChild(map);
-                box.removeViewAt(i);
-                View before = i > 0 ? box.getChildAt(i - 1) : null;   // "Next start" with nothing under it
-                if (before instanceof TextView && "Next start".contentEquals(((TextView) before).getText()) && i - 1 == box.getChildCount() - 1) box.removeViewAt(i - 1);
-            }
+        View map = box.findViewById(5300);   // SidePanel.ID_MAP: Button mapping is the game menu's
+        if (map != null && map.getParent() == box) {
+            int i = box.indexOfChild(map);
+            box.removeViewAt(i);
+            View before = i > 0 ? box.getChildAt(i - 1) : null;   // "Next start" with nothing under it
+            if (before instanceof TextView && "Next start".contentEquals(((TextView) before).getText()) && i - 1 == box.getChildCount() - 1) box.removeViewAt(i - 1);
         }
         dev.peanuts.ui.PanelPolish.apply(box);
-        if (shownTab >= 0 && shownTab != tab && p.isOpen()) {   // a tab switched to: its rows come up 8 dp and fade in
+        if (shownTab >= 0 && shownTab != tab && p.isOpen()) {
             dev.peanuts.ui.MenuFeel.tab(box);
-            box.setAlpha(0f);
-            box.setTranslationY(Look.dp(p.getContext(), 8));
-            box.animate().alpha(1f).translationY(0f).setStartDelay(Look.TAB_OUT_MS).setDuration(Look.TAB_IN_MS).setInterpolator(Look.OUT).withLayer().start();
+            dev.peanuts.ingame.Cards.enter(box);
+            help(p, "");
         }
         shownTab = tab;
     }
 
-    /** The menu's feel in its own settings, at the end of its Menu section: Vibrate on each step (on), Menu sounds (off) (dev.peanuts.ui.MenuFeel); Menu sounds is the app's Sounds switch (dev.peanuts.ui.Sounds) */
-    private static void feelSwitches(SidePanel p, LinearLayout box) {
-        android.content.Context c = p.getContext();
-        int at = box.getChildCount();
-        for (int i = 0; i < box.getChildCount(); i++) {
-            View v = box.getChildAt(i);
-            if (v instanceof TextView && !(v instanceof android.widget.CompoundButton) && "This game".contentEquals(((TextView) v).getText())) { at = i; break; }
-        }
-        android.widget.CheckBox vib = new android.widget.CheckBox(c), snd = new android.widget.CheckBox(c);
-        vib.setText("Vibrate on each step");
-        vib.setChecked(dev.peanuts.ui.MenuFeel.haptics(c));
-        vib.setOnCheckedChangeListener((b, on) -> { dev.peanuts.ui.MenuFeel.haptics(c, on); if (on) dev.peanuts.ui.MenuFeel.select(b); });
-        snd.setText("Menu sounds");
-        snd.setChecked(dev.peanuts.ui.MenuFeel.sounds(c));
-        snd.setOnCheckedChangeListener((b, on) -> { dev.peanuts.ui.MenuFeel.sounds(c, on); if (on) dev.peanuts.ui.MenuFeel.select(b); });
-        box.addView(vib, at);
-        box.addView(snd, at + 1);
-        ModsPanel.style(c, vib);
-        ModsPanel.style(c, snd);
-    }
-
-    private static TextView head(SidePanel p, String s) {
-        TextView h = new TextView(p.getContext());
-        h.setText(s);
-        h.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        h.setTextSize(15);
-        h.setPadding(0, Math.round(18 * p.getResources().getDisplayMetrics().density), 0, 0);
-        return h;
-    }
+    /** The menu's foot: what the row with the focus does, beside the controller's buttons */
+    static void help(SidePanel p, String line) { Rail r = rails.get(p); if (r != null) r.help(line); }
 
     // ---- One menu instead of two (Menu settings › Layout; two menus by default): at the right over the game, or on the bottom screen of a dual-screen
     // device such as the AYN Thor. Each is a second quick menu (upstream's SidePanel, the same rows) whose rail starts with Game, the game menu's rows ----
@@ -972,37 +923,19 @@ public final class InGamePanel {
         }
     }
 
-    /** General (the menu's own settings): Layout, two menus, one menu at the right, or (a device with a second screen) one menu on the bottom screen */
-    private static void layoutSetting(SidePanel p, LinearLayout box) {
+    /** The menu's own settings: Opens as, two menus, one menu at the right, or (a device with a second screen) one menu on the bottom screen; done after a pick */
+    static void layoutRow(SidePanel p, dev.peanuts.ingame.Cards k, int id, Runnable done) {
         Activity a = (Activity) p.getContext();
-        box.addView(head(p, "Layout"));
         boolean second = dev.peanuts.companion.Companion.hasSecondDisplay(a);
         String[] names = {"Two menus", "One menu at the right", "Bottom screen"};   // the launcher's question's names (LayoutChoice); the line under them says more
         String[] notes = {
                 "Home or Back opens the game menu at the left, held the quick menu at the right.",
                 "Home or Back opens one menu at the right with Game first; held, on the tab shown last.",
                 "Home or Back opens one menu on the bottom screen, and the game stays in full view on top."};
-        android.widget.RadioGroup g = new android.widget.RadioGroup(a);
-        int[] ids = new int[names.length];
-        for (int i = 0; i < names.length; i++) {
-            if (i == dev.peanuts.PeanutsPrefs.LAYOUT_BOTTOM && !second) continue;
-            android.widget.RadioButton b = new android.widget.RadioButton(a);
-            ids[i] = View.generateViewId();
-            b.setId(ids[i]);
-            b.setText(names[i]);
-            g.addView(b);
-        }
-        int now = dev.peanuts.PeanutsPrefs.menuLayout(a);
+        int n = second ? 3 : 2, now = dev.peanuts.PeanutsPrefs.menuLayout(a);
         if (now == dev.peanuts.PeanutsPrefs.LAYOUT_BOTTOM && !second) now = dev.peanuts.PeanutsPrefs.LAYOUT_RIGHT;
-        g.check(ids[now]);
-        box.addView(g);
-        TextView n = new TextView(a);
-        n.setText(notes[now]);
-        n.setTextSize(12);
-        n.setTextColor(android.graphics.Color.LTGRAY);
-        box.addView(n);
-        g.setOnCheckedChangeListener((group, id) -> {
-            for (int i = 0; i < ids.length; i++) if (ids[i] == id && id != 0) { dev.peanuts.PeanutsPrefs.menuLayout(a, i); n.setText(notes[i]); layoutChanged(); }
-        });
+        int at = now;
+        k.open(id, "window", "Opens as", "Where the menu opens.", names[at], () -> dev.peanuts.ingame.Pop.choose(a, "window", "Menu opens as",
+                java.util.Arrays.copyOf(names, n), java.util.Arrays.copyOf(notes, n), at, i -> { dev.peanuts.PeanutsPrefs.menuLayout(a, i); layoutChanged(); done.run(); }));
     }
 }

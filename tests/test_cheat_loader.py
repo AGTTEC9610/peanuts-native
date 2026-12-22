@@ -83,7 +83,7 @@ class Sources(unittest.TestCase):
             self.assertIn(call, panel, f'SidePanel: the hook {call}')
         self.assertRegex(panel, r'static String\[\] TAB_NAMES = ')
         self.assertRegex(panel, r'static int TAB_PERF = 0, TAB_DISPLAY = 1, TAB_CONTROLS = 2, TAB_GENERAL = 3;')
-        self.assertRegex(panel, r'if \(!ModsPanel\.shows\(\)\) cheatRows\(\);', "General keeps upstream's cheat switches only without the Mods tab")
+        self.assertRegex(panel, r'if \(!ModsPanel\.shows\(\)\) cheatRows\(k\);', "General keeps upstream's cheat switches only without the Mods tab")
         mp = (LAUNCHER / 'ModsPanel.java').read_text(encoding='utf-8')
         self.assertRegex(mp, r'if \(shows\) names\.add\(CHEATS\);\s+if \(mods\) names\.add\(MODS\);\s+'
                              r'(?:if \(dev\.peanuts\.amiibo\.AmiiboTab\.wanted\(a, titleId\)\) names\.add\(dev\.peanuts\.amiibo\.AmiiboTab\.NAME\);[^\n]*\s+)?'

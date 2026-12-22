@@ -15,7 +15,8 @@ LAUNCHER = APP / 'main/java/dev/peanuts/app'
 INGAME = APP / 'main/java/dev/peanuts/ingame'
 RES = APP / 'main/res'
 UI_FILES = [LAUNCHER / 'InGamePanel.java', INGAME / 'GameMenu.java', INGAME / 'Rail.java', INGAME / 'Look.java', INGAME / 'GameRows.java', INGAME / 'BottomMenu.java', INGAME / 'BottomScreen.java', APP / 'main/java/dev/peanuts/ui/MenuFeel.java',
-            APP / 'main/java/dev/peanuts/ui/LayoutChoice.java', APP / 'main/java/dev/peanuts/ui/QuickButton.java', INGAME / 'PlayersTab.java', INGAME / 'PlayersList.java']
+            APP / 'main/java/dev/peanuts/ui/LayoutChoice.java', APP / 'main/java/dev/peanuts/ui/QuickButton.java', INGAME / 'PlayersTab.java', INGAME / 'PlayersList.java',
+            *(INGAME / f'{n}.java' for n in ('Bars', 'Cards', 'Pop', 'Row'))]
 
 
 def marked(src, call):
@@ -140,8 +141,11 @@ class Feel(unittest.TestCase):
         self.assertIn('public static boolean sounds(Context c) { return Sounds.on(c); }', f, "Menu sounds is the app's Sounds switch (test_ui_sounds: off by default)")
         self.assertIn('Haptics.buzz(v, Haptics.Word.TICK)', f, "the launcher's haptics: its gaps and the system's setting")
         b = (LAUNCHER / 'InGamePanel.java').read_text(encoding='utf-8')
-        for line in ('"Vibrate on each step"', '"Menu sounds"', 'MenuFeel.move(now)', 'MenuFeel.open(sheet)', 'MenuFeel.tab(box)'):
+        for line in ('MenuFeel.move(now)', 'MenuFeel.open(sheet)', 'MenuFeel.tab(box)'):
             self.assertIn(line, b)
+        side = (LAUNCHER / 'SidePanel.java').read_text(encoding='utf-8')
+        for line in ('"Vibrate on each step"', '"Menu sounds"', '"Reduced motion"'):
+            self.assertIn(line, side)
         gm = (INGAME / 'GameMenu.java').read_text(encoding='utf-8')
         for line in ('MenuFeel.move(this)', 'MenuFeel.select(this)', 'MenuFeel.open(this)', 'MenuFeel.back(this)'):
             self.assertIn(line, gm)
@@ -165,6 +169,48 @@ class Feel(unittest.TestCase):
         panel = (LAUNCHER / 'InGamePanel.java').read_text(encoding='utf-8')
         self.assertIn('PanelPolish.chosen(old, now)', panel, 'the quick menu asks it at each step of the focus')
         self.assertIn('chosen.post(() -> { if (p.isOpen() && now.isFocused()) chosen.requestFocus(); });', panel, "after the change: the panel's frame follows the focus")
+
+class Rows(unittest.TestCase):
+    """The quick menu's own tabs as cards of rows (dev.peanuts.ingame.Cards, Row, Bars) and the dialogs they open (Pop)"""
+
+    def test_the_controller_works_a_row(self):
+        side = (LAUNCHER / 'SidePanel.java').read_text(encoding='utf-8')
+        self.assertIn('((dev.peanuts.ingame.Row) f).step(dir == PadPanel.LEFT ? -1 : 1)) return;', side, 'left and right change a value')
+        row = (INGAME / 'Row.java').read_text(encoding='utf-8')
+        self.assertIn('if (!isEnabled() || kind == SWITCH) return false;', row, 'left on a switch goes to the tabs, it does not turn the switch off')
+        for f in ('Toggle', 'Seg', 'Notch'):
+            self.assertIn(f'static final class {f} extends View', (INGAME / 'Bars.java').read_text(encoding='utf-8'))
+        self.assertIn('onInitializeAccessibilityNodeInfo', row, 'a screen reader hears a switch, a slider or a button')
+
+    def test_nothing_moves_under_reduced_motion(self):
+        self.assertIn('ValueAnimator.areAnimatorsEnabled() && !dev.peanuts.PeanutsPrefs.motionReduced(c)', (INGAME / 'Bars.java').read_text(encoding='utf-8'))
+        for f in ('Bars.java', 'Row.java', 'Cards.java', 'Pop.java'):
+            self.assertIn('moves(', (INGAME / f).read_text(encoding='utf-8'), f)
+        prefs = (APP / 'main/java/dev/peanuts/PeanutsPrefs.java').read_text(encoding='utf-8')
+        self.assertIn('game.getLong("motion_reduced_at", 0) >= launcher.getLong("motion_reduced_at", 0)', prefs, "the menu's switch and Settings': the newer choice counts")
+
+    def test_the_dialogs(self):
+        pop = (INGAME / 'Pop.java').read_text(encoding='utf-8')
+        self.assertIn('int[] cb = keys.apply(e.getDeviceId());', pop, "the pressing controller's own A and B")
+        self.assertIn('Theme_Peanuts_Dialog_Game', pop, 'a window of its own: in the middle of the screen, not in the panel')
+        self.assertIn('first.requestFocusFromTouch()', pop, 'the focus starts on what is chosen')
+        self.assertIn('bars.hide(WindowInsets.Type.systemBars())', pop, "the system's bars stay away")
+
+    def test_the_foot_names_the_buttons(self):
+        self.assertIn('foot.addView(hints = Pop.hints(c), l);', (INGAME / 'Rail.java').read_text(encoding='utf-8'))
+        self.assertIn('InGamePanel.help(this, row ? ((dev.peanuts.ingame.Row) now).help() : "");', (LAUNCHER / 'SidePanel.java').read_text(encoding='utf-8'))
+
+    @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')
+    def test_jvm(self):
+        for name in ('Notches',):
+            with self.subTest(name), tempfile.TemporaryDirectory() as d:
+                srcs = [INGAME / f'{name}.java', APP / f'jvmtest/java/dev/peanuts/ingame/{name}JvmTest.java']
+                r = subprocess.run(['javac', '-Xlint:all', '-Werror', '-encoding', 'UTF-8', '-d', d, *map(str, srcs)], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                r = subprocess.run(['java', '-cp', d, f'dev.peanuts.ingame.{name}JvmTest'], capture_output=True, text=True, timeout=60)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(r.stdout.strip(), 'ok')
+
 
 class Bottom(unittest.TestCase):
     def test_the_bottom_screens_menu(self):
@@ -240,7 +286,7 @@ class Bottom(unittest.TestCase):
         self.assertIn('String[] names = {"Two menus", "One menu at the right", "Bottom screen"};', b, "Layout's choices have the question's names")
         rows = (INGAME / 'GameRows.java').read_text(encoding='utf-8')
         self.assertIn('c.getDrawable(dev.peanuts.app.R.drawable.ic_chevron)', rows, "Game's rows that open a page show the launcher's chevron")
-        self.assertIn('if (i == dev.peanuts.PeanutsPrefs.LAYOUT_BOTTOM && !second) continue;', b, 'the bottom screen only with a second display')
+        self.assertIn('int n = second ? 3 : 2,', b, 'the bottom screen only with a second display')
 
 
 class ReviewFixes(unittest.TestCase):
@@ -285,7 +331,7 @@ class ReviewFixes(unittest.TestCase):
     def test_the_left_edge_reads_the_layout_only_when_it_may_have_changed(self):
         self.assertIn('registerDisplayListener(displays, UI)', self.panel)
         self.assertNotIn('rightMode(a)) vis', self.panel.replace('cachedRightMode(a)) vis', ''), 'the global layout listener uses the cached layout')
-        self.assertIn('layoutChanged();', self.body('private static void layoutSetting('), 'a layout picked in the menu')
+        self.assertIn('layoutChanged();', self.body('static void layoutRow('), 'a layout picked in the menu')
 
     def test_the_menu_width_follows_the_screen(self):
         self.assertIn('made.width(menuWidth(a, r - l))', self.panel)
