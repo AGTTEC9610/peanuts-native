@@ -294,6 +294,11 @@ public final class PeanutsPrefs {
     public static String pictureFor(Context c) { return of(c).getString("picture_for", null); }
     public static void pictureFor(Context c, String titleId) { of(c).edit().putString("picture_for", titleId).apply(); }
 
+    /** Settings › Graphics › Learn shaders while playing, for every game without a choice of its own (dev.peanuts.shaders.ShaderWatch.on). On by default.
+     *  commit: the game's process reads it at its start */
+    public static boolean learnShaders(Context c) { return of(c).getBoolean("learn_shaders", true); }
+    public static void learnShaders(Context c, boolean on) { of(c).edit().putBoolean("learn_shaders", on).commit(); }
+
     public static boolean motionReduced(Context c) { return of(c).getBoolean("motion_reduced", false); }
     /** Settings › App › Look › Theme › Glass (dev.peanuts.ui.ThemeParts): the panels of every theme with a background as clear glass. Off by default */
     public static boolean glassPanels(Context c) { return of(c).getBoolean("glass_panels", false); }

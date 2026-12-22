@@ -82,7 +82,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('public static native boolean shaderWatchLearn(boolean on);', b)
         self.assertIn('Java_dev_peanuts_Bridge_shaderWatch(JNIEnv *env, jclass cls, jintArray out)', j)
         self.assertIn('Java_dev_peanuts_Bridge_shaderWatchLearn(JNIEnv *env, jclass cls, jboolean on)', j)
-        self.assertIn('void vka_pso_watch(int out[4]) __attribute__((weak));', j)
+        self.assertIn('void vka_pso_watch(int out[5]) __attribute__((weak));', j)
         self.assertIn('void vka_pso_watch_learn(int on) __attribute__((weak));', j)
         self.assertIn('${ROOT}/engine/peanuts/peanuts_shaderwatch.c', read(CMAKE))
 
@@ -121,6 +121,15 @@ class OffMeansOff(unittest.TestCase):
         self.assertIn('nt <= 0 && !getenv("DM_VK_PREWARM")', start)
         self.assertIn('(!enabled || atoi(enabled) > 0)', body(self.s, 'void vka_pso_prepare_launch(void)'))
 
+    def test_a_new_driver_starts_from_the_last_ones_file(self):
+        load = body(self.s, 'static void sw_load_now(void)')
+        self.assertIn('if (!d && sw_other(', load)   # only when this driver has none of its own
+        self.assertIn('!strcmp(p, g_sw_path)', body(self.s, 'static int sw_other('))
+
+    def test_old_pipelines_leave_the_game_its_memory(self):
+        main = body(self.s, 'static void *pw_main(')
+        self.assertIn('if (g_sw_only && mem_mb && g_sw_mark && g_sw_mark[i] > 1)', main)
+
     def test_no_cost_on_the_frame_path(self):
         # the lookups test one field of an entry they hold already; the record's hash is made by the prewarm thread, never by a draw
         g = body(self.s, 'static gval *gfx_obtain(const gkey_full *fk')
@@ -155,7 +164,7 @@ class OffMeansOff(unittest.TestCase):
     def test_bounded(self):
         h = read(HOT)
         self.assertIn('#define PN_SW_MAX 4096', h)
-        self.assertIn('#define PN_SW_AGE_MAX 8', h)
+        self.assertIn('#define PN_SW_AGE_MAX 24', h)
         self.assertIn('if (cap > PN_SW_MAX) cap = PN_SW_MAX;', body(self.s, 'static void sw_save(void)'))
         self.assertIn('if (h.n > PN_SW_MAX) return', h)
         tf = read(SWTF)
@@ -203,7 +212,7 @@ class OffMeansOff(unittest.TestCase):
         last = first + block.count('\n')
         uses = [l for n, l in enumerate(self.s.splitlines()) if not (first <= n <= last or l.lstrip().startswith('//'))
                 and re.search(r'\bsw_(on|load|save|path|order|step|used|run_add|wait_hot|tf_\w+)\(|g_sw_wait|g_sw_hot|g_sw_dirty|g_sw_tf|t_sw_h', l)]
-        self.assertEqual(len(uses), 44, 'a use of the sw_ functions added or gone outside their block; change the count with the hook')
+        self.assertEqual(len(uses), 45, 'a use of the sw_ functions added or gone outside their block; change the count with the hook')
 
 
 class Voice(unittest.TestCase):

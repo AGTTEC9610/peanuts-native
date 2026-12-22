@@ -125,7 +125,7 @@ public final class PeanutsTab extends LinearLayout {
         live.add(() -> guardLine.setText(guardText(h)));
 
         // Smoother next start (experimental)
-        addView(head(a, "Smoother next start", "Experimental"));
+        addView(head(a, "Smoother next start", null));
         CheckBox learn = new CheckBox(a);
         learn.setText("Learn shaders while playing");
         learn.setChecked(ShaderWatch.on(a, tid));
@@ -359,7 +359,7 @@ public final class PeanutsTab extends LinearLayout {
         String st = "This session: " + s.stutters + (s.stutters == 1 ? " stutter" : " stutters");
         if (!ShaderWatch.available(c, tid)) return st + ". Not available for this game yet.";
         if (!ShaderWatch.on(c, tid)) return st + ". On: the shaders this game uses are made before its next start, so it stutters less.";
-        return st + (s.learned >= 0 ? ", " + s.learned + " shaders learned" : "") + "." + (s.ready > 0 ? " " + s.ready + " are ready for the next start." : "");
+        return st + (s.ahead > 0 ? ", " + s.ahead + " shaders ready before it" : "") + (s.learned >= 0 ? ", " + s.learned + " new ones learned" : "") + "." + (s.ready > 0 ? " " + s.ready + " are ready for the next start." : "");
     }
 
     // ---- Small views in the panel's conventions (PanelPolish styles them) ----
