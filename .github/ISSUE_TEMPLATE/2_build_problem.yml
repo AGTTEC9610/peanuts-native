@@ -81,6 +81,7 @@ body:
       label: "Game and version"
       description: "Every game with every update this app version plays: pick the one you built (another update means Build anyway), as its card shows it. Not listed? Pick one of the last two lines and write it below."
       options:
+        - "Not chosen yet: pick your game"
         - "13 Sentinels: Aegis Rim 1.10 (01003FC01670C000)"
         - "Advance Wars 1+2: Re-Boot Camp 1.0.0 (0100300012F2A000)"
         - "AI: THE SOMNIUM FILES - nirvanA Initiative 1.0.2 (0100713016CCC000)"

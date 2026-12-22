@@ -18,6 +18,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 FORMS = ROOT / '.github/ISSUE_TEMPLATE'
 REPO = 'https://github.com/igawa6/peanuts-native'
+NO_GAME = 'Not chosen yet: pick your game'   # GitHub preselects the first option of a required list
 OTHER_VERSION = 'One of these games, but another update or the base game (say which below)'
 ANOTHER_GAME = 'Another game the app supports (say which below; not for requests)'
 KITS_REPO = 'https://github.com/davdxpx/peanuts-kits'
@@ -153,7 +154,7 @@ def game_fields(which):
     """The game and its version as one pick (a form cannot make one list depend on another), and a line for one that is not listed"""
     name, title, shown, number = example_game()
     return [
-        pick('game', 'Game and version', game_versions() + [OTHER_VERSION, ANOTHER_GAME],
+        pick('game', 'Game and version', [NO_GAME] + game_versions() + [OTHER_VERSION, ANOTHER_GAME],
              f'Every game with every update this app version plays: pick {which}, as its card shows it. Not listed? Pick one of the last '
              'two lines and write it below.'),
         line('game_other', 'Game and version, if not in the list', 'The name, the title ID (16 characters, on the game\'s sheet) and the '
