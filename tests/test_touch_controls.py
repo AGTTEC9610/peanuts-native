@@ -209,7 +209,7 @@ class Wiring(unittest.TestCase):
         # the picture's place is no part of this view: Arrange screens moves it, from the in-game Picture rows and Settings › Screens, and a layout's Reset leaves it
         self.assertNotIn('"Left", "Centre", "Right"', t)
         self.assertEqual(t.count('savePicture();'), 2)   # Arrange screens' Done, the Picture rows' Top / Centre / Bottom
-        self.assertIn('dev.peanuts.companion.ArrangeScreens.open((Activity) getContext());', t)
+        self.assertIn('dev.peanuts.companion.ArrangeScreens.open(act)', (VIEW.parent / 'SidePanel.java').read_text(encoding='utf-8'))
         self.assertNotIn('savePicture()', t.split('private void resetLayout()')[1].split('\n    }')[0])
         self.assertIn('TouchEditor.arrange(this)', (VIEW.parent / 'MainActivity.java').read_text(encoding='utf-8'))
         self.assertIn('else if (k == T_COLORS) colorsDialog();', t)

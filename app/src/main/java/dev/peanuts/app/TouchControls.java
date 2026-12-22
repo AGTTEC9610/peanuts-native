@@ -1089,31 +1089,6 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
         invalidate();
     }
 
-    /** The picture's position on this screen (the in-game panel's Picture rows): Top / Centre / Bottom of the free space, or anywhere in it (Arrange screens) */
-    void positionRows(Context ctx, LinearLayout box) {
-        TextView t = new TextView(ctx);
-        t.setText("Position (this screen)");
-        android.widget.RadioGroup rg = new android.widget.RadioGroup(ctx);
-        rg.setOrientation(LinearLayout.HORIZONTAL);
-        String[] names = {"Top", "Centre", "Bottom"};
-        float[] at = {0, 0.5f, 1};
-        for (int i = 0; i < 3; i++) {
-            android.widget.RadioButton b = new android.widget.RadioButton(ctx);
-            b.setText(names[i]); b.setId(4100 + i);   // fixed: the panel is built again on each open and each look change (generateViewId would climb into the other rows' ids)
-            rg.addView(b);
-            if (Math.abs(placeY - at[i]) < 0.01f) b.setChecked(true);
-            float y = at[i];
-            b.setOnCheckedChangeListener((v, on) -> { if (on) setPicturePosition(y); });
-        }
-        android.widget.Button move = new android.widget.Button(ctx);
-        move.setText("Arrange screens");
-        move.setOnClickListener(v -> {
-            if (onEditStart != null) onEditStart.run();   // closes the panel
-            dev.peanuts.companion.ArrangeScreens.open((Activity) getContext());
-        });
-        box.addView(t); box.addView(rg); box.addView(move);
-    }
-
     // ---- The editor's touches ----
     private boolean editTouch(MotionEvent e) {
         if (trying) {   // Try: the controls play as in a game; of the editor only the top bar's buttons work

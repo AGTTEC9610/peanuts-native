@@ -156,7 +156,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         stats = new Overlay(this);
         panel = new SidePanel(this, new SidePanel.Rows() {
             @Override public void controls(LinearLayout box) { controls.controlRows(GameActivity.this, box); }
-            @Override public void position(LinearLayout box) { controls.positionRows(GameActivity.this, box); }
+            @Override public TouchControls touch() { return controls; }
         });
         root.addView(panel, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         controls.openSettings = panel::open;
@@ -1286,6 +1286,9 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         runStretch = stretch; runPictureSize = sz;
         controls.setPicture(stretch, sz);
     }
+
+    /** The game's picture as it shows now, small, for the in-game menu's dialogs (dev.peanuts.ingame.Pop.picture); null when it cannot be read */
+    void look(int side, java.util.function.Consumer<android.graphics.Bitmap> to) { GameCapture.look(gameSurface, controls.pictureRect(), side, to); }
 
     /**
      * The in-game panel's Rumble: kept for this game (the same setting as Game settings › Rumble) and applied at once. Off mutes the listener (the host's listener is

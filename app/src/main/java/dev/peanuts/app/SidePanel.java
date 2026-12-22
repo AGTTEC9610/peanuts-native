@@ -64,12 +64,12 @@ final class SidePanel extends FrameLayout {
     /** The rows GameActivity adds from its on-screen controls (TouchControls) */
     interface Rows {
         void controls(LinearLayout box);   // TouchControls.controlRows
-        void position(LinearLayout box);   // TouchControls.positionRows: the picture's position on this screen
+        TouchControls touch();
     }
 
     // The ids of the rows a rebuild gives the focus back to (restyle)
     private static final int ID_SIZE = 5000, ID_TEXT = 5100, ID_FIT = 5200, ID_MAP = 5300, ID_ONE = 5400, ID_RES = 5500, ID_RES_PRESET = 5590, ID_CONSOLE = 5600 /* the two buttons of Console mode */, ID_OPT_GROUP = 6000 /* option groups, 16 ids each, 16 groups at most (6000-6255; 5700 is #715's ID_WORDS) */, ID_OPT = 6300 /* the non-live options' boxes, by place (6300-6399), so a rebuild keeps the controller on the one it changed */,
-            ID_LAYOUT = 5002, ID_RATE = 5010, ID_OWN = 5011, ID_UP = 5015, ID_SHARP = 5016, ID_DRS = 5017, ID_FG = 5018, ID_FG_TARGET = 5019;
+            ID_LAYOUT = 5002, ID_RATE = 5010, ID_OWN = 5011, ID_UP = 5015, ID_SHARP = 5016, ID_DRS = 5017, ID_FG = 5018, ID_FG_TARGET = 5019, ID_OVERLAY = 5020, ID_LINES = 5021, ID_LOOK = 5022, ID_PICTURE = 5024, ID_PLACE = 5025, ID_CRT = 5026;
 
     SidePanel(Activity a, Rows rows) {
         super(a);
@@ -696,77 +696,83 @@ final class SidePanel extends FrameLayout {
         }
     }
 
+    // ---- Display: the overlay, the picture on the screen and its filter
 
-    // ---- Display
-
-    /** Display: the picture (Fit / Stretch, size, position) and the overlay's items */
     private void display() {
-        picture();
+        String g = game();
+        dev.peanuts.ingame.Cards k = cards();
+        k.section("Overlay");
+        String[] help = {"No numbers over the game.", "The frame rate and its graph.", "Adds heat, power and battery.", "Everything, with GPU, CPU and memory.", "Pick each line yourself."};
+        int level = dev.peanuts.overlay.HudSettings.level(act);
+        dev.peanuts.ingame.Row[] row = new dev.peanuts.ingame.Row[3];
+        java.util.function.IntConsumer under = i -> {   // the rows under the slider come and go in place: it may still be under a finger
+            row[1].setVisibility(i == dev.peanuts.overlay.HudSettings.CUSTOM ? VISIBLE : GONE);
+            row[2].setVisibility(i > 0 ? VISIBLE : GONE);
+        };
+        row[0] = k.notches(ID_OVERLAY, "overlay", "Performance overlay", help[level], dev.peanuts.overlay.HudSettings.LEVELS, level, i -> dev.peanuts.overlay.HudSettings.LEVELS[i], i -> {
+            dev.peanuts.overlay.HudSettings.level(act, i);
+            row[0].help(help[i]);
+            row[1].value(overlayLines());
+            under.accept(i);
+        });
+        row[1] = k.open(ID_LINES, "list", "Lines", "Choose what the overlay shows.", overlayLines(), () -> dev.peanuts.ingame.OverlayLook.lines(act, () -> row[1].value(overlayLines())));
+        row[2] = k.open(ID_LOOK, "corner", "Style and position", "How the overlay looks and where it sits.", overlayStyle(), () -> dev.peanuts.ingame.OverlayLook.open(act, () -> { row[2].value(overlayStyle()); row[1].value(overlayLines()); }));
+        under.accept(level);
 
-        head("CRT filter");   // CrtFilter, live
-        CrtFilter.rows(act, box, game());
+        picture(k);
 
-        head("Overlay");
-        Overlay.rows(act, box, null);
-        dev.peanuts.overlay.HudSettings.rows(act, box);   // overlay style and preset
+        k.section("Filter");
+        int crt = CrtFilter.mode(act, g);
+        k.open(ID_CRT, "crt", "Screen filter", "Makes the picture look like an old screen.", CrtFilter.label(crt), () -> {
+            String[] names = new String[CrtFilter.MODES.length];
+            for (int i = 0; i < names.length; i++) names[i] = CrtFilter.label(i);
+            dev.peanuts.ingame.FilterPick.open(act, names, CrtFilter.mode(act, g), i -> CrtFilter.mode(act, g, i), () -> restyle(ID_CRT));
+        });
+        if (crt != CrtFilter.OFF && dev.peanuts.companion.CompanionCrt.supported())   // the bottom screen's companion page, live (dev.peanuts.companion.CompanionPage follows it)
+            k.toggle(0, "companion", "Also on the bottom screen", "The companion gets the same filter.", CrtFilter.bottom(act), on -> CrtFilter.bottom(act, on));
     }
 
-    /** Picture: Fit / Stretch and the size (GameActivity.picture: live through DM_CTL, kept for this game), then the position on this screen (TouchControls) */
-    private void picture() {
-        head("Picture");
+    private String overlayStyle() { return dev.peanuts.overlay.HudSettings.STYLE_NAMES[dev.peanuts.overlay.HudSettings.style(act)]; }
+    private String overlayLines() { return dev.peanuts.overlay.HudSettings.count(act); }
+
+    /** Picture: Fit / Stretch / Fill and the size (GameActivity.picture: live through DM_CTL, kept for this game), then the position on this screen (TouchControls) */
+    private void picture(dev.peanuts.ingame.Cards k) {
         GameActivity ga = act instanceof GameActivity ? (GameActivity) act : null;
+        String g = game();
         boolean live = ga != null && ga.live();
-        boolean st = live ? ga.runStretch() : Prefs.stretch(act, game());   // what the game shows now (an env.txt line may have set it), else what the next start uses
-        int sz = live ? ga.runPictureSize() : Prefs.pictureSize(act, game());
-        RadioGroup fit = new RadioGroup(act);
-        fit.setOrientation(RadioGroup.HORIZONTAL);
-        String noFill = GameSettings.noFill(act, game());   // null for a game that can fill, else the line that says why Fill is not offered
-        boolean canFill = noFill == null;   // Display > Fill for a game whose view follows the screen's shape (GameSettings.fillable)
-        boolean fillRun = ga != null && ga.runFill();   // whether this run started with Fill
-        String[] names = canFill ? new String[] {"Fit", "Stretch", "Fill"} : new String[] {"Fit", "Stretch"};   // Fill
-        for (int i = 0; i < names.length; i++) { RadioButton b = new RadioButton(act); b.setId(ID_FIT + i); b.setText(names[i]); fit.addView(b); }
-        fit.check(ID_FIT + (canFill && GameSettings.filling(act, game()) ? 2 : st ? 1 : 0));   // Fill
-        box.addView(fit);
-        TextView sl = new TextView(act);
-        SeekBar ss = new SeekBar(act);
-        ss.setMax(PictureFit.steps());
-        ss.setProgress(PictureFit.stepOfSize(sz));
-        ss.setKeyProgressIncrement(1);   // the D-pad's left / right: 5 % a press
-        Runnable label = () -> sl.setText("Size " + PictureFit.sizeOfStep(ss.getProgress()) + " %" + (ss.getProgress() == PictureFit.steps() ? " (full)" : ""));
-        label.run();
-        Runnable send = () -> { if (ga != null) ga.picture(fit.getCheckedRadioButtonId() == ID_FIT + 1, PictureFit.sizeOfStep(ss.getProgress())); };
+        boolean st = live ? ga.runStretch() : Prefs.stretch(act, g);   // what the game shows now (an env.txt line may have set it), else what the next start uses
+        int sz = live ? ga.runPictureSize() : Prefs.pictureSize(act, g);
+        String noFill = GameSettings.noFill(act, g);   // null for a game that can fill, else the line that says why Fill is not offered
+        boolean canFill = noFill == null, fillRun = ga != null && ga.runFill();   // whether this run started with Fill
+        k.section("Picture");
+        dev.peanuts.ingame.Row[] shape = new dev.peanuts.ingame.Row[1], size = new dev.peanuts.ingame.Row[1];
+        Runnable send = () -> { if (ga != null) ga.picture(shape[0].at() == 1, PictureFit.sizeOfStep(size[0].at())); };
         // Fill is kept at once and applies at the next start (the game's own shape number is set before its code is sealed: aspect_plan.h);
         // Fit and Stretch after Fill clear it. One line says when this run and the stored choice differ
-        TextView fillNow = new TextView(act);
-        Runnable fillNote = () -> {
-            boolean want = canFill && GameSettings.filling(act, game());
-            fillNow.setVisibility(canFill && want != fillRun ? VISIBLE : GONE);
-            fillNow.setText(want ? "Restart the game to apply Fill." : "Restart the game to leave Fill.");
+        Runnable say = () -> {
+            boolean want = canFill && GameSettings.filling(act, g);
+            shape[0].sub(want != fillRun && canFill ? want ? "Restart the game to apply Fill." : "Restart the game to leave Fill." : live ? null : "From the next start");
         };
-        fit.setOnCheckedChangeListener((g, id) -> {
+        String line = "Fit keeps the game's shape, Stretch fills the screen" + (canFill ? ", Fill draws the game for this screen." + (Profile.of(g).aspectUntested ? " Untested on this game." : "") : ". " + noFill);
+        shape[0] = k.choice(ID_FIT, "aspect", "Shape", line, canFill ? new String[] {"Fit", "Stretch", "Fill"} : new String[] {"Fit", "Stretch"}, canFill && GameSettings.filling(act, g) ? 2 : st ? 1 : 0, i -> {
             if (canFill) {
-                if (id == ID_FIT + 2) Prefs.aspect(act, game(), ScreenShape.CHOICE);
-                else if (GameSettings.filling(act, game())) Prefs.aspect(act, game(), null);
-                fillNote.run();
+                if (i == 2) Prefs.aspect(act, g, ScreenShape.CHOICE);
+                else if (GameSettings.filling(act, g)) Prefs.aspect(act, g, null);
+                say.run();
             }
             send.run();
         });
-
-        ss.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar b, int v, boolean user) { label.run(); send.run(); }
-            @Override public void onStartTrackingTouch(SeekBar b) {}
-            @Override public void onStopTrackingTouch(SeekBar b) {}
-        });
-        if (canFill) { box.addView(fillNow); fillNote.run(); }   // Fill's restart line, under the three choices
-        else note(noFill);   // where Fill is not offered, one line under Fit and Stretch says so (#362)
-        box.addView(sl);
-        box.addView(ss);
-        if (canFill) note("Fill makes the game draw for this screen's shape, so nothing is stretched and there are no bars: from the next start."
-                + (Profile.of(game()).aspectUntested ? " Untested on this game: it may look wrong or not start; pick Fit to go back." : ""));
-        note(dev.peanuts.smooth.DevView.panel(act, live ? "Fit keeps the game's shape, Stretch fills the screen; below 100 % the picture is smaller, with black around it. Applies now, kept for this game."
-                : "Applies at the next start (this run takes no live changes: DM_CTL is off)."));   // Developer view off: player words (DevView.panel)
-        rows.position(box);
+        say.run();
+        size[0] = k.slider(ID_PICTURE, "resize", "Size", "Smaller leaves room for the on-screen controls.", PictureFit.steps(), PictureFit.stepOfSize(sz), i -> PictureFit.sizeOfStep(i) + " %", i -> send.run());
+        TouchControls t = rows.touch();
+        float y = t.picturePosition();
+        k.choice(ID_PLACE, "place", "Position", "Where the picture sits in the free space of this screen.", new String[] {"Top", "Centre", "Bottom"}, Math.abs(y * 2 - Math.round(y * 2)) < 0.02f ? Math.round(y * 2) : -1, i -> t.setPicturePosition(i / 2f));   // -1: moved somewhere else (Arrange screens)
+        k.open(0, "picture", "Arrange screens", "Move the picture and the companion where you want them.", "", () -> {
+            if (t.onEditStart != null) t.onEditStart.run();   // closes the panel
+            dev.peanuts.companion.ArrangeScreens.open(act);
+        }).setEnabled(dev.peanuts.companion.CompanionBeside.notArrangeable(act) == null);
     }
+
 
     // ---- Controls
 

@@ -69,6 +69,7 @@ public final class InGamePanel {
         reset();
         panelOf = panel;
         dev.peanuts.ingame.Pop.keys = device -> keys(a, device);
+        dev.peanuts.ingame.Pop.picture = to -> { if (a instanceof GameActivity) ((GameActivity) a).look(640, to); };
         float scale = PanelLook.textScale(Prefs.panelText(a));
         int size = Prefs.panelSize(a);
         int w = menuWidth(a, a.getResources().getDisplayMetrics().widthPixels);
