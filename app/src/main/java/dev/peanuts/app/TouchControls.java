@@ -316,6 +316,7 @@ final class TouchControls extends View {
     private float swipeSens = ControllerSettings.SWIPE;
     // Swipe: where its finger was at its last event, the stick's radius, and what brings the stick back to its centre once the finger rests
     private final float[] swX = new float[2], swY = new float[2], floatR = new float[2];
+    private final long[] swT = new long[2];   // Swipe: when the finger was last at swX, swY (event time)
     private final Runnable[] rest = {() -> restStick(0), () -> restStick(1)};
     private final boolean[] tiltSaid = new boolean[2];   // the log has a floated stick's first tilt (once per touch)
     // Floating: the pointer on each stick (0 left, 1 right; -1 none) and what its touches are shifted by for the host (the parked stick's centre − where it came down)
@@ -1144,7 +1145,7 @@ final class TouchControls extends View {
                 int st = StickFloat.settle(x - waitX[s], y - waitY[s], t - waitT[s], up, ViewConfiguration.get(getContext()).getScaledTouchSlop(), ViewConfiguration.getLongPressTimeout());
                 if (st == StickFloat.WAIT) return;
                 long held = t - waitT[s];
-                waitT[s] = -1;
+                swT[s] = waitT[s]; waitT[s] = -1;
                 if (st != StickFloat.FLOAT) {   // lifted before it moved: a tap where it came down goes to the game's touchscreen, a rested thumb to nothing
                     floatId[s] = -1; invalidate();   // drawn back home
                     if (st == StickFloat.TAP && input) tap(s, waitX[s] / w, waitY[s] / h, held);
@@ -1153,9 +1154,10 @@ final class TouchControls extends View {
                 give(MotionEvent.ACTION_POINTER_DOWN, id, (waitX[s] + floatDx[s]) / w, (waitY[s] + floatDy[s]) / h, major / h);   // it moved: the stick, from its centre
                 swX[s] = waitX[s]; swY[s] = waitY[s];
             }
-            if (smode[s] == StickFloat.SWIPE) {   // the movement since the last event tilts it, not the place; full tilt at 0.8 radii (input_map.c STICK_FULL)
-                float[] v = up ? new float[2] : StickFloat.swipe(x - swX[s], y - swY[s], floatR[s], swipeSens);
-                swX[s] = x; swY[s] = y;
+            if (smode[s] == StickFloat.SWIPE) {   // the finger's speed tilts it, not its place; full tilt at 0.8 radii (input_map.c STICK_FULL)
+                if (!up && x == swX[s] && y == swY[s]) return;   // another finger's event (a MOVE holds every finger): the stick stays as it is, or rests
+                float[] v = up ? new float[2] : StickFloat.swipe(x - swX[s], y - swY[s], t - swT[s], floatR[s], swipeSens);
+                swX[s] = x; swY[s] = y; swT[s] = t;
                 x = waitX[s] + floatDx[s] + v[0] * 0.8f * floatR[s]; y = waitY[s] + floatDy[s] - v[1] * 0.8f * floatR[s];
                 removeCallbacks(rest[s]);
                 if (!up) postDelayed(rest[s], StickFloat.SWIPE_REST_MS);
