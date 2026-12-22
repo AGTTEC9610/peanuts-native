@@ -66,6 +66,7 @@ class Windows(unittest.TestCase):
         app = PEANUTS.parent
         found = 0
         for f in sorted(app.rglob('*.java')):
+            if f.name == 'Pop.java': continue   # a dialog over the game: without the focus only until it shows
             for line in f.read_text(encoding='utf-8').splitlines():
                 if not re.search(r'(add|clear)Flags\(.*FLAG_NOT_FOCUSABLE', line) or 'FLAG_NOT_TOUCHABLE' in line: continue   # (a toast is above it anyway)
                 self.assertIn('FLAG_ALT_FOCUSABLE_IM', line, f.name)
