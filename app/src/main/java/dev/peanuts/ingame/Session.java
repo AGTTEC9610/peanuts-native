@@ -277,6 +277,8 @@ public final class Session {
         }
     }
 
+    static synchronized String game() { return name; }
+
     /** The averages of this game's session before this one, {fps, watts (-1 not known), the SoC's peak (-1)}, from its report; read off the UI thread, told on it, nothing without one of two minutes or more */
     static void last(java.util.function.Consumer<float[]> told) {
         String id, mine;

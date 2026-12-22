@@ -82,6 +82,12 @@ final class InGamePeanuts {
             }
             @Override public void keepSave(String name, boolean on) { SaveBack.keep(a, id, name, on); }
             @Override public String goBack(String name) { return SaveBack.go(a, name); }
+            @Override public void picture(int side, java.util.function.Consumer<android.graphics.Bitmap> to) { if (a instanceof GameActivity) ((GameActivity) a).look(side, b -> { if (b != null) to.accept(b); }); }
+            @Override public void cover(java.util.function.Consumer<android.graphics.Bitmap> to) {
+                java.io.File f = new java.io.File(dev.peanuts.PeanutsPrefs.iconsDir(a), id + ".png");
+                new Thread(() -> { android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(f.getPath()); if (b != null) a.runOnUiThread(() -> to.accept(b)); }, "peanuts-card-cover").start();
+            }
+            @Override public void savePicture(android.graphics.Bitmap b, String name, java.util.function.Consumer<Boolean> done) { GameCapture.keep(a, b, name, done); }
             @Override public void go(String tab) { InGamePanel.go(a, tab); }
             @Override public void capture(java.util.function.Consumer<Boolean> done) { if (a instanceof GameActivity) ((GameActivity) a).capture(done); else done.accept(false); }
             @Override public float text() { return PanelLook.textScale(Prefs.panelText(a)); }
@@ -96,7 +102,7 @@ final class InGamePeanuts {
     private static String settings(Activity a, String id) {
         StringBuilder s = new StringBuilder();
         int cap = caps == null ? -1 : caps.current();
-        if (cap == 0) s.append("the game's own frame rate"); else if (cap > 0) s.append(cap).append(" fps cap");
+        if (cap == 0) s.append("the game's own frame rate"); else if (cap > 0) s.append(cap).append(" fps limit");
         int p = Power.profile(a), g = Power.goal();
         if (p >= 0) s.append(s.length() > 0 ? ", " : "").append(Power.NAMES[p]);
         if (g > 0) s.append(s.length() > 0 ? ", " : "").append("play for ").append(dev.peanuts.ui.GameStats.duration(g));

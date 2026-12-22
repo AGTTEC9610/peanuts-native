@@ -61,6 +61,24 @@ public final class Pop {
         return d;
     }
 
+    /** What stands alone in the middle of the dimmed game, with no panel around it (the session card); a tap beside it closes it */
+    static android.app.Dialog bare(Activity a, View content, View first) {
+        android.app.Dialog d = new android.app.Dialog(a, dev.peanuts.app.R.style.Theme_Peanuts_Dialog_Game);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        d.setContentView(content);
+        window(a, d, null);
+        Window w = d.getWindow();
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+        w.setDimAmount(0.84f);
+        d.show();
+        noBars(w);
+        w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        w.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+        content.setOnClickListener(v -> d.dismiss());
+        if (first != null) first.post(() -> { if (padAttached()) first.requestFocusFromTouch(); else first.requestFocus(); });
+        return d;
+    }
+
     private static void window(Activity a, android.app.Dialog d, android.content.DialogInterface.OnKeyListener before) {
         d.setOnKeyListener((x, k, e) -> {
             if (before != null && before.onKey(x, k, e)) return true;
@@ -84,6 +102,9 @@ public final class Pop {
         if (bars != null) { bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); bars.hide(WindowInsets.Type.systemBars()); }
     }
 
+    /** Tags of buttons with round ends, grey and yellow: their focus frame follows the shape */
+    static final String PILL = "pill", PILL_ON = "pill_on";
+
     /** The menus' focus frame on whatever has the focus in this window, with a tick at each step */
     private static void frame(View decor) {
         View[] lit = new View[1];
@@ -91,7 +112,10 @@ public final class Pop {
             if (lit[0] != null) { lit[0].setForeground(null); lit[0] = null; }
             if (now == null || now.isInTouchMode()) return;
             now.setDefaultFocusHighlightEnabled(false);
-            now.setForeground(Look.focus(now.getContext(), 12));
+            boolean on = now.getTag() == PILL_ON;
+            GradientDrawable f = Look.focus(now.getContext(), on || now.getTag() == PILL ? 21 : 12);
+            if (on) f.setStroke(Look.dp(now.getContext(), 2.5f), 0xFFFFFFFF);   // yellow on yellow is no frame
+            now.setForeground(f);
             lit[0] = now;
             if (old != null) MenuFeel.move(now);
         });

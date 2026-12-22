@@ -85,6 +85,11 @@ final class GameCapture {
         }
     }
 
+    /** b into Pictures/Peanuts, off the UI thread; told on it */
+    static void keep(Activity a, Bitmap b, String name, java.util.function.Consumer<Boolean> told) {
+        new Thread(() -> { boolean ok = save(a, b, name); a.runOnUiThread(() -> told.accept(ok)); }, "capture").start();
+    }
+
     private static boolean save(Activity a, Bitmap bmp, String name) {
         ContentValues v = new ContentValues();
         v.put(MediaStore.Images.Media.DISPLAY_NAME, name + ".png");

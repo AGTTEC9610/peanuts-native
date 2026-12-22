@@ -88,7 +88,7 @@ class Wiring(unittest.TestCase):
         self.assertNotIn('until that tab is open', read(REPO / 'peanuts-docs/reference/env_switches.tsv'))
 
     def test_texts(self):
-        for f in (TAB, INGAME / 'Power.java', INGAME / 'SaveTimeline.java', LAUNCHER / 'SaveBack.java', LAUNCHER / 'InGamePeanuts.java'):
+        for f in (TAB, INGAME / 'Power.java', INGAME / 'SaveTimeline.java', INGAME / 'SessionCard.java', LAUNCHER / 'SaveBack.java', LAUNCHER / 'InGamePeanuts.java'):
             for s in re.findall(r'"((?:[^"\\]|\\.)*)"', read(f)):
                 for bad in ('\u2014', '\u2013', '\u00b7', ' \u2022 ', '...', '\u2026', '!'):
                     self.assertNotIn(bad, s, f'{f.name}: "{s}" (UI-RULES.md)')

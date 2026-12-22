@@ -3,8 +3,6 @@ package dev.peanuts.ingame;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -26,7 +24,7 @@ import dev.peanuts.ui.GameStats;
  * The quick menu's Peanuts tab: what only Peanuts does, for the running game. From the top: where the player left off (the last picture and their note), this session
  * (time, frame rate, power, battery and time left, heat, and how it compares with the last one), Right now (what holds the game back and what helps, Doctor; a picture
  * of the game), the Save timeline (SaveTimeline; the copies are SaveGuard's), Battery target (three profiles and a play-time goal, Power), the bottom screen chosen
- * live, and the session report with Export and Share (Session). Built of the menu's cards (Cards). Its live lines refresh once a second,
+ * live, and the session report (FpsLine, the numbers, the session card, Export and Share). Built of the menu's cards (Cards). Its live lines refresh once a second,
  * only while the tab is in sight. dev.peanuts.app.ModsPanel puts it first on the rail and hands it the panel's box (InGamePeanuts.build).
  */
 public final class PeanutsTab extends LinearLayout {
@@ -52,6 +50,11 @@ public final class PeanutsTab extends LinearLayout {
         void note(String s);
         /** The running save's backups, newest first, told on the UI thread */
         void saves(java.util.function.Consumer<List<SaveTimeline.Save>> to);
+        /** The game's picture of now, at most side px wide, and its cover; told on the UI thread, not at all when there is none */
+        void picture(int side, java.util.function.Consumer<android.graphics.Bitmap> to);
+        void cover(java.util.function.Consumer<android.graphics.Bitmap> to);
+        /** b into Pictures/Peanuts */
+        void savePicture(android.graphics.Bitmap b, String name, java.util.function.Consumer<Boolean> done);
         /** The menu's look for the rows (Cards): the text's scale, a row's height, the room beside the rail, the foot's line */
         float text();
         int rowPx();
@@ -73,6 +76,7 @@ public final class PeanutsTab extends LinearLayout {
     private final List<Runnable> live = new ArrayList<>();
     private final Runnable tick = this::tick;
     private boolean visible;
+    private float[] earlier;   // the session before (Session.last)
     private List<SaveTimeline.Save> saves = new ArrayList<>();
 
     public static void fill(Activity a, LinearLayout box, Host h) {
@@ -98,6 +102,7 @@ public final class PeanutsTab extends LinearLayout {
         TextView against = text(a, 12, Look.TAN, false);
         k.add(sessionCard(a, against));
         Session.last(f -> {
+            earlier = f;
             live.add(() -> {
                 String line = Session.playedMs() < 2 * 60_000 ? null : Doctor.against(Session.fpsAverage(), f[0]);   // the first two minutes are menus and loading
                 against.setText(line);
@@ -176,7 +181,7 @@ public final class PeanutsTab extends LinearLayout {
 
         // The session report, with what shader learning did
         k.section("Session report");
-        k.add(report(a, tid));
+        k.add(report(a, tid, h));
 
         refresh();
     }
@@ -378,33 +383,38 @@ public final class PeanutsTab extends LinearLayout {
 
     // ---- The report ----
 
-    private View report(Activity a, String tid) {
+    private View report(Activity a, String tid, Host h) {
         LinearLayout card = card(a);
         card.setBackground(null);
-        Graph graph = new Graph(a);
-        card.addView(graph, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Look.dp(a, 44)));
-        LinearLayout tiles = new LinearLayout(a);
-        tiles.setOrientation(HORIZONTAL);
-        tiles.setPadding(0, Look.dp(a, 8), 0, 0);
-        TextView[] avg = tile(a, tiles, "AVERAGE"), pow = tile(a, tiles, "POWER"), peak = tile(a, tiles, "PEAK");
-        card.addView(tiles);
-        TextView facts = text(a, 12, Look.QUIET, false);
-        facts.setPadding(0, Look.dp(a, 6), 0, Look.dp(a, 8));
-        facts.setLineSpacing(0, 1.15f);
-        card.addView(facts);
+        FpsLine line = new FpsLine(a);
+        card.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Look.dp(a, 92)));
+        LinearLayout first = new LinearLayout(a), second = new LinearLayout(a);
+        for (LinearLayout r : new LinearLayout[] {first, second}) { r.setOrientation(HORIZONTAL); r.setPadding(0, Look.dp(a, 10), 0, 0); }
+        TextView[] avg = tile(a, first, "AVERAGE"), low = tile(a, first, "1% LOW"), stut = tile(a, first, "STUTTERS"), pow = tile(a, second, "POWER"), wh = tile(a, second, "ENERGY"), peak = tile(a, second, "PEAK HEAT");
+        for (TextView[] t : new TextView[][] {avg, low, stut, pow, wh, peak}) t[1].setVisibility(GONE);
+        card.addView(first);
+        card.addView(second);
+        View rule = new View(a);
+        rule.setBackgroundColor(Look.HAIRLINE);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Look.dp(a, 1)));
+        rl.topMargin = Look.dp(a, 12);
+        card.addView(rule, rl);
+        TextView[] last = fact(a, card, "Last time"), driver = fact(a, card, "Driver"), settings = fact(a, card, "Settings"), shaders = fact(a, card, "Shaders");
+        TextView image = button(a, "Session card", true);
+        image.setOnClickListener(v -> SessionCard.open(a, facts(a, tid), h));
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Look.dp(a, 40));
+        il.topMargin = Look.dp(a, 14);
+        il.bottomMargin = Look.dp(a, 8);
+        card.addView(image, il);
         LinearLayout buttons = new LinearLayout(a);
         buttons.setOrientation(HORIZONTAL);
-        TextView export = button(a, "Export", true), share = button(a, "Share", false);
+        TextView export = button(a, "Export", false), share = button(a, "Share text", false);
         // Export: the report's file (JSON, for tools and an issue); Share: its text (a chat, a comment)
         export.setOnClickListener(v -> {
             File f = Session.save();
             if (f == null) { dev.peanuts.ui.Toasts.makeText(a, "The report could not be written. Try again in a moment.", Toast.LENGTH_LONG).show(); return; }
             File j = new File(f.getParentFile(), f.getName().replace(".txt", ".json"));
-            android.net.Uri u = ReportProvider.uri(a, j);
-            Intent send = new Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, u)
-                    .putExtra(Intent.EXTRA_SUBJECT, "Peanuts session report").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            send.setClipData(android.content.ClipData.newRawUri(j.getName(), u));
-            start(a, Intent.createChooser(send, "Export the session report"));
+            send(a, j, "application/json", "Export the session report");
         });
         share.setOnClickListener(v -> {
             Session.save();
@@ -441,49 +451,68 @@ public final class PeanutsTab extends LinearLayout {
         }
         card.addView(buttons);
         live.add(() -> {
-            graph.set(Session.fpsHistory(60));
-            float f = Session.fpsAverage(), l = Session.low1Session(), w = Session.wattsAverage();
-            avg[0].setText(Float.isNaN(f) ? NONE : String.format(Locale.ROOT, "%.0f fps", f));
-            avg[1].setText(Float.isNaN(l) ? "" : String.format(Locale.ROOT, "1%% low %.0f", l));
-            pow[0].setText(Float.isNaN(w) ? NONE : String.format(Locale.ROOT, "%.1f W", w));
-            pow[1].setText(String.format(Locale.ROOT, "%.1f Wh used", Session.whUsed()));
-            int pk = Session.socPeak();
-            peak[0].setText(pk == Integer.MIN_VALUE ? NONE : pk + " °C");
-            int st = ShaderWatch.status(a, tid).stutters;
-            peak[1].setText(st == 1 ? "1 stutter" : st + " stutters");
-            String drv = Session.driverNow(), set = Session.settingsNow();
-            StringBuilder s = new StringBuilder();
-            if (drv != null) s.append("GPU driver: ").append(drv);
-            if (set != null && !set.isEmpty()) s.append(s.length() > 0 ? "\n" : "").append("Settings: ").append(set);
-            facts.setText(s);
-            facts.setVisibility(s.length() > 0 ? VISIBLE : GONE);
+            line.set(Session.fpsHistory(120), Session.playedMs());
+            String[] n = numbers(a, tid);
+            TextView[][] to = {avg, low, stut, pow, wh, peak};
+            for (int i = 0; i < n.length; i++) to[i][0].setText(n[i] == null ? NONE : n[i]);
+            fact(last, earlier == null ? null : String.format(Locale.ROOT, "%.0f fps", earlier[0]) + (earlier[1] > 0 ? String.format(Locale.ROOT, ", %.1f W", earlier[1]) : "") + (earlier[2] > 0 ? String.format(Locale.ROOT, ", %.0f °C", earlier[2]) : ""));
+            fact(driver, Session.driverNow());
+            fact(settings, Session.settingsNow());
+            fact(shaders, learnText(a, tid));
         });
         return card;
     }
 
-    /** The session's frame rate as bars, the worst of each stretch, a dip in the warning colour */
-    private static final class Graph extends View {
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private float[] v = new float[0];
-        Graph(Context c) { super(c); setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); }
-        void set(float[] values) { v = values; invalidate(); }
-        @Override protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight();
-            p.setColor(0xFF5F6368);
-            float dash = Look.dp(getContext(), 3);
-            for (float x = 0; x < w; x += dash * 2) c.drawRect(x, h - 1, x + dash, h, p);
-            if (v.length == 0) return;
-            float max = 0, sum = 0; int k = 0;
-            for (float f : v) if (!Float.isNaN(f)) { max = Math.max(max, f); sum += f; k++; }
-            if (max <= 0) return;
-            float avg = sum / k, bw = (float) w / Math.max(v.length, 30), gap = Math.max(1, bw * 0.25f);
-            for (int i = 0; i < v.length; i++) {
-                if (Float.isNaN(v[i])) continue;
-                float bh = Math.max(2, (h - 2) * v[i] / max);
-                p.setColor(v[i] < avg * 0.75f ? Look.BAD : Look.YELLOW);
-                c.drawRoundRect(i * bw, h - 1 - bh, i * bw + bw - gap, h - 1, 2, 2, p);
-            }
-        }
+    /** The session's numbers: average, 1% low, stutters, power, energy, peak heat; null where nothing was measured */
+    private static String[] numbers(Activity a, String tid) {
+        float f = Session.fpsAverage(), l = Session.low1Session(), w = Session.wattsAverage();
+        int pk = Session.socPeak();
+        return new String[] {Float.isNaN(f) ? null : String.format(Locale.ROOT, "%.0f fps", f), Float.isNaN(l) ? null : String.format(Locale.ROOT, "%.0f fps", l), String.valueOf(ShaderWatch.status(a, tid).stutters),
+                Float.isNaN(w) ? null : String.format(Locale.ROOT, "%.1f W", w), Session.whUsed() < 0.05 ? null : String.format(Locale.ROOT, "%.1f Wh", Session.whUsed()), pk == Integer.MIN_VALUE ? null : pk + " °C"};
+    }
+
+    private static SessionCard.Facts facts(Activity a, String tid) {
+        SessionCard.Facts f = new SessionCard.Facts();
+        String[] n = numbers(a, tid), names = {"Average", "1% low", "Stutters", "Power", "Energy", "Peak heat"};
+        List<String[]> shown = new ArrayList<>();
+        for (int i = 1; i < n.length; i++) if (n[i] != null) shown.add(new String[] {n[i], names[i]});
+        f.numbers = shown.toArray(new String[0][]);
+        f.game = Session.game();
+        f.played = GameStats.duration((int) (Session.playedMs() / 60000));
+        f.average = n[0] == null ? NONE : n[0].replace(" fps", "");
+        f.line = FpsLine.known(Session.fpsHistory(120));
+        String make = android.os.Build.MANUFACTURER, model = android.os.Build.MODEL.replace('_', ' ');
+        f.device = model.toLowerCase(Locale.ROOT).startsWith(make.toLowerCase(Locale.ROOT)) ? model : make + " " + model;
+        int cap = Power.cap();
+        String d = Session.driverNow();
+        f.how = (d == null ? "" : d) + (cap > 0 ? (d == null ? "" : ", ") + cap + " fps limit" : "");
+        return f;
+    }
+
+    /** A line of the report: its name in a column of its own; hidden while there is nothing to say */
+    private static TextView[] fact(Activity a, LinearLayout card, String name) {
+        LinearLayout r = new LinearLayout(a);
+        r.setOrientation(HORIZONTAL);
+        r.setPadding(0, Look.dp(a, 7), 0, 0);
+        TextView n = text(a, 12, Look.QUIET, false), v = text(a, 12, Look.TEXT, false);
+        n.setText(name);
+        v.setLineSpacing(0, 1.12f);
+        r.addView(n, new LinearLayout.LayoutParams(Look.dp(a, 70), ViewGroup.LayoutParams.WRAP_CONTENT));
+        r.addView(v, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        card.addView(r);
+        return new TextView[] {n, v};
+    }
+    private static void fact(TextView[] f, String s) {
+        ((View) f[1].getParent()).setVisibility(s == null || s.isEmpty() ? GONE : VISIBLE);
+        if (s != null && !s.contentEquals(f[1].getText())) f[1].setText(s);
+    }
+
+    /** The share sheet with one of the reports folder's files (ReportProvider) */
+    static void send(Activity a, File f, String type, String title) {
+        android.net.Uri u = ReportProvider.uri(a, f);
+        Intent send = new Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, u).putExtra(Intent.EXTRA_SUBJECT, "Peanuts session report").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        send.setClipData(android.content.ClipData.newRawUri(f.getName(), u));
+        start(a, Intent.createChooser(send, title));
     }
 
     private static void start(Activity a, Intent i) {
