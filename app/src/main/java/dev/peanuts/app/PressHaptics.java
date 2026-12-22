@@ -66,7 +66,7 @@ final class PressHaptics {
             }
             case PREDEFINED:
                 parts = new VibrationEffect[steps.size()];
-                for (int k = 0; k < parts.length; k++) parts[k] = predefined(PressFeel.predefined(steps.get(k).kind));
+                for (int k = 0; k < parts.length; k++) parts[k] = predefined(effect(vibrator, steps.get(k).kind));
                 starts = PressFeel.starts(steps);
                 break;
             case PULSES:
@@ -82,6 +82,13 @@ final class PressHaptics {
         view.removeCallbacks(rest);
         next = 0;
         rest.run();
+    }
+
+    /** A kind's predefined effect, or the public one in its place on a motor without thud or pop: a heavy click, not the plain key tap */
+    @android.annotation.SuppressLint("WrongConstant")
+    private static int effect(Vibrator v, int kind) {
+        int e = PressFeel.predefined(kind);
+        return v.areEffectsSupported(e)[0] == Vibrator.VIBRATION_EFFECT_SUPPORT_NO ? PressFeel.publicEffect(e) : e;
     }
 
     /** Thud and pop are Android's own constants: a version that refuses them gets the public effect in their place */
@@ -100,7 +107,7 @@ final class PressHaptics {
     static int way(Vibrator v, List<PressFeel.Step> steps) {
         if (v == null || steps == null) return KEY_TAP;
         int[] prims = new int[steps.size()], effects = new int[steps.size()];
-        for (int k = 0; k < prims.length; k++) { prims[k] = steps.get(k).primitive(); effects[k] = PressFeel.predefined(steps.get(k).kind); }
+        for (int k = 0; k < prims.length; k++) { prims[k] = steps.get(k).primitive(); effects[k] = effect(v, steps.get(k).kind); }
         if (v.areAllPrimitivesSupported(prims)) return PRIMITIVES;
         if (v.areAllEffectsSupported(effects) != Vibrator.VIBRATION_EFFECT_SUPPORT_NO) return PREDEFINED;   // yes, or unknown: the phone's own engine tries
         return v.hasAmplitudeControl() ? PULSES : KEY_TAP;

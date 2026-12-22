@@ -322,7 +322,8 @@ class Wiring(unittest.TestCase):
         # primitives where the motor has them, else the phone's predefined effects one after the other, else pulses
         self.assertIn('if (v.areAllPrimitivesSupported(prims)) return PRIMITIVES;', hap)
         self.assertIn('if (v.areAllEffectsSupported(effects) != Vibrator.VIBRATION_EFFECT_SUPPORT_NO) return PREDEFINED;', hap)
-        self.assertIn('parts[k] = predefined(PressFeel.predefined(steps.get(k).kind));', hap)
+        self.assertIn('parts[k] = predefined(effect(vibrator, steps.get(k).kind));', hap)
+        self.assertIn('== Vibrator.VIBRATION_EFFECT_SUPPORT_NO ? PressFeel.publicEffect(e) : e;', hap)   # a motor without thud: the heavy click
         self.assertIn('catch (IllegalArgumentException e) { return VibrationEffect.createPredefined(PressFeel.publicEffect(effect)); }', hap)
         self.assertIn('VibrationEffect.createWaveform(PressFeel.timings(steps), PressFeel.amplitudes(steps, strength), -1)', hap)
         self.assertIn('if (Build.VERSION.SDK_INT >= 33) vibrator.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH));', hap)
