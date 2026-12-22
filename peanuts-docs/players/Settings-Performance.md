@@ -118,7 +118,7 @@ Folded on a phone; tap **Show**. These are for testers; the defaults are the tes
 
 - **What it does:** remembers the shaders a game uses while you play, so its next start makes them before the game begins. The switch for all games is **Settings** › **Graphics** › **Learn shaders while playing**; the in-game menu's Peanuts tab has one for the running game, which wins.
 - **When to toggle:** leave it on. Turn it off for a game that runs short of memory.
-- **What to expect:** the first start only learns; it stutters less from the second one on. The phone's own Qualcomm driver gains the most. After a change of the GPU driver the game starts from what the last driver learned. The Peanuts tab says how many shaders were ready before the start and how many were new while you played.
+- **What to expect:** the first start only learns; from the second one on, objects no longer show up late because their shaders were still being made. The phone's own Qualcomm driver gains the most; with Turnip there is little to gain in scenes you have played before. Hitches with another cause stay. After a change of the GPU driver the game starts from what the last driver learned. The Peanuts tab says how many shaders were ready before the start and how many were new while you played.
 - **Default:** On.
 
 ## Overlay
