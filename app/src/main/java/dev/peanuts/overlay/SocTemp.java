@@ -19,7 +19,7 @@ public final class SocTemp {
 
     /** No reading (SocZones.NONE), for callers outside this package */
     public static final int NONE = SocZones.NONE;
-    static final int HOT = 80;                    // °C: the line turns red
+    public static final int HOT = 80;                    // °C: the line turns red
     private static final int RED = 0xFFF44336;    // Overlay's red dot
     private static ExecutorService thread;
     private static volatile List<File> zones;     // found once, on the thread
