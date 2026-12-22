@@ -16,7 +16,7 @@ INGAME = APP / 'main/java/dev/peanuts/ingame'
 RES = APP / 'main/res'
 UI_FILES = [LAUNCHER / 'InGamePanel.java', INGAME / 'GameMenu.java', INGAME / 'Rail.java', INGAME / 'Look.java', INGAME / 'GameRows.java', INGAME / 'BottomMenu.java', INGAME / 'BottomScreen.java', APP / 'main/java/dev/peanuts/ui/MenuFeel.java',
             APP / 'main/java/dev/peanuts/ui/LayoutChoice.java', APP / 'main/java/dev/peanuts/ui/QuickButton.java', INGAME / 'PlayersTab.java', INGAME / 'PlayersList.java',
-            *(INGAME / f'{n}.java' for n in ('Bars', 'Cards', 'Pop', 'Row'))]
+            *(INGAME / f'{n}.java' for n in ('Bars', 'Cards', 'LiveCard', 'Pop', 'Row'))]
 
 
 def marked(src, call):
@@ -184,7 +184,7 @@ class Rows(unittest.TestCase):
 
     def test_nothing_moves_under_reduced_motion(self):
         self.assertIn('ValueAnimator.areAnimatorsEnabled() && !dev.peanuts.PeanutsPrefs.motionReduced(c)', (INGAME / 'Bars.java').read_text(encoding='utf-8'))
-        for f in ('Bars.java', 'Row.java', 'Cards.java', 'Pop.java'):
+        for f in ('Bars.java', 'Row.java', 'Cards.java', 'Pop.java', 'LiveCard.java'):
             self.assertIn('moves(', (INGAME / f).read_text(encoding='utf-8'), f)
         prefs = (APP / 'main/java/dev/peanuts/PeanutsPrefs.java').read_text(encoding='utf-8')
         self.assertIn('game.getLong("motion_reduced_at", 0) >= launcher.getLong("motion_reduced_at", 0)', prefs, "the menu's switch and Settings': the newer choice counts")
