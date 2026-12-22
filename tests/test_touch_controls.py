@@ -349,6 +349,9 @@ class Wiring(unittest.TestCase):
         self.assertEqual(g.count('controls.releaseTimed();'), 3)
         self.assertIn('if (editing || !wouldShow() || timed.toggled()) return;', t)
         # parked off the view, with pointer ids Android (to 31) and the stick taps (32, 33) do not use, and never drawn or ticked
+        # Try in the layout editor: a toggle stays lit between its two taps, as in a game, and stops when the editor leaves the screen
+        self.assertIn('(ct.toggle ? timed.on(i) : held[i])', t)
+        self.assertIn('onPause() { controls.releaseTimed();', (VIEW.parent / 'TouchEditor.java').read_text(encoding='utf-8'))
         self.assertIn('TIMED_X = -8;', t)
         self.assertIn('TIMED_ID = 40;', t)
         self.assertIn('Arrays.fill(pressed, nHost, ALL, 0);', t)

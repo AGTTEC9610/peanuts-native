@@ -1611,7 +1611,7 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
                 for (int k = 0; k < 4; k++) dir[k] = (pressed[i] & dirs[k]) != 0;
                 painter.dpad(c, cx[i], cy[i], r[i], dir, rgb, ControlsDoc.CROSS.equals(list.get(src[i]).style), padArm[i], padWide[i], padTall[i]);
             } else if (kind[i] == HOME || kind[i] == CAPTURE) painter.icon(c, cx[i], cy[i], r[i], kind[i] == HOME, held[i], rgb);
-            else painter.button(c, list.get(src[i]).id, cx[i], cy[i], r[i], label[i], shape[i] == SHAPE_SHOULDER, pressed[i] != 0 || (host && ct.toggle ? timed.on(i) : held[i]), rgb);   // a toggle is lit while it is on
+            else painter.button(c, list.get(src[i]).id, cx[i], cy[i], r[i], label[i], shape[i] == SHAPE_SHOULDER, pressed[i] != 0 || (ct.toggle ? timed.on(i) : held[i]), rgb);   // a toggle is lit while it is on
         }
     }
 

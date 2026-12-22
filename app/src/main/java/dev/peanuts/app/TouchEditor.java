@@ -49,5 +49,6 @@ public final class TouchEditor extends Activity {
         });
     }
 
+    @Override protected void onPause() { controls.releaseTimed(); super.onPause(); }   // no toggle goes on in Try behind another app
     @Override public void onBackPressed() { if (controls.editing()) controls.endEditLayout(); else finish(); }
 }
