@@ -4,9 +4,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffXfermode;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.view.Gravity;
@@ -48,6 +45,7 @@ public final class LiveCard extends LinearLayout {
         right = Pop.text(c, "", 14, Look.TEXT);
         right.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         right.setGravity(Gravity.END);
+        right.setMinWidth(Look.dp(c, 60));   // "9.9 W" and "10.1 W" leave the line its width
         right.setLineSpacing(Look.dp(c, 4), 1);
         right.setFontFeatureSettings("tnum");
         addView(right, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -57,7 +55,7 @@ public final class LiveCard extends LinearLayout {
         super.onVisibilityAggregated(isVisible);
         visible = isVisible;
         removeCallbacks(tick);
-        if (isVisible) post(tick);
+        if (isVisible) { post(tick); line.invalidate(); }
     }
 
     private void tick() {
@@ -75,50 +73,65 @@ public final class LiveCard extends LinearLayout {
         String power = Session.charging() ? "Charging" : Float.isNaN(w) ? "" : String.format(Locale.ROOT, "%.1f W", w), heat = soc == dev.peanuts.overlay.SocTemp.NONE ? "" : soc + " °C";
         right.setText(power.isEmpty() ? heat : heat.isEmpty() ? power : power + "\n" + heat);
         right.setTextColor(soc != dev.peanuts.overlay.SocTemp.NONE && soc >= dev.peanuts.overlay.SocTemp.HOT ? Look.BAD : Look.TEXT);
-        line.read();
+        if (!Bars.moves(getContext())) line.invalidate();   // else it runs by itself
         postDelayed(tick, EVERY_MS);
     }
 
-    /** The newest frames' times, the newest at the right; it fades out to the left */
+    /** The newest frames' times over two seconds, the newest at the right; it runs on evenly between two frames and fades out to the left */
     private static final class Line extends View {
-        private final float[] ms = new float[240];
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), fade = new Paint();
-        private final Path path = new Path();
+        private static final float SPAN = 2000;   // ms
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float[] ms = new float[240], was = new float[240];
+        private final float[] pts = new float[4 * 240];
         private int n;
+        private double end, at;   // ms: the newest frame's moment, the right edge's
+        private long last;
+        private float hi;
 
         Line(Context c) {
             super(c);
-            p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(Look.dp(c, 1.6f));
-            p.setStrokeJoin(Paint.Join.ROUND);
-            p.setColor(Look.YELLOW);
-            fade.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+            p.setStrokeCap(Paint.Cap.ROUND);
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
 
-        void read() {
+        private void read() {
+            float[] t = was;
+            was = ms;
+            ms = t;
+            int before = n;
             try { n = dev.peanuts.Bridge.frameTimes(ms); } catch (UnsatisfiedLinkError e) { n = 0; }
-            invalidate();
+            for (int i = n - FrameTimes.fresh(was, before, ms, n); i < n; i++) end += ms[i];
         }
 
-        @Override protected void onSizeChanged(int w, int h, int ow, int oh) { fade.setShader(new LinearGradient(0, 0, w * 0.3f, 0, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP)); }
+        @Override protected void onSizeChanged(int w, int h, int ow, int oh) { p.setShader(new LinearGradient(0, 0, w * 0.3f, 0, Look.YELLOW & 0xFFFFFF, Look.YELLOW, Shader.TileMode.CLAMP)); }
 
         @Override protected void onDraw(Canvas c) {
-            int w = getWidth(), h = getHeight(), k = Math.min(n, 120);
-            if (k < 2) return;
-            float hi = 0, sum = 0;
-            for (int i = n - k; i < n; i++) { hi = Math.max(hi, ms[i]); sum += ms[i]; }
-            hi = Math.max(hi, 2 * sum / k);   // even frames lie in the middle, a long one goes up
-            path.reset();
-            float pad = p.getStrokeWidth();
-            for (int i = 0; i < k; i++) {
-                float x = (float) w * i / (k - 1), y = h - pad - (h - 2 * pad) * ms[n - k + i] / hi;
-                if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+            boolean moves = Bars.moves(getContext());
+            long now = System.nanoTime();
+            float dt = last == 0 ? 0 : Math.min(100, (now - last) / 1e6f);
+            last = now;
+            read();
+            at = moves ? FrameTimes.head(at, end, dt) : end;
+            int w = getWidth(), h = getHeight(), k = 0;
+            float most = 0, sum = 0;
+            double t = end;
+            for (int i = n - 1; i >= 0 && at - t < SPAN; i--) { most = Math.max(most, ms[i]); sum += ms[i]; k++; t -= ms[i]; }
+            if (k > 1) {
+                float goal = Math.max(most, 2 * sum / k);   // even frames lie in the middle, a long one goes up
+                hi = hi == 0 || !moves ? goal : hi + (goal - hi) * Math.min(1, dt / 200);
+                float pad = p.getStrokeWidth(), px = 0, py = 0;
+                t = end;
+                for (int i = 0; i < k; i++) {
+                    float v = ms[n - 1 - i], x = (float) (w - (at - t) * w / SPAN), y = Math.max(pad, h - pad - (h - 2 * pad) * v / hi);
+                    if (i > 0) { int o = 4 * (i - 1); pts[o] = px; pts[o + 1] = py; pts[o + 2] = x; pts[o + 3] = y; }
+                    px = x;
+                    py = y;
+                    t -= v;
+                }
+                c.drawLines(pts, 0, 4 * (k - 1), p);
             }
-            int s = c.saveLayer(0, 0, w, h, null);
-            c.drawPath(path, p);
-            c.drawRect(0, 0, w, h, fade);
-            c.restoreToCount(s);
+            if (moves && isShown()) postInvalidateDelayed(12);   // each picture of a 60 Hz screen, every second one of a 120 Hz screen
         }
     }
 }
