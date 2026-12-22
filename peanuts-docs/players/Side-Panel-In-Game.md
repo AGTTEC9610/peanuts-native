@@ -82,11 +82,10 @@ Settings > App > **Mods tab** (and a game's own Mods & Cheats page) can hide the
 Only while the game runs in a [Peanuts Local](../multiplayer/local/README.md) room: everyone in the room, the host first and marked **Host**, your own row marked **This device**. The host also sees the room code and **Remove** on every other row (it asks first; the player sees **Removed by the host.** and can join again).
 
 ### Controls
-- **Controllers > Player 1** (while a gamepad is connected).
-- **On-screen controls**: Auto / On / Off, opacity, size, **Edit layout**, and the log over the game. Auto / On / Off, opacity and size are kept for this game only; the game's page, **Game > Controls > On-screen controller**, has its other settings. The settings for every game (vibration, the show / hide button, Fit to screen, spacing and offset, the grid) are on **Settings > Controls > On-screen controller**.
-- **Rumble (the game's vibration)**.
-- **Motion sensitivity**: a slider, Slower to Faster.
-- **Next start**: the game's own switches that need a restart. Button mapping is in the game menu.
+- **Player 1** (while a gamepad is connected).
+- **Button mapping**: your controller drawn beside the Switch buttons. Pick a Switch button, then press the button that should do it; the two swap places. A wait ends by itself after 8 seconds. It counts from the next start.
+- **Rumble** and **Motion sensitivity**.
+- **On-screen controls**: Auto / On / Off, opacity, size, **Edit layout**, and **Log over the game**. Auto / On / Off, opacity and size are kept for this game only; the game's page, **Game > Controls > On-screen controller**, has its other settings. The settings for every game (vibration, the show / hide button, Fit to screen, spacing and offset, the grid) are on **Settings > Controls > On-screen controller**.
 
 See [Settings: Controls](Settings-Controls.md).
 
