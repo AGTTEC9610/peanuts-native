@@ -22,6 +22,9 @@ public final class TouchEditor extends Activity {
     /** titleId: a game's page (its own layout, This game / All games along the top), or null for every game */
     static void open(Activity a, String titleId) { a.startActivity(new Intent(a, TouchEditor.class).putExtra("title_id", titleId)); }
 
+    /** Settings › Screens › Picture position: the same view, moving the picture instead of the controls */
+    static void openPicture(Activity a) { a.startActivity(new Intent(a, TouchEditor.class).putExtra("picture", true)); }
+
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         android.graphics.Rect b = getWindowManager().getMaximumWindowMetrics().getBounds();
@@ -38,7 +41,7 @@ public final class TouchEditor extends Activity {
         controls.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {   // the editor opens once the controls are laid out for this window
             @Override public void onLayoutChange(View v, int l, int t, int r, int bm, int ol, int ot, int or, int ob) {
                 v.removeOnLayoutChangeListener(this);
-                controls.startEditLayout();
+                if (getIntent().getBooleanExtra("picture", false)) controls.startPlacePicture(); else controls.startEditLayout();
             }
         });
     }

@@ -202,7 +202,13 @@ class Wiring(unittest.TestCase):
         self.assertIn('case 7: lookDialog(s); break;', t)
         # the Look sheet leaves the game clear (no blur or dim behind it), so the slider's opacity is seen on the control while it moves
         self.assertIn('lp.setBlurBehindRadius(0);', t)
-        self.assertIn('"Buttons", "Colors", "Top"', t)
+        self.assertIn('"Buttons", "Colors", "Reset", "Done"', t)
+        # the picture's place is no part of the layout editor: Settings › Screens and the in-game Picture rows open the same view with only the picture to move,
+        # and a layout's Reset leaves it where it is
+        self.assertIn('if (placing) return placeTouch(e);', t)
+        self.assertIn('move.setOnClickListener(v -> startPlacePicture());', t)
+        self.assertNotIn('savePicture()', t.split('private void resetLayout()')[1].split('\n    }')[0])
+        self.assertIn('TouchEditor.openPicture(this)', (VIEW.parent / 'MainActivity.java').read_text(encoding='utf-8'))
         self.assertIn('else if (k == T_COLORS) colorsDialog();', t)
         self.assertNotIn('Color.argb(alpha(0.35f), 0, 0, 0)', t)   # the fill before is gone
         colors = (VIEW.parent / 'TouchColors.java').read_text(encoding='utf-8')

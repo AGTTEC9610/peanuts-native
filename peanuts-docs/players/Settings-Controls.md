@@ -39,7 +39,7 @@ How you play: the on-screen controls, a controller, rumble, button mapping and m
   - **Swipe sensitivity**: 25 to 300 %, default 100 %. How far a swipe in Swipe mode turns the stick: at 100 % a thumb that moves one stick width in about a fifth of a second tilts it fully.
 - **When to change:** Show Off if the controls get in the way and you play with a controller.
 
-In a game, the quick menu (Controls tab) keeps **Show** (Auto, On, Off), **Opacity**, **Size**, **Edit layout** and **Show the log over the game**. The picture's **Position (this screen)** (Top, Centre, Bottom) is in its Picture rows. <!-- in-game menus -->
+In a game, the quick menu (Controls tab) keeps **Show** (Auto, On, Off), **Opacity**, **Size**, **Edit layout** and **Show the log over the game**. The picture's **Position (this screen)** (Top, Centre, Bottom, and **Move the picture** to drag it) is in its Picture rows. <!-- in-game menus -->
 
 ### The layout editor
 
@@ -49,7 +49,7 @@ In a game, the quick menu (Controls tab) keeps **Show** (Auto, On, Off), **Opaci
 - Tap a control for its bar: **Size** (0.5× to 4.0×), for a button **Presses** (one or more Switch buttons it presses at once, for example A and B; its label then says "A+B"), for a stick its **Mode** (a tap gives the next: Fixed, Floating, Hidden, Swipe for the right stick), for the D-pad **Round** or **Cross** (a tap gives the other: a disc, or a "+" of four arms that takes less room; it presses the same), **Look** (its own **Opacity**, 10 to 100 %, and its own **Color**, over the opacity and colours of the others, so a button can blend into a game's picture; **As the others** takes them back), **Hide**, **Reset** (its default place and size), **Cancel** (puts back what you changed in the bar) and **OK**.
 - The control you hold or tapped has a yellow ring. The dashed circle around it is the area a touch reaches it in.
 - A yellow line under the buttons along the top says which layout a change goes to: **Editing the layout for all games**, or **Editing this game's own layout**.
-- Along the top: in a game **This game** / **All games** (below), **Undo**, **Grid** (a dragged control snaps to the grid of **Grid size**), **Buttons** (a switch for each control, and **Show all**), **Colors** (a preset or one of your designs, used at once for all games), **Top**, **Centre** and **Bottom** for the picture, **Reset** (asks first: every control back to its default) and **Done**. Back is the same as **Done**.
+- Along the top: in a game **This game** / **All games** (below), **Undo**, **Grid** (a dragged control snaps to the grid of **Grid size**), **Buttons** (a switch for each control, and **Show all**), **Colors** (a preset or one of your designs, used at once for all games), **Reset** (asks first: every control back to its default) and **Done**. Back is the same as **Done**.
 - Each change is kept at once. The layout is kept per screen shape, so a foldable keeps one layout per screen, and landscape and portrait have their own. Without a game the editor takes the shape a game's window gets (landscape on a phone).
 - Spacing and offset still apply while you edit, so you see the controls where you play with them.
 
@@ -122,6 +122,10 @@ A picture fills its control's square (a shoulder: 2 wide by 1.24 high) and keeps
 - A finger slides from button to button and from the D-pad onto a button. The press moves over a little past the middle between them, and **Vibrate on press** ticks for the new button. A finger on a stick keeps the stick until it lifts.
 - A touch between two buttons presses both, in the middle third of the way between them. Halfway between A and B presses A and B; a quarter of the way from A presses A alone. This works for the face buttons A, B, X and Y (and D-pad directions that sit side by side as buttons), not for shoulders, triggers, sticks' clicks or minus / plus.
 - The D-pad presses a diagonal in the 40° around each diagonal and a single direction in the 50° around each straight one. The centre presses nothing.
+
+## Picture position
+
+Settings, **Screens**, **Picture position**. Where a game's picture sits on a screen of another shape, for example against the top of an upright phone so the on-screen controls have the black area below it. Drag the picture into the black bars, or tap **Left**, **Centre**, **Right**, **Top** or **Bottom**; a direction in which the picture has no room is dimmed. The controls show where they are and stay there. Kept at once for each screen shape, for all games. In a game: the quick menu's Picture rows, **Position (this screen)**, where **Move the picture** opens the same.
 
 ## Screen rotation
 - **What it does:** how the game screen turns. **Landscape** (default) keeps it horizontal and turns it over with the device, between both landscape sides. **Landscape (fixed)** and **Reverse landscape (fixed)** keep one landscape side each and never turn it over, for a controller with its cable or grip on one side. **Automatic** follows the device, portrait too, and Android's rotation lock decides.

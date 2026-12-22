@@ -77,6 +77,7 @@ public final class SettingsHelp {
         put(m, "Companion on a TV", "While you play on this device, a TV or monitor connected by cable or wireless shows the game's companion. With Play on the TV the game goes to the TV, and its companion stays on this device.", "Off");
         put(m, "TV and monitors", "What a connected TV or monitor shows. System leaves it to Android and the device, as for any app. Play on the TV starts a game full screen there, and the screen it left goes black.", "System");
         put(m, "Screen rotation", "Whether a game keeps the screen in landscape (either side, or one fixed side), or turns with the phone.", "Landscape");
+        put(m, "Picture position", "Where a game's picture sits when it leaves black bars: drag it, or put it at an edge or in the middle. Kept for each screen shape, for all games. In a game: the quick menu's Picture rows.", "Centre");
         put(m, "Keep the screen on while preparing", "Keeps the screen on while Home shows a game being prepared. Some phones stop a job once the screen goes off.", "On");
         // Users
         put(m, "Users", "The console's users, each with saves of their own, and the one games start with.", "Player");
