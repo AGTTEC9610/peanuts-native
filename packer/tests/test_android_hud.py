@@ -40,14 +40,13 @@ class Wiring(unittest.TestCase):
         self.assertIn("boolean classic = dev.peanuts.overlay.Hud.classic(ctx);", o)
         self.assertIn("if (bat || !classic) readBattery();", o)
         self.assertIn('return dev.peanuts.overlay.Hud.table(ctx, s, rate, fresh, level, mainCap(), batTemp, batLevel, charging, rss, memTotal, memAvail, memLow);', o)
-        for f, ctx in (('MainActivity.java', 'this'), ('SidePanel.java', 'act')):
-            t = (NX / f).read_text()
-            self.assertRegex(t, r'Overlay\.rows\(%s, box, null\);\n\s*dev\.peanuts\.overlay\.HudSettings\.rows\(%s, box\);' % (ctx, ctx), f)
-        sp = (NX / 'SidePanel.java').read_text()
+        self.assertRegex((NX / 'MainActivity.java').read_text(), r'Overlay\.rows\(this, box, null\);\n\s*dev\.peanuts\.overlay\.HudSettings\.rows\(this, box\);')
+        sp = (NX / 'SidePanel.java').read_text(encoding='utf-8')
+        self.assertIn('dev.peanuts.overlay.HudSettings.level(act, i);', sp)   # the in-game menu: the overlay as one slider
         self.assertRegex(sp, r'dev\.peanuts\.ui\.PanelPolish\.apply\(box\);')
         g = (NX / 'GameActivity.java').read_text()
         self.assertRegex(g, r'dev\.peanuts\.overlay\.Hud\.driver\(.*\);')
-        for f, n in (('Overlay.java', 10), ('MainActivity.java', 1), ('SidePanel.java', 1), ('GameActivity.java', 3)):   # the hooks in upstream's files, and no other line
+        for f, n in (('Overlay.java', 10), ('MainActivity.java', 1), ('GameActivity.java', 3)):   # the hooks in upstream's files, and no other line
             self.assertEqual(sum('dev.peanuts.overlay.Hud' in l for l in (NX / f).read_text().splitlines()), n, f + ': a hook added or gone; change the count with the hook')
         b = (PEA / 'Bridge.java').read_text()
         self.assertIn('public static native int frameTimes(float[] out);', b)

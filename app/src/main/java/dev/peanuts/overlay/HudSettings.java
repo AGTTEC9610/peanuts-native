@@ -90,6 +90,62 @@ public final class HudSettings {
         }
     }
 
+    // ---- The in-game menu's rows (dev.peanuts.app.SidePanel): the overlay as one slider, and its look
+
+    /** The slider's places: the overlay off, a preset, or the player's own lines */
+    public static final String[] LEVELS = {"Off", "Minimal", "Normal", "Full", "Custom"};
+    private static final String[] PRESETS = {"minimal", "normal", "full", "custom"};
+    public static final int CUSTOM = 4;
+
+    public static int level(Context c) {
+        SharedPreferences p = prefs(c);
+        return p.getBoolean("overlay", true) ? 1 + Math.max(0, Arrays.asList(PRESETS).indexOf(Hud.preset(p))) : 0;
+    }
+
+    /** Off keeps the preset; a preset turns its lines on and the others off, Custom keeps them as they are */
+    public static void level(Context c, int i) {
+        SharedPreferences p = prefs(c);
+        SharedPreferences.Editor e = p.edit().putBoolean("overlay", i > 0);
+        if (i > 0) {
+            String preset = PRESETS[i - 1];
+            e.putString(Hud.PRESET, preset);
+            Set<String> on = items(preset);
+            boolean pill = "pill".equals(Hud.style(p));
+            if (on != null) for (String[] l : LABELS) {
+                if (pill && "tag".equals(l[0]) && !"full".equals(preset)) e.remove("overlay_tag");   // as tagBox: unset is off under the pill and stays on for the table
+                else e.putBoolean("overlay_" + l[0], on.contains(l[0]));
+            }
+        }
+        e.commit();
+    }
+
+    /** The lines Custom chooses from: key and label; the throttle dot is Classic's alone */
+    public static String[][] lines(Context c) {
+        boolean dot = Hud.classic(c);
+        java.util.List<String[]> l = new java.util.ArrayList<>();
+        for (String[] x : LABELS) if (dot || !"throttle".equals(x[0])) l.add(x);
+        return l.toArray(new String[0][]);
+    }
+    /** How many are on, "9 of 14" */
+    public static String count(Context c) { int on = 0; for (String[] l : lines(c)) if (line(c, l[0])) on++; return on + " of " + lines(c).length; }
+    public static boolean line(Context c, String key) { return "tag".equals(key) ? Hud.tagOn(c) : prefs(c).getBoolean("overlay_" + key, true); }
+    public static void line(Context c, String key, boolean on) { prefs(c).edit().putBoolean("overlay_" + key, on).commit(); }
+
+    public static final String[] STYLES = {"pill", "table", "classic"}, STYLE_NAMES = {"Pill", "Table", "Classic"};
+    public static int style(Context c) { return Math.max(0, Arrays.asList(STYLES).indexOf(Hud.style(prefs(c)))); }
+    public static void style(Context c, int i) { prefs(c).edit().putString(Hud.STYLE, STYLES[i]).commit(); }
+    /** The place: 0..5, the top row's left, centre and right, then the bottom row's */
+    private static final String[] SPOTS = {"tl", "tc", "tr", "bl", "bc", "br"};
+    public static final String[] SPOT_NAMES = {"Top left", "Top centre", "Top right", "Bottom left", "Bottom centre", "Bottom right"};
+    public static int spot(Context c) { return Math.max(0, Arrays.asList(SPOTS).indexOf(Hud.corner(prefs(c)))); }
+    public static void spot(Context c, int i) { prefs(c).edit().putString(Hud.CORNER, SPOTS[i]).commit(); }
+    public static int sizeStep(Context c) { int v = prefs(c).getInt(Hud.SCALE, 100), at = 1; for (int i = 0; i < SIZES.length; i++) if (SIZES[i] == v) at = i; return at; }
+    public static void sizeStep(Context c, int i) { prefs(c).edit().putInt(Hud.SCALE, SIZES[i]).commit(); }
+    public static String[] sizeNames() { String[] n = new String[SIZES.length]; for (int i = 0; i < n.length; i++) n[i] = SIZES[i] + " %"; return n; }
+    /** Hidden while the bottom screen shows the stats page */
+    public static boolean hidesForStats(Context c) { return prefs(c).getBoolean(Hud.HIDE_FOR_STATS, true); }
+    public static void hidesForStats(Context c, boolean on) { prefs(c).edit().putBoolean(Hud.HIDE_FOR_STATS, on).commit(); }
+
     @SuppressWarnings("deprecation")
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(Hud.PREFS, Context.MODE_MULTI_PROCESS); }
 
@@ -207,7 +263,7 @@ public final class HudSettings {
         return row;
     }
 
-    /** The radio buttons' ids: fixed, as TouchControls.positionRows' (the panel is built again on each open; generateViewId would climb into other rows' ids) */
+    /** The radio buttons' ids: fixed (the sheet is built again on each open; generateViewId would climb into other rows' ids) */
     private static final int ID = 7600;
 
     /**
