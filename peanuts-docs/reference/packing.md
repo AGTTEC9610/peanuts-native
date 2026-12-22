@@ -559,6 +559,14 @@
 - **Check:** `KitsJvmTest` (`Kits.programs`), `tests/test_kits.py` (the wiring). On an AYN Thor with the signed `kits-0.2` manifest: both programs built from scratch, and the switch to Sonic Generations played Green Hill for about 8 minutes.
 - **Found on:** [SONIC X SHADOW GENERATIONS](../../games/01005EA01C0FC000/README.md) 1.1.0 (GitHub issues #2603 and #2666). Applies to every game with another program that has a kit of its own.
 
+### A mod for this game is refused as another game's (Android)
+
+- **Symptom:** installing a code mod stops with `This mod is for another game: its exefs/main.npdm is for title ID …, not this game`, though the zip has the game's own folder (`atmosphere/contents/<this title ID>/`) and the mod runs on a console.
+- **Cause:** the importer took the program ID in the mod's `main.npdm` for the mod's game in every layout. A console does not: Atmosphère writes the program's own ID over it when it loads the folder (`ldr_meta.cpp`), so mods ship with the npdm of whatever they were made from, and nobody notices.
+- **Fix:** every game (`ModImporter`, `Layout.byTitleId`): a mod that lies in a folder with this game's title ID (Atmosphère's, Ryujinx's, or a folder of that name) is this game's. The npdm is asked only when no such folder names the game, and another game's folder is still refused. The checks for a 32-bit npdm and for patches of other builds are as before.
+- **Check:** `tests/test_mod_importer.py` (`test_an_npdm_of_another_program_*`).
+- **Found on:** Jubbsticks' Additions 1.0.11 for Animal Crossing: New Horizons (`01006F8002326000`), whose npdm names `01006A800016E000` (GitHub issue igawa6/peanuts-native #1940).
+
 ### A mod port does not install on a game played from its NSP or XCI files (Android)
 
 - **Symptom:** with Settings' "Load NSP / XCI directly" on, installing a mod that a profile's mod port lays out (CTGP Deluxe on Mario Kart 8 Deluxe) stops with `Could not import the mod: nsp:<base>.nsp|<update>.nsp is not a file`, every time. With the option off (the game built as a `.nup`) the same mod installs.
