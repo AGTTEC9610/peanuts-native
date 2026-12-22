@@ -24,6 +24,9 @@ final class Xbox360Report {
     /** An input report (others, such as the lights' and the motors' answers, are left alone) */
     static boolean input(byte[] r, int n) { return n >= 14 && r[0] == 0 && (r[1] & 0xff) >= 14; }
 
+    /** A report with nothing pressed and both sticks centred: as long as input() needs */
+    static byte[] rest() { return new byte[14]; }
+
     /** The buttons word: bit i is {@link #KEYS}[i] */
     static int buttons(byte[] r) { return (r[2] & 0xff) | (r[3] & 0xff) << 8; }
 

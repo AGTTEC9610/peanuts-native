@@ -1935,6 +1935,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        if (usbPads != null) usbPads.focus(hasFocus);
         if (hasFocus && controls != null) controls.refreshPrefs();   // back from Settings (on-screen controller page): its changes
         if (hasFocus) immersive();   // the bars come back after a dialog, the keyboard or the notification shade
         else combo.reset();   // a dialog or the background: the combination's keys may come up elsewhere

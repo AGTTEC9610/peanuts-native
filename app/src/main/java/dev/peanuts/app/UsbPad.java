@@ -50,6 +50,7 @@ final class UsbPad {
     private final Map<Integer, Link> links = new HashMap<>();   // by id, on the UI thread
     private final java.util.Set<String> asked = new java.util.HashSet<>();   // the connections (device names) Android was asked about, once each
     private boolean started;
+    private volatile boolean focused;   // the game's window has the focus: only then a controller's input is the game's, as Android's own events (focus)
     /** After a plug-in, how long to wait for the permission Android gives with a kept answer (it starts UsbAttach after the attach broadcast) before asking */
     private static final long KEPT_WAIT_MS = 2000, KEPT_STEP_MS = 250;
 
@@ -69,6 +70,7 @@ final class UsbPad {
     void start() {
         if (usb == null || started) return;
         started = true;
+        focused = a.hasWindowFocus();
         IntentFilter f = new IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED);
         f.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
         f.addAction(GRANT);
@@ -84,6 +86,9 @@ final class UsbPad {
         links.clear();
         asked.clear();
     }
+
+    /** GameActivity's window got or lost the focus: behind a dialog or another app every button is let go and every stick centred until it is back */
+    void focus(boolean has) { focused = has; }
 
     /** Once a second (GameActivity.padPlayers): each ring shows its controller's player */
     void lights() { for (Link l : links.values()) l.lights(Native.devicePlayer(l.pad.id)); }
@@ -185,22 +190,26 @@ final class UsbPad {
         }
 
         private void read() {
-            byte[] r = new byte[Math.max(32, in.getMaxPacketSize())];
+            byte[] r = new byte[Math.max(32, in.getMaxPacketSize())], last = Xbox360Report.rest(), rest = Xbox360Report.rest();
             int held = 0;
             float[] ax = new float[Xbox360Report.AXES.length], was = new float[ax.length];
             while (open) {
+                long t0 = SystemClock.uptimeMillis();
                 int n = c.bulkTransfer(in, r, r.length, 250);   // an interrupt endpoint; -1 also when nothing came in 250 ms
-                if (n < 0 || !Xbox360Report.input(r, n)) continue;
-                int b = Xbox360Report.buttons(r), changed = b ^ held;
-                held = b;
                 long t = SystemClock.uptimeMillis();
+                if (n < 0 && t - t0 < 20) SystemClock.sleep(20);   // refused at once (unplugged, the detach still to come): no busy loop
+                if (Xbox360Report.input(r, n)) System.arraycopy(r, 0, last, 0, last.length);
+                else if (n >= 0) continue;
+                byte[] now = focused ? last : rest;   // checked after a quiet wait too, so a held button is let go when the focus goes
+                int b = Xbox360Report.buttons(now), changed = b ^ held;
+                held = b;
                 for (int i = 0; i < 16; i++) {
                     int code = Xbox360Report.KEYS[i];
                     if (code == 0 || (changed & 1 << i) == 0) continue;
                     KeyEvent e = new KeyEvent(t, t, (b & 1 << i) != 0 ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP, code, 0, 0, pad.id, 0, 0, InputDevice.SOURCE_GAMEPAD);
                     ui.post(() -> { if (open) host.key(e); });
                 }
-                Xbox360Report.axes(r, ax);
+                Xbox360Report.axes(now, ax);
                 if (Arrays.equals(ax, was)) continue;
                 System.arraycopy(ax, 0, was, 0, ax.length);
                 MotionEvent m = motion(t, ax);

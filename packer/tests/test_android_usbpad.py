@@ -65,6 +65,14 @@ class Wiring(unittest.TestCase):
         self.assertIn('int[] have = usb != null ? Xbox360Report.AXES : axesOf(e.getDevice(), e.getSource());', t)
         self.assertIn('if (usbPads != null) usbPads.lights();', t)
 
+    def test_no_input_behind_a_dialog_or_another_app(self):
+        # Android sends its own controllers' events to the focused window only; these are made here, so the reader lets everything go itself
+        self.assertIn('if (usbPads != null) usbPads.focus(hasFocus);', read(APP / 'GameActivity.java'))
+        t = read(APP / 'UsbPad.java')
+        self.assertIn('byte[] now = focused ? last : rest;', t)
+        self.assertIn('Xbox360Report.buttons(now)', t)
+        self.assertIn('Xbox360Report.axes(now, ax);', t)
+
     def test_rumble_motors(self):
         t = read(APP / 'Rumble.java')
         self.assertIn('interface Motor { void vibrate(int amp); void cancel(); }', t)

@@ -172,7 +172,6 @@
             android:screenOrientation="sensorLandscape"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density" />
-        <!-- Settings › Controls › On-screen controller, its Colors page, and its layout editor without a game (full screen and turned as a game's window: TouchEditor) -->
         <!-- A wired controller Peanuts reads itself (UsbPad, UsbAttach): its filter lets Android keep the player's yes, so the controller is not asked about again -->
         <activity android:name=".UsbAttach" android:exported="true" android:theme="@android:style/Theme.NoDisplay" android:taskAffinity="" android:excludeFromRecents="true" android:noHistory="true">
             <intent-filter>
@@ -180,6 +179,7 @@
             </intent-filter>
             <meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" android:resource="@xml/usb_pads" />
         </activity>
+        <!-- Settings › Controls › On-screen controller, its Colors page, and its layout editor without a game (full screen and turned as a game's window: TouchEditor) -->
         <activity android:name=".TouchPage" android:label="On-screen controller" android:exported="false" android:theme="@style/Theme.Peanuts" />
         <activity android:name=".TouchColors" android:label="Colors" android:exported="false" android:theme="@style/Theme.Peanuts" />
         <activity android:name=".TouchSkins" android:label="Skin" android:exported="false" android:theme="@style/Theme.Peanuts" />

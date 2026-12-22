@@ -22,6 +22,10 @@ public final class Xbox360ReportJvmTest {
         check(!Xbox360Report.input(rest, 8), "a short read is not input");
         Xbox360Report.axes(rest, ax);
         for (float v : ax) check(v == 0, "at rest every axis is 0");
+        byte[] none = Xbox360Report.rest();
+        Xbox360Report.axes(report(0xf0f0, 255, 255, 1, 1, 1, 1), ax); Xbox360Report.axes(none, ax);
+        check(Xbox360Report.input(none, none.length) == false && Xbox360Report.buttons(none) == 0, "rest: nothing pressed, and never taken for a read report");
+        for (float v : ax) check(v == 0, "rest: every axis back to 0");
 
         // A, B, X, Y, LB, RB, Guide, Start, Back, the stick presses: the key codes Android gives
         int[] bits = {12, 13, 14, 15, 8, 9, 10, 4, 5, 6, 7};
