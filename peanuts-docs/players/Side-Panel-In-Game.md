@@ -47,7 +47,7 @@ The peanut at the top of the rail: what only Peanuts does, for the running game.
 - **Battery target**: **Battery**, **Balanced** or **Max** sets the frame rate cap (as Performance does, and kept for the next start); **Play for** (30 minutes to 5 hours) moves the cap a step down or up every 30 seconds so the battery lasts that long. A game that changes its frame rate only at its next start says so.
 - **Bottom screen** (while the bottom screen shows Peanuts' own page): **Stats**, **Cover** or **Off** (black), for this game, at once.
 - **Save guard** (beta, off): a backup each time the game saves, beside your own backups, so **Restore saves** on the game's page brings one back. The newest 10 of its backups are kept; yours are never touched.
-- **Smoother next start** (experimental, off): learns the shaders the game uses, so its next start makes them before it begins and it stutters less. The line under it counts this session's stutters.
+- **Smoother next start**: **Learn shaders while playing** for this game, on unless you turn it off here or for all games in Settings > Graphics; under it this session's stutters, how many shaders were ready before the start and how many were new ([Settings: Performance](Settings-Performance.md#learn-shaders-while-playing)).
 - **Session report**: the frame rate over the session, the averages, the driver and the settings; **Export** (a file) and **Share** (text). Testers also get it with adb ([the session report](../development/SESSION-REPORT.md)).
 
 The live lines refresh once a second while the tab shows.
