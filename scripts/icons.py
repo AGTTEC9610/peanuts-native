@@ -80,6 +80,7 @@ ICONS = {
                      ("k", "M17.6 2.4C18 5.2 19 6.2 21.8 6.6C19 7 18 8 17.6 10.8C17.2 8 16.2 7 13.4 6.6C16.2 6.2 17.2 5.2 17.6 2.4Z")],
     "resize": [("s", "M14.5 4.5H19.5V9.5M19.5 4.5 14.5 9.5M9.5 19.5H4.5V14.5M4.5 19.5 9.5 14.5"), ("k", circle(12, 12, 1.9))],   # Size: out to both corners
     "text": [("s", "M5 8V5.5H19V8M12 5.5V18.5M9 18.5H15")],   # Text size: a T
+    "sharpness": [("s", "M12 3.3 20.7 12 12 20.7 3.3 12Z"), ("k", "M12 7.4 16.6 12 12 16.6Z")],   # Sharpness: a cut stone
     "list": [("s", "M10 6.5H20M10 12H20M10 17.5H20"), ("k", circle(5.5, 6.5, 1.7)), ("k", circle(5.5, 12, 1.7)), ("k", circle(5.5, 17.5, 1.7))],
     # Home's views (the View button, Settings › App › Look): Grid is "library", Compact is "list"
     # Row: the chosen cover large at the left, the next ones smaller beside it
