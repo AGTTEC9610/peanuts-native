@@ -205,7 +205,7 @@ final class Overlay {
     CharSequence tick() {
         ticks++;
         boolean fps = Prefs.overlayItem(ctx, "fps"), dot = Prefs.overlayItem(ctx, "throttle"), gpu = Prefs.overlayItem(ctx, "gpu"),
-                cpu = Prefs.overlayItem(ctx, "cpu"), bat = Prefs.overlayItem(ctx, "battery"), mem = Prefs.overlayItem(ctx, "memory");
+                cpu = Prefs.overlayItem(ctx, "cpu"), bat = Prefs.overlayItem(ctx, "battery"), mem = dev.peanuts.overlay.Hud.wants(ctx, "memory", "gamemem", "ram");
         boolean soc = Prefs.overlayItem(ctx, "soc");   // SoC temperature (SocTemp)
         if (!fps && !dot && !gpu && !cpu && !bat && !mem && !soc && !dev.peanuts.overlay.Hud.extra(ctx)) return null;   // && !soc (SocTemp), graph / driver items (Hud)
         if (mem) askMemory();
@@ -213,7 +213,7 @@ final class Overlay {
         if (dot) { readThermal(); level = level(); note(); }
         boolean classic = dev.peanuts.overlay.Hud.classic(ctx);
         if (bat || !classic) readBattery();   // Pill and Table warn about a hot battery even with its row off
-        boolean fresh = (fps || gpu) && Native.fps(rate);
+        boolean fresh = (fps || gpu || dev.peanuts.overlay.Hud.wants(ctx, "frame", "fg")) && Native.fps(rate);
 
         // One short item a line, so that the block fits in the black bar right of the game's 16:9 picture on a wide phone and stays off the game's own HUD
         SpannableStringBuilder s = new SpannableStringBuilder();
@@ -229,7 +229,7 @@ final class Overlay {
             else s.append(String.format(Locale.ROOT, "%.0f fps", rate[0]));
         }
         if (fps && fresh) line(s, String.format(Locale.ROOT, "%.1f ms", rate[2]));
-        String gen = fps && (rate[3] == 1 || rate[3] == 2) ? FrameGenChoice.running(Native.frameGenBackend()) : null;   // the generator running (ZeroFG, LSFG), null: none named
+        String gen = fresh && (rate[3] == 1 || rate[3] == 2) ? FrameGenChoice.running(Native.frameGenBackend()) : null;   // the generator running (ZeroFG, LSFG), null: none named
         dev.peanuts.overlay.Hud.generator(gen);   // the table's FG row and the pill's rate name it too
         if (fps && (rate[3] == 1 || rate[3] == 2)) line(s, gen != null ? gen : "FG");
         if (fps && rate[3] < 0) line(s, "no FG");   // the one chosen could not run (the in-game panel's "Now:" line says why)
@@ -246,7 +246,7 @@ final class Overlay {
             line(s, (Float.isNaN(batTemp) ? "" : String.format(Locale.ROOT, "%.0f°C ", batTemp)) + batLevel + (charging ? "% ⚡\uFE0E" : "%")
                     + dev.peanuts.overlay.FrameStats.powerText(w, charging));
         }
-        if (mem && memTotal > 0) {   // two short lines, as the others: the game process's resident set, then the phone's RAM in use / total, "low" in red when Android says so
+        if (Prefs.overlayItem(ctx, "memory") && memTotal > 0) {   // two short lines, as the others: the game process's resident set, then the phone's RAM in use / total, "low" in red when Android says so
             line(s, MemText.app(rss));
             line(s, MemText.system(memTotal, memAvail));
             if (memLow) {

@@ -115,20 +115,31 @@ public final class HudSettings {
                 if (pill && "tag".equals(l[0]) && !"full".equals(preset)) e.remove("overlay_tag");   // as tagBox: unset is off under the pill and stays on for the table
                 else e.putBoolean("overlay_" + l[0], on.contains(l[0]));
             }
+            if (on != null) for (String k : PARENT.keySet()) e.remove("overlay_" + k);   // Custom starts from the preset
         }
         e.commit();
     }
 
-    /** The lines Custom chooses from: key and label; the throttle dot is Classic's alone */
-    public static String[][] lines(Context c) {
-        boolean dot = Hud.classic(c);
-        java.util.List<String[]> l = new java.util.ArrayList<>();
-        for (String[] x : LABELS) if (dot || !"throttle".equals(x[0])) l.add(x);
-        return l.toArray(new String[0][]);
-    }
+    /** The lines with a switch of their own only in Custom, and the older switch each follows until the player sets it (Hud.item) */
+    static final java.util.Map<String, String> PARENT = java.util.Map.of("low", "graph", "frame", "fps", "fg", "fps", "gamemem", "memory", "ram", "memory");
+
+    /** Whether a preset's lines hold k: the generator comes with its frame rate, both memory lines with "memory"; 1% low and the frame time it names itself */
+    static boolean in(Set<String> on, String k) { return on.contains(k) || on.contains("fg".equals(k) ? "fps" : "gamemem".equals(k) || "ram".equals(k) ? "memory" : k); }
+
+    /** Every line each style can show, in its order: key, name, icon (pi_<name>) */
+    private static final String[][] PILL_LINES = {{"fps", "Frame rate", "gauge"}, {"graph", "Frame time graph", "pie"}, {"low", "1% low", "aim"}, {"soc", "Temperature", "temp"}, {"battery", "Battery", "battery"},
+            {"power", "Power", "usb"}, {"ram", "Memory in use", "memory"}, {"tag", "Build tag", "info"}};
+    private static final String[][] TABLE_LINES = {{"fps", "Frame rate", "gauge"}, {"graph", "Frame time graph", "pie"}, {"fg", "Frame generation", "frame-gen"}, {"low", "1% low", "aim"}, {"frame", "Frame time", "timing"},
+            {"gpu", "GPU load and clock", "gpu"}, {"cpu", "CPU clock", "cpu"}, {"soc", "Temperature", "temp"}, {"power", "Power", "usb"}, {"battery", "Battery", "battery"}, {"gamemem", "Memory of the game", "game"},
+            {"ram", "Memory in use", "memory"}, {"driver", "GPU driver", "driver"}, {"tag", "Build tag", "info"}};
+    private static final String[][] CLASSIC_LINES = {{"throttle", "Heat dot", "temp"}, {"fps", "Frame rate and frame time", "gauge"}, {"gpu", "GPU load and clock", "gpu"}, {"cpu", "CPU clocks", "cpu"},
+            {"soc", "Temperature", "temp"}, {"battery", "Battery", "battery"}, {"power", "Power, beside the battery", "usb"}, {"memory", "Memory", "memory"}, {"tag", "Build tag", "info"}};
+
+    /** The lines Custom chooses from in the style that is on */
+    public static String[][] lines(Context c) { int s = style(c); return s == 0 ? PILL_LINES : s == 1 ? TABLE_LINES : CLASSIC_LINES; }
     /** How many are on, "9 of 14" */
     public static String count(Context c) { int on = 0; for (String[] l : lines(c)) if (line(c, l[0])) on++; return on + " of " + lines(c).length; }
-    public static boolean line(Context c, String key) { return "tag".equals(key) ? Hud.tagOn(c) : prefs(c).getBoolean("overlay_" + key, true); }
+    public static boolean line(Context c, String key) { return "tag".equals(key) ? Hud.tagOn(c) : Hud.item(c, key); }
     public static void line(Context c, String key, boolean on) { prefs(c).edit().putBoolean("overlay_" + key, on).commit(); }
 
     public static final String[] STYLES = {"pill", "table", "classic"}, STYLE_NAMES = {"Pill", "Table", "Classic"};
