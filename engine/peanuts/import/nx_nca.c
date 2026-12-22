@@ -752,7 +752,8 @@ int nx_nca_open_store(NxNca *n, const NxContainer *c, const NxEntry *e, NxStore 
     if (kg >= 32 || kaek > 2) { snprintf(n->key_why, sizeof n->key_why, "key generation %d / key area index %d out of range", kg, kaek); }
     else if (n->has_rights) {
         uint8_t tk[16];
-        if (!find_titlekey(c, n->hdr + 0x230, tk)) snprintf(n->key_why, sizeof n->key_why, "no ticket for its rights id (not in the file, nor in title.keys)");
+        if (!find_titlekey(c, n->hdr + 0x230, tk)) snprintf(n->key_why, sizeof n->key_why, "%s", c && c->personal
+                ? "no ticket it can be read with: the file's is personalized (its title key is wrapped for one console)" : "no ticket for its rights id (not in the file, nor in title.keys)");
         else if (!nx_keys.has_titlekek[kg]) snprintf(n->key_why, sizeof n->key_why, "prod.keys has no titlekek_%02x", kg);
         else { NxAes k; nx_aes_init(&k, nx_keys.titlekek[kg]); nx_aes_decrypt_block(&k, tk, tk); nx_aes_init(&n->key, tk); memcpy(n->key_raw, tk, 16); n->key_ok = 1; }
     } else {

@@ -980,6 +980,10 @@ public final class BuildService extends Service {
                     throw new CompressedDumpFallback(why);
                 }
                 if (BuildWatch.full(why)) throw new BuildListener.Failure("Not enough free space to extract " + name + "'s code. Free up some space, then tap Retry.\n" + why, BuildListener.OUT_OF_SPACE);
+                // the file or the keys are what stopped it: the .nup import's cards (a stopped extract leaves what was there before)
+                String unread = Compressed.failure(why, name, true), needsKey = unread == null ? Compressed.keys(why, name, true) : null;
+                if (unread != null) throw new BuildListener.Failure(unread, BuildListener.FILE_DAMAGED);
+                if (needsKey != null) throw new BuildListener.Failure(needsKey, BuildListener.OTHER);
                 throw new IOException("Direct NSP/XCI setup failed: " + why);
             }
             if (r.update != null) {

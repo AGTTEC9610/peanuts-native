@@ -142,6 +142,14 @@
 - **Fix:** `nximport_keys` derives a missing key area key or title kek from `master_key_<nn>` and the sources, as Eden and hactool do; a key the file lists is kept. A meta NCA the keys cannot open is named with its file, and `Compressed.keys` gives the card the file, the missing key and what to do (new keys, then Retry). Tests: `engine/peanuts/import/tests/keys_test.c`, `test_compressed.py`.
 - **Found on:** Mario Kart 8 Deluxe (0100152000022000), its Booster Course Pass DLC, on 0.1.10 (issue #1427, POCO F7, Android 16). Applies to every game's DLC, update or base whose key generation the keys lack.
 
+### A file without its ticket stops the import with "Tap Retry" (Android)
+
+- **Symptom:** every build stops within a second at the import with "The import stopped. Tap Retry. ...", at every Retry, and the build log says "`<nca>`.nca in `<path>`: no ticket for its rights id (not in the file, nor in title.keys)". Played directly, the card shows the importer's own line, "the update program NCA cannot be decrypted: no ticket for its rights id".
+- **Cause:** the NCA is encrypted with a title key, and the file has no ticket to give it. A Retry reads the same file. `Compressed.failure` had no case for it, and the direct extract asked neither `failure` nor `keys` for any error. A file whose ticket is personalized (made for one console) was called one without a ticket by the .nup import.
+- **Fix:** `Compressed.failure` names the file and says that its ticket is missing, or that it works only on its own console, and to dump that file again; the card opens the game page instead of offering Retry. The direct extract uses the same cards as the .nup import, for damaged files and missing keys too. `nx_nca.c` tells a personalized ticket from a missing one.
+- **Check:** `tests/test_compressed.py` `test_no_ticket_in_a_players_words` (the reports' own messages) and `engine/peanuts/import/tests/direct_test.c`. Not run on a phone.
+- **Found on:** GitHub issues #1662 (Pokémon Legends: Z-A's DLC), #2559 (Hades) and #2682 (Fire Emblem Engage's update). Applies to every imported game.
+
 ### A whole DLC is called cut off: its meta NCA's entry runs past the file's end (Android)
 
 - **Symptom:** the import stops with a DLC the player can open elsewhere (Eden runs it): `import: the importer returned -1: <file>.nsp: <id>.cnmt.nca lies outside its file (114960 + 19968 > 124112 bytes): the file is cut off`, and the card says the file is cut off and to copy it again, which does not help. The same DLC of another region, the same size to the byte, imports. The DLC's `dlc:` line in the build log has no `holds dlc …`, since the probe opens the same meta NCA.
