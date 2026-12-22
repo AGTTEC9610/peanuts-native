@@ -32,7 +32,7 @@ class SplitSide(unittest.TestCase):
         os.environ.update(DM_OODLE_HOST=str(host), DM_OODLE_MODULES=self.tmp.name, DM_SPLIT_DECODER_OFF='1', DM_GAME='0100000000010000')
         import shader_split
         self.ss, self.read, self.scan = shader_split, [], shader_split.ue_inline_shaders
-        shader_split.ue_inline_shaders = lambda d, label, out, *a: self.read.append(label)   # what was decoded, not scanned for shaders
+        shader_split.ue_inline_shaders = lambda d, label, out, *a: self.read.append(label)  # pyright: ignore[reportAttributeAccessIssue]  (what was decoded, not scanned for shaders)
 
     def tearDown(self):
         self.ss.ue_inline_shaders = self.scan
@@ -58,7 +58,7 @@ class SplitSide(unittest.TestCase):
             self.assertIn('own decoder', why); self.assertNotIn('damaged', why)
 
     def test_a_trinity_file(self):
-        import test_trinity_decode_isolation as t
+        import test_trinity_decode_isolation as t  # pyright: ignore[reportMissingImports]  (packer/tests is on the path at run time)
         b, at = t.pack_file([(3, 9, bytes(30))])
         p = Path(self.tmp.name) / 'data.trpfs'; p.write_bytes(b)
         got = self.ss.trinity_shaders(str(p), 'arc/data.trpfs', [(at, 'arc/a.trpak')], [])
