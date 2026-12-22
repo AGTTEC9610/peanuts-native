@@ -55,6 +55,8 @@ public final class Pop {
         d.show();
         Window w = d.getWindow();
         noBars(w);
+        View in = s.scrolling();
+        if (in != null) Look.soft(in);
         int screen = a.getResources().getDisplayMetrics().widthPixels;
         w.setLayout(Math.min(Look.dp(a, widthDp + 32), screen), ViewGroup.LayoutParams.WRAP_CONTENT);   // 16 dp of the panel's inset on each side
         w.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);

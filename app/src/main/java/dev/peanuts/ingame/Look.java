@@ -80,6 +80,13 @@ public final class Look {
         return d;
     }
 
+    /** Rows that go under an edge fade out there instead of being cut, and no grey bar comes and goes beside them */
+    public static void soft(android.view.View scroll) {
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setVerticalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(dp(scroll.getContext(), 24));
+    }
+
     /** The controller's focus: the panel's own frame (SidePanel.focusMoved), a yellow ring with a light yellow tint, here with the row's corners */
     public static GradientDrawable focus(Context c, float radiusDp) {
         GradientDrawable d = new GradientDrawable();

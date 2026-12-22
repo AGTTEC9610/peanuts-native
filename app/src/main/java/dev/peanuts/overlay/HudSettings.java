@@ -155,7 +155,7 @@ public final class HudSettings {
     public static void spot(Context c, int i) { prefs(c).edit().putString(Hud.CORNER, SPOTS[i]).commit(); }
     public static int sizeStep(Context c) { int v = prefs(c).getInt(Hud.SCALE, 100), at = 1; for (int i = 0; i < SIZES.length; i++) if (SIZES[i] == v) at = i; return at; }
     public static void sizeStep(Context c, int i) { prefs(c).edit().putInt(Hud.SCALE, SIZES[i]).commit(); }
-    public static String[] sizeNames() { String[] n = new String[SIZES.length]; for (int i = 0; i < n.length; i++) n[i] = SIZES[i] + " %"; return n; }
+    public static String[] sizeNames() { String[] n = new String[SIZES.length]; for (int i = 0; i < n.length; i++) n[i] = SIZES[i] + "%"; return n; }
     /** Hidden while the bottom screen shows the stats page */
     public static boolean hidesForStats(Context c) { return prefs(c).getBoolean(Hud.HIDE_FOR_STATS, true); }
     public static void hidesForStats(Context c, boolean on) { prefs(c).edit().putBoolean(Hud.HIDE_FOR_STATS, on).commit(); }
@@ -224,9 +224,9 @@ public final class HudSettings {
         int cur = p.getInt(Hud.SCALE, 100), at = 1;
         for (int i = 0; i < SIZES.length; i++) if (SIZES[i] == cur) at = i;
         bar.setProgress(at);
-        label.setText("Size " + SIZES[at] + " %");
+        label.setText("Size " + SIZES[at] + "%");
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int v, boolean user) { label.setText("Size " + SIZES[v] + " %"); p.edit().putInt(Hud.SCALE, SIZES[v]).apply(); }
+            @Override public void onProgressChanged(SeekBar s, int v, boolean user) { label.setText("Size " + SIZES[v] + "%"); p.edit().putInt(Hud.SCALE, SIZES[v]).apply(); }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}
         });

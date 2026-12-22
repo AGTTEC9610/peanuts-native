@@ -75,6 +75,12 @@ public class Sheet extends AlertDialog.Builder {
     /** A close button at the end of the title's line (a touch; a controller has B) */
     public Sheet closes() { closes = true; return this; }
 
+    /** What scrolls in the dialog made last, null for none */
+    public ScrollView scrolling() {
+        View v = content instanceof LinearLayout && foot != null ? ((LinearLayout) content).getChildAt(0) : content;
+        return v instanceof ScrollView ? (ScrollView) v : null;
+    }
+
     /** A line that stays in sight under the scrolling content (the in-game dialogs' buttons) */
     public Sheet foot(View v) { foot = v; return this; }
 

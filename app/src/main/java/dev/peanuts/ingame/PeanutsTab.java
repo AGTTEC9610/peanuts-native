@@ -342,6 +342,7 @@ public final class PeanutsTab extends LinearLayout {
         tiles.setOrientation(HORIZONTAL);
         tiles.setPadding(0, Look.dp(a, 8), 0, 0);
         TextView[] fps = tile(a, tiles, "FPS"), pow = tile(a, tiles, "POWER"), bat = tile(a, tiles, "BATTERY"), soc = tile(a, tiles, "SOC");
+        ((LinearLayout.LayoutParams) tiles.getChildAt(1).getLayoutParams()).weight = 1.3f;   // "Charging" beside "100%"
         card.addView(tiles);
         line.setPadding(0, Look.dp(a, 8), 0, 0);
         line.setVisibility(GONE);
@@ -356,7 +357,7 @@ public final class PeanutsTab extends LinearLayout {
             float avg = Session.average(true, 150);   // the last five minutes
             pow[1].setText(Float.isNaN(avg) ? "" : String.format(Locale.ROOT, "%.1f W average", avg));
             int lv = Session.level(), left = Session.minutesLeft();
-            bat[0].setText(lv < 0 ? NONE : lv + " %");
+            bat[0].setText(lv < 0 ? NONE : lv + "%");
             bat[1].setText(left > 0 ? GameStats.duration(left) + " left" : "");
             int s = Session.soc(), pk = Session.socPeak();
             soc[0].setText(s == dev.peanuts.overlay.SocTemp.NONE ? NONE : s + " °C");

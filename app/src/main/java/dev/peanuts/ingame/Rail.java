@@ -141,9 +141,7 @@ public final class Rail {
         col.addView(rows, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         if (game != null) {
             gameRows = new ScrollView(c);
-            gameRows.setVerticalScrollBarEnabled(false);
-            gameRows.setVerticalFadingEdgeEnabled(true);   // a row cut by the screen's edge or by Stop below fades out instead of ending in a hard line
-            gameRows.setFadingEdgeLength(Look.dp(c, 28));
+            Look.soft(gameRows);   // also a row cut by Stop below
             gameRows.setPadding(Look.dp(c, 10), Look.dp(c, 16), Look.dp(c, 10), 0);   // no bottom padding: the fade lies on the edge where the rows are cut
             gameRows.setClipToPadding(false);
             gameRows.addView(game);
@@ -154,7 +152,21 @@ public final class Rail {
             col.addView(gameFoot, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         } else { gameRows = null; gameFoot = null; }
         // The foot: what the focused row does, and at its right the controller's buttons (dev.peanuts.ingame.Pop.hints)
-        foot = new LinearLayout(c);
+        foot = new LinearLayout(c) {
+            // The buttons stand beside the line where it keeps the room for its words, else under it (a handheld's narrow menu)
+            @Override protected void onMeasure(int w, int h) {
+                int least = 0;
+                if (hints != null) {
+                    hints.measure(0, 0);
+                    int room = MeasureSpec.getSize(w) - getPaddingLeft() - getPaddingRight();
+                    boolean under = room - hints.getMeasuredWidth() - Look.dp(c, 12) < Look.dp(c, 230);
+                    if (under != (getOrientation() == VERTICAL)) stack(under);
+                    if (under) least = help.getLineHeight() * 2 + hints.getMeasuredHeight() + Look.dp(c, 6) + getPaddingTop() + getPaddingBottom();   // under a finger the buttons go, their room stays
+                }
+                if (least != getMinimumHeight()) setMinimumHeight(least);
+                super.onMeasure(w, h);
+            }
+        };
         foot.setOrientation(LinearLayout.HORIZONTAL);
         foot.setGravity(Gravity.CENTER_VERTICAL);
         foot.setBackgroundColor(FOOT);
@@ -185,6 +197,15 @@ public final class Rail {
 
     private static final int FOOT = 0xFF1A1B1E;
 
+    private void stack(boolean under) {
+        foot.setOrientation(under ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        help.setLayoutParams(new LinearLayout.LayoutParams(under ? ViewGroup.LayoutParams.MATCH_PARENT : 0, ViewGroup.LayoutParams.WRAP_CONTENT, under ? 0 : 1));
+        if (hints == null) return;
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (under) { l.gravity = Gravity.END; l.topMargin = Look.dp(c, 4); } else l.leftMargin = Look.dp(c, 12);
+        hints.setLayoutParams(l);
+    }
+
     /** The foot's line */
     public void help(String line) {
         help.setText(line == null ? "" : line);
@@ -195,11 +216,12 @@ public final class Rail {
     public void buttons() {
         boolean pad = Pop.padAttached();
         if (pad != (hints != null)) {
-            if (hints != null) { foot.removeView(hints); hints = null; }
+            if (hints != null) { foot.removeView(hints); hints = null; stack(false); }
             else {
                 LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 l.leftMargin = Look.dp(c, 12);
                 foot.addView(hints = Pop.hints(c), l);
+                stack(foot.getOrientation() == LinearLayout.VERTICAL);
             }
         }
         boolean used = pad && !touch.getAsBoolean();

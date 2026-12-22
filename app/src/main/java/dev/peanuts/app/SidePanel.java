@@ -81,6 +81,7 @@ final class SidePanel extends FrameLayout {
         int p = Math.round(16 * dp);
         box.setPadding(p, p, p, p);
         scroll = new ScrollView(a);
+        dev.peanuts.ingame.Look.soft(scroll);
         scroll.addView(box);
         LinearLayout sh = new LinearLayout(a);   // the tab bar fixed at the top, the tab's rows scrolling under it
         sh.setOrientation(LinearLayout.VERTICAL);
@@ -785,7 +786,7 @@ final class SidePanel extends FrameLayout {
             send.run();
         });
         say.run();
-        size[0] = k.slider(ID_PICTURE, "resize", "Size", "Smaller leaves room for the on-screen controls.", PictureFit.steps(), PictureFit.stepOfSize(sz), i -> PictureFit.sizeOfStep(i) + " %", i -> send.run());
+        size[0] = k.slider(ID_PICTURE, "resize", "Size", "Smaller leaves room for the on-screen controls.", PictureFit.steps(), PictureFit.stepOfSize(sz), i -> PictureFit.sizeOfStep(i) + "%", i -> send.run());
         TouchControls t = rows.touch();
         float y = t.picturePosition();
         k.choice(ID_PLACE, "place", "Position", "Where the picture sits in the free space of this screen.", new String[] {"Top", "Centre", "Bottom"}, Math.abs(y * 2 - Math.round(y * 2)) < 0.02f ? Math.round(y * 2) : -1, i -> t.setPicturePosition(i / 2f));   // -1: moved somewhere else (Arrange screens)
@@ -820,9 +821,9 @@ final class SidePanel extends FrameLayout {
         k.section("On-screen controls");
         k.choice(ID_TOUCH, "touch-controls", "Show", "Auto hides them while a controller is in use.", TouchControls.MODE_NAMES, t.mode(), i -> { boolean off = t.mode() == TouchControls.MODE_OFF; t.pickMode(i); if (off != (i == TouchControls.MODE_OFF)) restyle(ID_TOUCH); });
         if (t.mode() != TouchControls.MODE_OFF) {
-            k.slider(0, "contrast", "Opacity", "How strongly the buttons cover the game.", 90, t.opacityPct() - 10, i -> i + 10 + " %", i -> t.opacityPct(i + 10));
+            k.slider(0, "contrast", "Opacity", "How strongly the buttons cover the game.", 90, t.opacityPct() - 10, i -> i + 10 + "%", i -> t.opacityPct(i + 10));
             int lo = dev.peanuts.touch.ControllerSettings.SIZE_LO;
-            k.slider(0, "resize", "Size", "All buttons at once.", dev.peanuts.touch.ControllerSettings.SIZE_HI - lo, t.sizePct() - lo, i -> i + lo + " %", i -> t.sizePct(i + lo));
+            k.slider(0, "resize", "Size", "All buttons at once.", dev.peanuts.touch.ControllerSettings.SIZE_HI - lo, t.sizePct() - lo, i -> i + lo + "%", i -> t.sizePct(i + lo));
             k.open(0, "edit", "Edit layout", "Move, resize and hide each button over the game.", "", t::startEditLayout);
         }
         k.toggle(0, "log", "Log over the game", "The newest lines of the game's log, for a bug report.", TouchControls.showLog(act), on -> TouchControls.showLog(act, on));

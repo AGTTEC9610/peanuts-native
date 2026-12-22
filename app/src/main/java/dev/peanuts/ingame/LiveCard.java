@@ -118,7 +118,7 @@ public final class LiveCard extends LinearLayout {
             double t = end;
             for (int i = n - 1; i >= 0 && at - t < SPAN; i--) { most = Math.max(most, ms[i]); sum += ms[i]; k++; t -= ms[i]; }
             if (k > 1) {
-                float goal = Math.max(most, 2 * sum / k);   // even frames lie in the middle, a long one goes up
+                float goal = Math.max(2 * sum / k, Math.min(3 * sum / k, most));   // even frames lie in the middle; a long one goes up, a very long one does not press the others flat
                 hi = hi == 0 || !moves ? goal : hi + (goal - hi) * Math.min(1, dt / 200);
                 float pad = p.getStrokeWidth(), px = 0, py = 0;
                 t = end;
