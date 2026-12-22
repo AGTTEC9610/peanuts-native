@@ -26,7 +26,8 @@ A mod for one of the game's DLC keeps its files in a folder named after the DLC'
 
 A mod for a DLC that is not packed that way installs as files of the game. To send its files to the DLC, tap **Apply files to**
 under the mod and pick the DLC, shown with its title ID. The row is there for mods of files alone, when the game has DLC. It says
-**The game** until you change it, and a change applies from the game's next start.
+**The game** until you change it, and a change applies from the game's next start. If the row says **not installed**, the game no
+longer has that DLC, and the mod does nothing until you add the DLC again or pick another place.
 
 A mod whose zip has other folders beside `atmosphere/`, such as Cobalt's `engage/` for Fire Emblem Engage, keeps them as files of
 the game's SD card, and its row says **SD card files**. A zip with nothing but such folders installs the same way: Cobalt's mods,

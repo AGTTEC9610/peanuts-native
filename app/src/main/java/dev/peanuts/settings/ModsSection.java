@@ -418,9 +418,9 @@ public final class ModsSection {
         return row;
     }
 
-    /** "DLC 2 (010055D009F79002)", and that it is not there when the game does not have it */
+    /** "DLC 2 (010055D009F79002)", ", not installed" when the game does not have it: the mod's files go nowhere then */
     private String addOnName(int index) {
-        return "DLC " + index + " (" + ModStore.addOnTitleId(titleId, index) + ")" + (addOns == null || addOns.contains(index) ? "" : ": not found");
+        return "DLC " + index + " (" + ModStore.addOnTitleId(titleId, index) + ")" + (addOns == null || addOns.contains(index) ? "" : ", not installed");
     }
 
     private void addOnSheet(ModStore.Mod m) {
