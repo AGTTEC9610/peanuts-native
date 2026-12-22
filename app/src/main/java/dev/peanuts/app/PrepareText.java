@@ -51,6 +51,8 @@ public final class PrepareText {   // Home and Prepare use the same failure summ
             + "|NotImplementedError|RecursionError|SyntaxError|LookupError)\\b");
     /** Python exceptions of reading or writing a file: the files or the storage, which Retry (or a new dump) can mend */
     static final Pattern READ_EXCEPTION = Pattern.compile("^(OSError|IOError|EOFError|FileNotFoundError|PermissionError|IsADirectoryError|UnicodeDecodeError|BlockingIOError)\\b");   // the runner names an exception by type(e).__name__: zlib.error and struct.error are a bare "error", left to the generic Retry
+    /** How pack_android.py names a module's rewrite that stopped (rewrite_stopped), before the rewriter's own reason: GitHub #2737 */
+    private static final Pattern REWRITER = Pattern.compile("^patch_nso\\.py ended with exit code -?\\d+ on [\\w.-]+(?: \\(variant [^)]*\\))?:\\s*");
     /** The app's own folder for the packer's copy of the repository: shortened in the technical line to the repository's own path */
     private static final Pattern REPO_COPY = Pattern.compile("/data/(?:data|user/\\d+)/[\\w.]+/files/pack/[0-9a-f]+/repo/");
 
@@ -148,14 +150,15 @@ public final class PrepareText {   // Home and Prepare use the same failure summ
         if (key.find())
             return coded(ID_PROFILE_KEY, step, code, red, new Failure(step + " stopped: this app version's setup for this game lacks its '" + key.group(1) + "' entry, so Retry "
                     + "will stop the same way. Check Settings › Updates for a newer version, or share the build log with a bug report.", detail, FIX_UPDATE));
-        Matcher bug = BUG_EXCEPTION.matcher(red);
+        String why = REWRITER.matcher(red).replaceFirst("");
+        Matcher bug = BUG_EXCEPTION.matcher(why);
         if (bug.find())
             return coded(ID_TOOL_BUG, step, code, red, new Failure(step + " stopped on a bug in the app's tools (" + bug.group(1) + "), so Retry will stop the same way. "
                     + "Check Settings › Updates for a newer version, or share the build log with a bug report.", detail, FIX_UPDATE));
-        Matcher io = READ_EXCEPTION.matcher(red);
+        Matcher io = READ_EXCEPTION.matcher(why);
         if (io.find())
             return coded(ID_READ, step, code, red, new Failure(step + " stopped: a file could not be read or written (" + io.group(1) + "). " + RETRY_SHARE, detail, FIX_RETRY));
-        if (StopReason.EXCEPTION.matcher(red).matches() || red.contains("Traceback") || red.contains(".py:"))
+        if (StopReason.EXCEPTION.matcher(why).matches() || red.contains("Traceback") || red.contains(".py:"))
             return coded(ID_EXCEPTION, step, code, red, new Failure(step + " stopped on an unexpected error. " + RETRY_SHARE, detail, FIX_RETRY));
         return coded(ID_STOPPED, step, code, red, new Failure(what + " " + RETRY_SHARE, detail, FIX_RETRY));
     }
