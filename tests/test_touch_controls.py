@@ -307,6 +307,35 @@ class Wiring(unittest.TestCase):
         self.assertIn('editor.setPresses(s, got);', t)
         self.assertIn('if (editor.add(got, 0.5f, 0.5f) < 0)', t)
 
+    def test_press_vibration(self):
+        t = VIEW.read_text(encoding='utf-8')
+        page = (VIEW.parent / 'TouchPage.java').read_text(encoding='utf-8')
+        hap = (VIEW.parent / 'PressHaptics.java').read_text(encoding='utf-8')
+        feel = (TOUCH / 'PressFeel.java').read_text(encoding='utf-8')
+        # a press of a control plays the chosen vibration; the editor's own taps keep the key tap
+        self.assertEqual(t.count('pressFeel.play()'), 1)
+        self.assertIn('if (tick && haptics) pressFeel.play();', t)
+        self.assertIn('pressFeel.set(PressFeel.steps(p.getString(own(p, PressFeel.FEEL), PressFeel.SYSTEM)', t)
+        # Android's primitives, a fallback where the motor has not got them, and the system's touch setting obeyed
+        for name in ('CLICK = 1', 'THUD = 2', 'SPIN = 3', 'QUICK_RISE = 4', 'SLOW_RISE = 5', 'QUICK_FALL = 6', 'TICK = 7', 'LOW_TICK = 8'):
+            self.assertIn(name, feel)
+        # primitives where the motor has them, else the phone's predefined effects one after the other, else pulses
+        self.assertIn('if (v.areAllPrimitivesSupported(prims)) return PRIMITIVES;', hap)
+        self.assertIn('if (v.areAllEffectsSupported(effects) != Vibrator.VIBRATION_EFFECT_SUPPORT_NO) return PREDEFINED;', hap)
+        self.assertIn('parts[k] = predefined(PressFeel.predefined(steps.get(k).kind));', hap)
+        self.assertIn('catch (IllegalArgumentException e) { return VibrationEffect.createPredefined(PressFeel.publicEffect(effect)); }', hap)
+        self.assertIn('VibrationEffect.createWaveform(PressFeel.timings(steps), PressFeel.amplitudes(steps, strength), -1)', hap)
+        self.assertIn('if (Build.VERSION.SDK_INT >= 33) vibrator.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH));', hap)
+        self.assertIn('view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)', hap)
+        # the page: the choice, its strength, your own; a game may have its own, a .pnc carries them
+        self.assertIn('feelRow = row("haptics", "Vibration", feelLabel(), v -> pressFeel()).chevron(this);', page)
+        self.assertIn('slider("haptics", "Vibration strength", PressFeel.STRENGTH, PressFeel.STRENGTH_DEFAULT, 10, 100)', page)
+        self.assertIn('new dev.peanuts.ui.Sheet(this).setTitle("Your own vibration")', page)
+        cs = (TOUCH / 'ControllerSettings.java').read_text(encoding='utf-8')
+        pnc = (TOUCH / 'Pnc.java').read_text(encoding='utf-8')
+        self.assertIn('PressFeel.FEEL, PressFeel.OWN, PressFeel.STRENGTH', cs)
+        self.assertIn('PressFeel.FEEL, "s", PressFeel.OWN, "s", PressFeel.STRENGTH, "f"', pnc)
+
     def test_snapshots_from_the_code_before(self):
         head = SNAPSHOTS.read_text(encoding='utf-8').splitlines()[0]
         self.assertIn('8f11b3190', head)
@@ -323,7 +352,7 @@ class TouchJvm(unittest.TestCase):
             src = [str(p) for p in sorted(TOUCH.glob('*.java'))] + [str(JSON)] + [str(p) for p in sorted(TESTS.glob('*.java'))]
             c = subprocess.run(['javac', '-Xlint:all', '-Werror', '-encoding', 'UTF-8', '-d', d, *src], capture_output=True, text=True)
             self.assertEqual(c.returncode, 0, c.stderr)
-            for name, args in (('ControlsDocJvmTest', []), ('LegacyLayoutJvmTest', [str(SNAPSHOTS)]), ('EditorModelJvmTest', []), ('ControllerSettingsJvmTest', []), ('GameLayoutsJvmTest', []), ('ColorsJvmTest', []), ('AutoHideJvmTest', []), ('OverlayImportJvmTest', []), ('Armsx2ImportJvmTest', []), ('PncJvmTest', []), ('PncRoundTripJvmTest', []), ('PresetsJvmTest', []), ('KitLayoutsJvmTest', []), ('SkinZipJvmTest', [])):
+            for name, args in (('ControlsDocJvmTest', []), ('LegacyLayoutJvmTest', [str(SNAPSHOTS)]), ('EditorModelJvmTest', []), ('ControllerSettingsJvmTest', []), ('GameLayoutsJvmTest', []), ('ColorsJvmTest', []), ('AutoHideJvmTest', []), ('OverlayImportJvmTest', []), ('Armsx2ImportJvmTest', []), ('PncJvmTest', []), ('PncRoundTripJvmTest', []), ('PresetsJvmTest', []), ('KitLayoutsJvmTest', []), ('SkinZipJvmTest', []), ('PressFeelJvmTest', [])):
                 with self.subTest(name):
                     r = subprocess.run(['java', '-cp', d, 'dev.peanuts.touch.' + name, *args], capture_output=True, text=True)
                     self.assertEqual(r.returncode, 0, r.stderr)

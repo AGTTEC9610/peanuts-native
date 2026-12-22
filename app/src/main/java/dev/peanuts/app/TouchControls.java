@@ -36,6 +36,7 @@ import dev.peanuts.touch.GameLayouts;
 import dev.peanuts.touch.KitLayouts;
 import dev.peanuts.touch.LegacyLayout;
 import dev.peanuts.touch.Presets;
+import dev.peanuts.touch.PressFeel;
 
 /**
  * The on-screen controls over the game's SurfaceView: a virtual Pro Controller drawn by the launcher and driven by the host. The view places each control from the
@@ -83,6 +84,7 @@ final class TouchControls extends View {
     private float opacity, scale;
     private boolean roomy;   // the default grows on a large screen (keepOldSize)
     private boolean haptics, fit;   // fit: Fit to screen, everything shrinks on a short screen
+    private final PressHaptics pressFeel = new PressHaptics(this);   // what a press of a control plays (Settings › On-screen controller › Vibration)
     private float gridDp = ControllerSettings.GRID_DP;   // Grid size: a centre dragged with Grid on lands on a multiple of it
 
     // The layout in pixels, as the host has it (src: each one's index in the screen's list of controls)
@@ -196,6 +198,8 @@ final class TouchControls extends View {
         opacity = p.getFloat(own(p, "opacity"), ControllerSettings.OPACITY);
         scale = p.getFloat(own(p, "scale"), ControllerSettings.SIZE);
         haptics = p.getBoolean(own(p, "haptics"), ControllerSettings.HAPTICS);
+        pressFeel.set(PressFeel.steps(p.getString(own(p, PressFeel.FEEL), PressFeel.SYSTEM), p.getString(own(p, PressFeel.OWN), null)),
+                p.getFloat(own(p, PressFeel.STRENGTH), PressFeel.STRENGTH_DEFAULT));
         fit = p.getBoolean(own(p, "fit"), ControllerSettings.FIT);
         hideAfter = p.getInt(own(p, "hide_after"), ControllerSettings.HIDE_AFTER);
         beside = p.getBoolean(own(p, "beside"), ControllerSettings.BESIDE);
@@ -1372,7 +1376,7 @@ final class TouchControls extends View {
             if ((pressed[i] & ~prev[i]) != 0) tick = true;
             prev[i] = pressed[i];
         }
-        if (tick && haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        if (tick && haptics) pressFeel.play();
         if (changed) invalidate();
     }
 

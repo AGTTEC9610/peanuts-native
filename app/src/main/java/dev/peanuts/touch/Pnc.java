@@ -68,7 +68,7 @@ public final class Pnc {
     public static final Map<String, Character> SETTINGS;
     static {
         Map<String, Character> m = new LinkedHashMap<>();
-        String[] f = {"mode", "i", "button", "b", "hide_after", "i", "scale", "f", "opacity", "f", "fit", "b", "haptics", "b", "beside", "b", "stick_l", "s",
+        String[] f = {"mode", "i", "button", "b", "hide_after", "i", "scale", "f", "opacity", "f", "fit", "b", "haptics", "b", PressFeel.FEEL, "s", PressFeel.OWN, "s", PressFeel.STRENGTH, "f", "beside", "b", "stick_l", "s",
                 "stick_r", "s", "invert_y", "b", "invert_x", "b", "swipe", "f", "skin", "s", "grid", "b", "grid_size", "i", "backdrop", "s"};
         for (int k = 0; k < f.length; k += 2) m.put(f[k], f[k + 1].charAt(0));
         for (String s : ControllerSettings.SHIFTS) { m.put(ControllerSettings.shiftKey(s, true), 'f'); m.put(ControllerSettings.shiftKey(s, false), 'f'); }
