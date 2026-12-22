@@ -113,7 +113,7 @@ public final class GameScreen extends Presentation {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         Themes.apply(getContext());   // the chosen theme: a presentation's context starts from the display's, not the game's
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);   // the game keeps the controller
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);   // the game keeps the controller; a keyboard goes over this window (CompanionPage)
         getWindow().setDecorFitsSystemWindows(false);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(PUi.col(getContext(), R.color.pn_bg)));
         boolean menuHere = dev.peanuts.ingame.BottomMenu.on(getContext());   // a swipe up from the bottom edge opens the in-game menu here (BottomMenu.edgeRoot)

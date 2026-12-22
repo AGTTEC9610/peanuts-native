@@ -2,6 +2,7 @@
 system bars and takes Back as the game's Back; the page is a panel above it that never takes the focus. Where the game and the companion go when Android moves
 the game (Recents) or a display goes away is ScreenPlace, and how the companion gets a second display that takes one window at a time (Android 17, #3405) is
 ScreenTurn. The rules (ScreenKeys, ScreenPlace, ScreenTurn) run on the JVM with app/src/jvmtest's tests; skipped without a JDK."""
+import re
 import shutil
 import subprocess
 import tempfile
@@ -59,6 +60,17 @@ class Windows(unittest.TestCase):
         self.assertIn('new CompanionPage(this, p,', content)   # the panel's window, which the page makes NOT_FOCUSABLE (black while a game is on the TV: test_tv_screens.py)
         page = (PEANUTS / 'CompanionPage.java').read_text(encoding='utf-8')
         self.assertIn('FLAG_NOT_FOCUSABLE', page[page.index('View create()'):page.index('void start()')])
+
+    def test_a_keyboard_goes_over_every_window_that_takes_no_focus(self):
+        # Android puts a keyboard right above the topmost window that can be its target; NOT_FOCUSABLE alone is none, so the keyboard came up under the page (#958)
+        app = PEANUTS.parent
+        found = 0
+        for f in sorted(app.rglob('*.java')):
+            for line in f.read_text(encoding='utf-8').splitlines():
+                if not re.search(r'(add|clear)Flags\(.*FLAG_NOT_FOCUSABLE', line) or 'FLAG_NOT_TOUCHABLE' in line: continue   # (a toast is above it anyway)
+                self.assertIn('FLAG_ALT_FOCUSABLE_IM', line, f.name)
+                found += 1
+        self.assertEqual(found, 7, 'the six windows on a second screen, and the page over the game, which takes both off')
 
     def test_back_never_finishes_it(self):
         self.assertIn('case ScreenKeys.BACK: Companion.gameBack(); return true;', self.screen)
