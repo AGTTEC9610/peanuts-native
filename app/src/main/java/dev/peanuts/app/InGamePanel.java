@@ -702,13 +702,6 @@ public final class InGamePanel {
     /** SidePanel.look, after a tab is built: the panel's look for a tab built the old way (Mods, Peanuts, Players), and a tab switched to comes up card by card */
     static void laid(SidePanel p, LinearLayout box, int tab) {
         if (p == bottomPanel) bottomSheet(p, p.getChildAt(1));
-        View map = box.findViewById(5300);   // SidePanel.ID_MAP: Button mapping is the game menu's
-        if (map != null && map.getParent() == box) {
-            int i = box.indexOfChild(map);
-            box.removeViewAt(i);
-            View before = i > 0 ? box.getChildAt(i - 1) : null;   // "Next start" with nothing under it
-            if (before instanceof TextView && "Next start".contentEquals(((TextView) before).getText()) && i - 1 == box.getChildCount() - 1) box.removeViewAt(i - 1);
-        }
         dev.peanuts.ui.PanelPolish.apply(box);
         if (shownTab >= 0 && shownTab != tab && p.isOpen()) {
             dev.peanuts.ui.MenuFeel.tab(box);

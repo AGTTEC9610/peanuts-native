@@ -42,17 +42,18 @@ class Wiring(unittest.TestCase):
 
     def test_quick_menu_writes_only_what_moved_and_the_page_has_a_reset(self):
         t = VIEW.read_text(encoding='utf-8')
-        self.assertIn('save(opacityMoved, sizeMoved)', t)
+        self.assertIn('void opacityPct(int v) { opacity = v / 100f; invalidate(); save(true, false); }', t)
+        self.assertIn('void sizePct(int v) { scale = v / 100f; relayout(); save(false, true); }', t)
         # in a game the quick menu's rows are the game's own ("<key>@<title ID>"); the page in Settings has them for every game
         self.assertIn('if (opacityMoved) e.putFloat(ControllerSettings.gameKey("opacity", titleId), opacity);', t)
         self.assertIn('if (sizeMoved) e.putFloat(ControllerSettings.gameKey("scale", titleId), scale);', t)
-        self.assertIn('prefs().edit().putInt(ControllerSettings.gameKey("mode", titleId), id - 4000).commit();', t)
-        self.assertIn('boolean opacityMoved = b == os, sizeMoved = b == ss;', t)
+        self.assertIn('prefs().edit().putInt(ControllerSettings.gameKey("mode", titleId), m).commit();', t)
         refresh = t.split('void refreshPrefs()')[1].split('private boolean w2l')[0]
         self.assertIn('layoutRead', refresh)   # the layout pref changed on the page: read again
         self.assertIn('scale != scaleBefore || fit != fitBefore', refresh)   # layout() (which lets go of held fingers) only when something layout-relevant changed
         self.assertIn('invalidate();', refresh)
-        self.assertIn('refreshPrefs();', t.split('void controlRows')[1])   # the rows read the page's changes first
+        side = (VIEW.parent / 'SidePanel.java').read_text(encoding='utf-8')
+        self.assertLess(side.index('t.refreshPrefs();'), side.index('t.opacityPct()'))   # the rows read the page's changes first
         page = (VIEW.parent / 'TouchPage.java').read_text(encoding='utf-8')
         self.assertIn('"Reset the controls"', page)
         self.assertIn('this::resetSettings', page)

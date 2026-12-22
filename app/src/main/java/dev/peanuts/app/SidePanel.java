@@ -1,8 +1,6 @@
 package dev.peanuts.app;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -61,15 +59,13 @@ final class SidePanel extends FrameLayout {
     /** GameActivity: the game's held buttons released when the panel opens (releaseGameInput) */
     Runnable onOpen;
 
-    /** The rows GameActivity adds from its on-screen controls (TouchControls) */
-    interface Rows {
-        void controls(LinearLayout box);   // TouchControls.controlRows
-        TouchControls touch();
-    }
+    /** What the panel sets beside its own settings: GameActivity's on-screen controls and the picture's position */
+    interface Rows { TouchControls touch(); }
 
     // The ids of the rows a rebuild gives the focus back to (restyle)
-    private static final int ID_SIZE = 5000, ID_TEXT = 5100, ID_FIT = 5200, ID_MAP = 5300, ID_ONE = 5400, ID_RES = 5500, ID_RES_PRESET = 5590, ID_CONSOLE = 5600 /* the two buttons of Console mode */, ID_OPT_GROUP = 6000 /* option groups, 16 ids each, 16 groups at most (6000-6255; 5700 is #715's ID_WORDS) */, ID_OPT = 6300 /* the non-live options' boxes, by place (6300-6399), so a rebuild keeps the controller on the one it changed */,
-            ID_LAYOUT = 5002, ID_RATE = 5010, ID_OWN = 5011, ID_UP = 5015, ID_SHARP = 5016, ID_DRS = 5017, ID_FG = 5018, ID_FG_TARGET = 5019, ID_OVERLAY = 5020, ID_LINES = 5021, ID_LOOK = 5022, ID_PICTURE = 5024, ID_PLACE = 5025, ID_CRT = 5026;
+    private static final int ID_SIZE = 5000, ID_TEXT = 5001, ID_LAYOUT = 5002, ID_RATE = 5010, ID_OWN = 5011, ID_CONSOLE = 5012, ID_RES = 5013, ID_RES_PRESET = 5014, ID_UP = 5015, ID_SHARP = 5016,
+            ID_DRS = 5017, ID_FG = 5018, ID_FG_TARGET = 5019, ID_OVERLAY = 5020, ID_LINES = 5021, ID_LOOK = 5022, ID_FIT = 5023, ID_PICTURE = 5024, ID_PLACE = 5025, ID_CRT = 5026,
+            ID_MAP = 5030, ID_ONE = 5031, ID_TOUCH = 5032, ID_OPT_GROUP = 6000 /* 16 at most */, ID_OPT = 6300 /* the restart options by place (6300-6399) */;
 
     SidePanel(Activity a, Rows rows) {
         super(a);
@@ -773,98 +769,56 @@ final class SidePanel extends FrameLayout {
         }).setEnabled(dev.peanuts.companion.CompanionBeside.notArrangeable(act) == null);
     }
 
+    // ---- Controls: who plays, the buttons, and the controls on the screen
 
-    // ---- Controls
-
-    /** Controls: Player 1, the on-screen controls, rumble, the phone's Motion sensitivity and the Button mapping shortcut */
     private void controls() {
-        playerOneRow();
-
-        head("On-screen controls");
-        rows.controls(box);
+        String g = game();
+        GameActivity ga = act instanceof GameActivity ? (GameActivity) act : null;
+        dev.peanuts.ingame.Cards k = cards();
+        k.section("Controllers");
+        if (ga != null) {
+            playerOne(k, ga);
+            int moved = Prefs.ownPadMap(act, g) ? PadMap.parse(Prefs.padMap(act, g), 0).moved(PadMap.parse(Prefs.padMap(act), 0)) : 0;   // against Settings' mapping, which a game without its own has
+            k.open(ID_MAP, "buttons", "Button mapping", "Which button does what in this game.", moved == 0 ? "Default" : moved + " changed", () -> PadMapUi.forGame(act, ga.game(), () -> restyle(ID_MAP))).sub("From the next start");
+        }
         // Rumble: the game's vibration on the controller or the phone, this game's setting (Game settings › Rumble), applied at once (GameActivity.rumble)
-        android.widget.CheckBox rum = new android.widget.CheckBox(act);
-        rum.setText("Rumble (the game's vibration)");
-        rum.setChecked(Prefs.rumble(act, game()));
-        rum.setOnCheckedChangeListener((b, on) -> { if (act instanceof GameActivity) ((GameActivity) act).rumble(on); else Prefs.rumble(act, game(), on); });
-        box.addView(rum);
+        k.toggle(0, "rumble", "Rumble", "The game's vibration on the controller or the phone.", Prefs.rumble(act, g), on -> { if (ga != null) ga.rumble(on); else Prefs.rumble(act, g, on); });
+        String[] ends = new String[Prefs.MOTION_NAMES.length];   // the phone's gyro scale (Prefs.MOTION_PCT), applied at each step and kept for the game (the same setting as Game settings › Controls)
+        java.util.Arrays.fill(ends, "");
+        ends[0] = "Slow";
+        ends[ends.length - 1] = "Fast";
+        k.notches(0, "tilt", "Motion sensitivity", "How strongly the game answers when you tilt.", ends, Prefs.motionSens(act, g), i -> Prefs.MOTION_NAMES[i], i -> { Prefs.motionSens(act, g, i); Native.motionSens(Prefs.MOTION_PCT[i] / 100f); });
 
-        TextView motionHead = head("Motion sensitivity");   // the phone's gyro scale (Prefs.MOTION_PCT), applied at each step and kept for the game (the same setting as Game settings › Controls)
-        box.addView(StepSlider.view(act, "Motion sensitivity", Prefs.MOTION_NAMES, Prefs.motionSens(act, game()), "Slower", "Faster", motionHead::setText,
-                i -> { Prefs.motionSens(act, game(), i); Native.motionSens(Prefs.MOTION_PCT[i] / 100f); }));
-
-        nextStartRows();
-    }
-
-    /**
-     * A shortcut to this game's Button mapping (DM_PAD_MAP), which the host reads only at its start: one compact row under the "Next start" heading, "Button mapping"
-     * then the mapping's summary in grey and a chevron. A borderless Button, so that look() gives it the panel's row height and text size and the D-pad can focus it.
-     * Game language is set in the launcher only (Game settings › Game language).
-     */
-    private void nextStartRows() {
-        if (!(act instanceof GameActivity)) return;
-        GameActivity ga = (GameActivity) act;
-        head("Next start");
-        String sum = PadMapUi.label(act, game());
-        Button map = row(ID_MAP, "Button mapping", sum);
-        map.setContentDescription("Button mapping: " + sum + ", applies at the next start");
-        map.setOnClickListener(v -> PadMapUi.forGame(act, ga.game(), () -> restyle(ID_MAP)));
-    }
-
-    /**
-     * One compact row: the label, then the value in grey and a chevron. A borderless Button, so that look() gives it the panel's row height and text size and the
-     * D-pad can focus it.
-     */
-    private Button row(int id, String label, String value) {
-        Button map = new Button(act);
-        map.setId(id);
-        map.setAllCaps(false);
-        TypedValue bg = new TypedValue();
-        act.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, bg, true);
-        map.setBackgroundResource(bg.resourceId);   // a list row with the focus and press highlight, not a raised default Button
-        map.setStateListAnimator(null);
-        map.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        map.setTextColor(new TextView(act).getTextColors());   // the colour of the panel's other rows
-        map.setTextSize(14);
-        map.setSingleLine(true);
-        map.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        map.setMinWidth(0);
-        map.setMinimumWidth(0);
-        int pv = Math.round(4 * getResources().getDisplayMetrics().density);
-        map.setPadding(0, pv, 0, pv);
-        android.text.SpannableStringBuilder t = new android.text.SpannableStringBuilder(label + "  ");
-        int from = t.length();
-        t.append(value).append("  ›");
-        t.setSpan(new android.text.style.ForegroundColorSpan(Color.LTGRAY), from, t.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        map.setText(t);
-        box.addView(map, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        return map;
+        TouchControls t = rows.touch();
+        t.refreshPrefs();   // the rows show what the page may have changed since the game started
+        k.section("On-screen controls");
+        k.choice(ID_TOUCH, "touch-controls", "Show", "Auto hides them while a controller is in use.", TouchControls.MODE_NAMES, t.mode(), i -> { boolean off = t.mode() == TouchControls.MODE_OFF; t.pickMode(i); if (off != (i == TouchControls.MODE_OFF)) restyle(ID_TOUCH); });
+        if (t.mode() != TouchControls.MODE_OFF) {
+            k.slider(0, "contrast", "Opacity", "How strongly the buttons cover the game.", 90, t.opacityPct() - 10, i -> i + 10 + " %", i -> t.opacityPct(i + 10));
+            int lo = dev.peanuts.touch.ControllerSettings.SIZE_LO;
+            k.slider(0, "resize", "Size", "All buttons at once.", dev.peanuts.touch.ControllerSettings.SIZE_HI - lo, t.sizePct() - lo, i -> i + lo + " %", i -> t.sizePct(i + lo));
+            k.open(0, "edit", "Edit layout", "Move, resize and hide each button over the game.", "", t::startEditLayout);
+        }
+        k.toggle(0, "log", "Log over the game", "The newest lines of the game's log, for a bug report.", TouchControls.showLog(act), on -> TouchControls.showLog(act, on));
     }
 
     /**
      * Player 1 (PadOrder): the gamepad on player 1, and a choice of the gamepads connected or Automatic (an external controller before a phone's own gamepad-like
      * device). Applies at once and is kept for every game, by the device's descriptor.
      */
-    private void playerOneRow() {
-        if (!(act instanceof GameActivity)) return;
-        GameActivity ga = (GameActivity) act;
+    private void playerOne(dev.peanuts.ingame.Cards k, GameActivity ga) {
         java.util.List<PadOrder.Pad> pads = ga.gamepads();
         if (pads.isEmpty()) return;
-        head("Controllers");
         PadOrder.Pad one = ga.playerOne();
         String chosen = Prefs.padFirst(act);
-        Button b = row(ID_ONE, "Player 1", (one != null ? one.name : "none") + (chosen.isEmpty() ? " (automatic)" : ""));
-        b.setOnClickListener(v -> {
-            String[] names = new String[pads.size() + 1];
+        k.open(ID_ONE, "controller", "Player 1", "The controller that plays as player 1.", one != null ? one.name : "None", () -> {
+            String[] names = new String[pads.size() + 1], notes = new String[names.length];
             names[0] = "Automatic";
-            int checked = 0;
-            for (int i = 0; i < pads.size(); i++) { names[i + 1] = pads.get(i).name; if (!chosen.isEmpty() && chosen.equals(pads.get(i).key)) checked = i + 1; }
-            padDialog(new dev.peanuts.ui.Sheet(act).setTitle("Player 1").setSingleChoiceItems(names, checked, (d, w) -> {
-                ga.choosePlayerOne(w == 0 ? "" : pads.get(w - 1).key);
-                d.dismiss();
-                restyle(ID_ONE);
-            }).setNegativeButton("Cancel", null).show());
-        });
+            notes[0] = "A connected controller before the device's own";
+            int at = 0;
+            for (int i = 0; i < pads.size(); i++) { names[i + 1] = pads.get(i).name; notes[i + 1] = ""; if (!chosen.isEmpty() && chosen.equals(pads.get(i).key)) at = i + 1; }
+            dev.peanuts.ingame.Pop.choose(act, "controller", "Player 1", names, notes, at, w -> { ga.choosePlayerOne(w == 0 ? "" : pads.get(w - 1).key); restyle(ID_ONE); });
+        }).sub(chosen.isEmpty() ? "Automatic" : null);
     }
 
     /**
@@ -886,45 +840,6 @@ final class SidePanel extends FrameLayout {
                 if (r != 1) Native.note("[RED] [nxlaunch] cheat \"" + e.key + "\" " + (x ? "on" : "off") + ": the host did not take it (" + r + (r == 0 ? ": no plain cheat, see the cheats lines above" : r == -1 ? ": no such cheat" : ": not in this host") + ")");
             });
         }
-    }
-
-    private TextView head(String t) {
-        TextView h = new TextView(act);
-        h.setText(t);
-        h.setTypeface(Typeface.DEFAULT_BOLD);
-        h.setTextSize(15);
-        h.setPadding(0, Math.round(18 * getResources().getDisplayMetrics().density), 0, 0);
-        box.addView(h);
-        return h;
-    }
-
-    private TextView note(String t) {
-        TextView n = new TextView(act);
-        n.setText(t);
-        n.setTextSize(12);
-        n.setTextColor(Color.LTGRAY);
-        box.addView(n);
-        return n;
-    }
-
-    /**
-     * A dialog opened from the panel with a controller's confirm and back keys (on their press), as in the panel: Android's own fallback would take the bottom
-     * button as confirm and the right one as back. Its focus starts on the safe choice (negative), so a confirm press does nothing that cannot be undone
-     */
-    private AlertDialog padDialog(AlertDialog d) {
-        d.setOnKeyListener((di, k, e) -> {
-            int[] cb = padButtons(e);
-            int confirm = cb[0], back = cb[1];   // this controller's own
-            if (k != confirm && k != back) return false;
-            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
-                if (k == back) di.cancel();
-                else { d.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)); d.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER)); }
-            }
-            return true;
-        });
-        Button no = d.getButton(AlertDialog.BUTTON_NEGATIVE);
-        if (no != null && !isInTouchMode()) no.requestFocus();
-        return d;
     }
 
     // ---- General: the menu itself, for every game. Pause, Stop and Back to the game are the game menu's (InGamePanel)

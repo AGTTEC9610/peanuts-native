@@ -16,7 +16,7 @@ INGAME = APP / 'main/java/dev/peanuts/ingame'
 RES = APP / 'main/res'
 UI_FILES = [LAUNCHER / 'InGamePanel.java', INGAME / 'GameMenu.java', INGAME / 'Rail.java', INGAME / 'Look.java', INGAME / 'GameRows.java', INGAME / 'BottomMenu.java', INGAME / 'BottomScreen.java', APP / 'main/java/dev/peanuts/ui/MenuFeel.java',
             APP / 'main/java/dev/peanuts/ui/LayoutChoice.java', APP / 'main/java/dev/peanuts/ui/QuickButton.java', INGAME / 'PlayersTab.java', INGAME / 'PlayersList.java',
-            *(INGAME / f'{n}.java' for n in ('Bars', 'Cards', 'FilterPick', 'LiveCard', 'OverlayLook', 'Pop', 'Row'))]
+            LAUNCHER / 'SidePanel.java', LAUNCHER / 'PadMapUi.java', *(INGAME / f'{n}.java' for n in ('Bars', 'Cards', 'FilterPick', 'LiveCard', 'OverlayLook', 'Pop', 'Row'))]
 
 
 def marked(src, call):
@@ -195,6 +195,8 @@ class Rows(unittest.TestCase):
         self.assertIn('Theme_Peanuts_Dialog_Game', pop, 'a window of its own: in the middle of the screen, not in the panel')
         self.assertIn('first.requestFocusFromTouch()', pop, 'the focus starts on what is chosen')
         self.assertIn('bars.hide(WindowInsets.Type.systemBars())', pop, "the system's bars stay away")
+        side = (LAUNCHER / 'SidePanel.java').read_text(encoding='utf-8')
+        self.assertNotIn('new dev.peanuts.ui.Sheet(', side, "every dialog of the panel is Pop's")
         self.assertIn('Pop.picture.accept(', (INGAME / 'FilterPick.java').read_text(encoding='utf-8'), "the filters on the game's own picture")
 
     def test_the_foot_names_the_buttons(self):

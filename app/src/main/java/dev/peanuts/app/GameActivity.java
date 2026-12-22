@@ -154,10 +154,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         tagBlock = new Overlay.Block(0, tagPic);
         fpsBlock = new Overlay.Block(1, overlayText(Gravity.TOP | Gravity.END, 0.85f));
         stats = new Overlay(this);
-        panel = new SidePanel(this, new SidePanel.Rows() {
-            @Override public void controls(LinearLayout box) { controls.controlRows(GameActivity.this, box); }
-            @Override public TouchControls touch() { return controls; }
-        });
+        panel = new SidePanel(this, () -> controls);
         root.addView(panel, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         controls.openSettings = panel::open;
         controls.onHome = () -> InGamePanel.toggle(this, false);   // the on-screen Home: the game menu, as a controller's Home opens it
