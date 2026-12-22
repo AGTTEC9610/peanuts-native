@@ -24,6 +24,7 @@ final class InGamePeanuts {
     /** InGamePanel.attach (each time the game's screen is made): measuring starts, the goal and Save guard go on where they were left on */
     static void attach(Activity a) {
         String id = titleId(a);
+        remember(a, id);
         Session.start(a, id, a.getIntent().getStringExtra("name"), dev.peanuts.companion.Companion.startedAt());
         Session.settings(() -> settings(a, id));
         caps = new FpsCaps(a, id);
@@ -40,6 +41,25 @@ final class InGamePeanuts {
         });
     }
 
+    private static String leftId;
+    private static PeanutsTab.LastTime left;
+
+    /** What this game's last session left, read before this one writes over it: the time and length (PlayTime) and the last picture (EditorBackdrop's frame) */
+    private static void remember(Activity a, String id) {
+        if (id.equals(leftId)) return;   // the screen made anew
+        leftId = id;
+        left = null;
+        String list = a.getIntent().getStringExtra("peanuts_list_id");
+        dev.peanuts.launch.PlayLedger.Entry e = dev.peanuts.launch.PlayTime.of(a, list != null && !list.isEmpty() ? list : id);
+        if (e == null || e.last <= 0 || System.currentTimeMillis() - e.last < 3600_000L) return;   // played a moment ago: nothing to remember
+        java.io.File f = new java.io.File(EditorBackdrop.dir(a), id.toUpperCase(java.util.Locale.ROOT) + ".jpg");
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inSampleSize = 2;
+        left = new PeanutsTab.LastTime(e.last, e.lastRun, EditorBackdrop.titleId(id) && f.isFile() ? android.graphics.BitmapFactory.decodeFile(f.getPath(), o) : null);
+    }
+
+    private static android.content.SharedPreferences prefs(Activity a) { return a.getSharedPreferences("peanuts_panel", android.content.Context.MODE_PRIVATE); }
+
     private static String titleId(Activity a) { return String.valueOf(a.getIntent().getStringExtra("title_id")); }
 
     /** ModsPanel.build: the Peanuts tab's rows into box (true when the tab shown is the Peanuts tab) */
@@ -54,6 +74,9 @@ final class InGamePeanuts {
             @Override public long guardLast() { return SaveGuard.lastAt(); }
             @Override public void guardListen(Runnable r) { SaveGuard.listen(r); }
             @Override public String guardNote() { return SaveGuard.problem(); }
+            @Override public PeanutsTab.LastTime lastTime() { return id.equals(leftId) ? left : null; }
+            @Override public String note() { return prefs(a).getString("note_" + id, ""); }
+            @Override public void note(String s) { if (s.isEmpty()) prefs(a).edit().remove("note_" + id).apply(); else prefs(a).edit().putString("note_" + id, s).apply(); }
             @Override public void go(String tab) { InGamePanel.go(a, tab); }
             @Override public void capture(java.util.function.Consumer<Boolean> done) { if (a instanceof GameActivity) ((GameActivity) a).capture(done); else done.accept(false); }
             @Override public float text() { return PanelLook.textScale(Prefs.panelText(a)); }

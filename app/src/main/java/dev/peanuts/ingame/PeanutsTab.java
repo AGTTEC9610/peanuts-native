@@ -23,11 +23,11 @@ import dev.peanuts.shaders.ShaderWatch;
 import dev.peanuts.ui.GameStats;
 
 /**
- * The quick menu's Peanuts tab: what only Peanuts does, for the running game. From the top: this session (time, frame rate, power, battery and time left,
- * the SoC, and how it compares with the last one), Right now (what holds the game back and what helps, Doctor; a picture of the game), Battery
- * target (three profiles and a play-time goal, Power), the bottom screen chosen live, Save guard (beta) and the session report with Export and Share (Session) and what
- * shader learning did (ShaderWatch). Built of the menu's cards (Cards); the session card and the report are its own. Its live lines refresh once
- * a second, only while the tab is in sight. dev.peanuts.app.ModsPanel puts it first on the rail and hands it the panel's box (InGamePeanuts.build).
+ * The quick menu's Peanuts tab: what only Peanuts does, for the running game. From the top: where the player left off (the last picture and their note), this session
+ * (time, frame rate, power, battery and time left, heat, and how it compares with the last one), Right now (what holds the game back and what helps, Doctor; a picture
+ * of the game), Save guard (beta), Battery target (three profiles and a play-time goal, Power), the bottom screen chosen
+ * live, and the session report with Export and Share (Session). Built of the menu's cards (Cards). Its live lines refresh once a second,
+ * only while the tab is in sight. dev.peanuts.app.ModsPanel puts it first on the rail and hands it the panel's box (InGamePeanuts.build).
  */
 public final class PeanutsTab extends LinearLayout {
 
@@ -45,11 +45,23 @@ public final class PeanutsTab extends LinearLayout {
         void go(String tab);
         /** A picture of the game alone into Pictures/Peanuts; done(whether it was saved) on the UI thread */
         void capture(java.util.function.Consumer<Boolean> done);
+        /** When this game was last played before this start, null for never (or for less than an hour ago) */
+        LastTime lastTime();
+        /** The player's note for this game, "" for none */
+        String note();
+        void note(String s);
         /** The menu's look for the rows (Cards): the text's scale, a row's height, the room beside the rail, the foot's line */
         float text();
         int rowPx();
         int width();
         void help(String line);
+    }
+
+    /** The session before this one: when it ended, how long it was and the game's last picture (null: none kept) */
+    public static final class LastTime {
+        final long at, played;
+        final android.graphics.Bitmap picture;
+        public LastTime(long at, long played, android.graphics.Bitmap picture) { this.at = at; this.played = played; this.picture = picture; }
     }
 
     static final long REFRESH_MS = 1000;
@@ -71,6 +83,14 @@ public final class PeanutsTab extends LinearLayout {
 
         Cards k = new Cards(a, this, h.text(), h.rowPx(), h.width(), h::help);
 
+        // Where you left off: the last picture and the player's own note
+        LastTime before = h.lastTime();
+        if (before != null || !h.note().isEmpty()) {
+            k.section("Where you left off");
+            if (before != null) k.add(lastTime(a, before));
+            noteRow(a, k, h);
+        }
+
         k.section("This session");
         TextView against = text(a, 12, Look.TAN, false);
         k.add(sessionCard(a, against));
@@ -90,6 +110,7 @@ public final class PeanutsTab extends LinearLayout {
         live.add(() -> { Doctor.Finding f = watch.look(tid); now.name(f.says).sub(f.helps).value(f.act() ? "Fix" : "").leads(f.act()); });
         Row pic = k.open(ID + 1, "picture", "Take a picture", "The game alone, without the menu. It goes to Pictures, Peanuts.", "", null);
         pic.leads(false).act(() -> { pic.value("Saving"); h.capture(ok -> pic.value(ok ? "Saved" : "Not saved")); });
+        if (before == null && h.note().isEmpty()) noteRow(a, k, h);
 
         // Battery target (#477)
         k.section("Battery target");
@@ -162,6 +183,60 @@ public final class PeanutsTab extends LinearLayout {
     private void refresh() {
         for (Runnable r : live) { try { r.run(); } catch (RuntimeException e) { android.util.Log.w("peanuts", "peanuts tab: " + e); } }
     }
+
+    // ---- Where you left off ----
+
+    private static View lastTime(Activity a, LastTime l) {
+        android.widget.FrameLayout f = new android.widget.FrameLayout(a);
+        if (l.picture != null) {
+            android.widget.ImageView v = Cards.picture(a, 14);
+            v.setImageBitmap(l.picture);
+            f.addView(v, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Look.dp(a, 112)));
+            View shade = new View(a);
+            shade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, new int[] {0xE6141416, 0x00141416}));
+            f.addView(shade, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Look.dp(a, 80), Gravity.BOTTOM));
+        }
+        LinearLayout w = new LinearLayout(a);
+        w.setOrientation(VERTICAL);
+        w.setPadding(Look.dp(a, 14), Look.dp(a, 10), Look.dp(a, 14), Look.dp(a, 9));
+        java.time.LocalDateTime t = java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(l.at), java.time.ZoneId.systemDefault());
+        TextView when = text(a, 14, Look.TEXT, true), long_ = text(a, 12, Look.TEXT, false);
+        when.setText(SaveNames.day(t.toLocalDate(), java.time.LocalDate.now()) + ", " + SaveNames.time(t));
+        long_.setText("You played " + GameStats.duration((int) (l.played / 60000)));
+        long_.setPadding(0, Look.dp(a, 3), 0, 0);
+        w.addView(when);
+        if (l.played >= 60000) w.addView(long_);
+        f.addView(w, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        return f;
+    }
+
+    private void noteRow(Activity a, Cards k, Host h) {
+        Row[] r = new Row[1];
+        java.util.function.Supplier<String> says = () -> h.note().isEmpty() ? "Write a note for next time" : h.note();
+        r[0] = k.open(ID + 7, "edit", says.get(), "Your note for this game. You see it when you come back.", "", () -> {
+            android.widget.EditText e = new android.widget.EditText(a);
+            e.setText(h.note());
+            e.setHint("Where do you want to go next?");
+            e.setTextColor(Look.TEXT);
+            e.setHintTextColor(Look.QUIET);
+            e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            e.setMinLines(2);
+            e.setMaxLines(3);
+            e.setGravity(Gravity.TOP);
+            e.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(120)});
+            e.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+            e.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);   // held sideways, the game's screen stays in view
+            e.setBackground(Look.round(0xFF1B1C1F, Look.dp(a, 12)));
+            e.setPadding(Look.dp(a, 13), Look.dp(a, 11), Look.dp(a, 13), Look.dp(a, 11));
+            e.setSelection(e.length());
+            dev.peanuts.ui.Sheet.Body b = new dev.peanuts.ui.Sheet.Body(a);
+            b.group(e);
+            dev.peanuts.ui.Sheet s = Pop.sheet(a, "edit", "Your note").closes().setView(b);
+            s.setPositiveButton("Save", (x, w) -> { h.note(e.getText().toString().trim().replace('\n', ' ')); r[0].name(says.get()); }).setNegativeButton("Cancel", null);
+            Pop.show(a, s, 440, e);
+        });
+    }
+
 
     // ---- The session card ----
 

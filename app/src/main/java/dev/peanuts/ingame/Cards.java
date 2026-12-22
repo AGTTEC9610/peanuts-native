@@ -115,6 +115,17 @@ public final class Cards {
         box.addView(l, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
+    /** A picture's place, rounded, dark while there is none */
+    static android.widget.ImageView picture(Context c, int radiusDp) {
+        android.widget.ImageView v = new android.widget.ImageView(c);
+        v.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        v.setBackgroundColor(0xFF151618);
+        v.setOutlineProvider(new android.view.ViewOutlineProvider() { @Override public void getOutline(View x, android.graphics.Outline o) { o.setRoundRect(0, 0, x.getWidth(), x.getHeight(), Look.dp(c, radiusDp)); } });
+        v.setClipToOutline(true);
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return v;
+    }
+
     public <V extends View> V add(V v) { card.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)); return v; }
 
     /** The groups of a tab come up one after the other: any tab's top rows, also those built the old way. Only fades under Reduced motion */
