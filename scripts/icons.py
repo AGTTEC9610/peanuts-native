@@ -84,6 +84,9 @@ ICONS = {
     "overlay": [("s", rrect(3, 4.5, 18, 15, 2.5)), ("k", rrect(5.8, 7.3, 6.4, 2.6, 1.3)), ("s", "M6.6 13H9.5")],   # Performance overlay
     "corner": [("s", rrect(3, 4.5, 18, 15, 2.5)), ("k", rrect(13, 7.2, 5.3, 4, 1)), ("s", "M6.2 16.3H9M6.2 16.3V13.5")],   # Style and position: a block in its corner
     "place": [("s", rrect(3, 7.5, 18, 9, 2)), ("k", rrect(8.5, 10, 7, 4, 1)), ("s", "M9.5 4.6 12 2.2 14.5 4.6M9.5 19.4 12 21.8 14.5 19.4")],   # Position: up or down
+    "tilt": [("s", "M9.2 6.1 17.9 9.3A1.8 1.8 0 0 1 19 11.6L17.3 16.2A1.8 1.8 0 0 1 15 17.3L6.3 14.1A1.8 1.8 0 0 1 5.2 11.800L6.900 7.200A1.8 1.8 0 0 1 9.2 6.100Z"),
+             ("k", circle(12.1, 11.7, 1.8)), ("s", "M2.800 7.500A10 10 0 0 1 5.600 3.900M21.200 16A10 10 0 0 1 18.400 19.600")],   # Motion sensitivity: the device tilted
+    "edit": [("s", "M4.5 19.5 5.500 15.200 15.800 4.900A1.9 1.9 0 0 1 18.500 4.900L19.100 5.500A1.9 1.9 0 0 1 19.100 8.200L8.800 18.500Z"), ("k", "M13.200 8.900 15.100 10.800 9.300 16.600 7.400 14.700Z")],   # Edit layout
     "list": [("s", "M10 6.5H20M10 12H20M10 17.5H20"), ("k", circle(5.5, 6.5, 1.7)), ("k", circle(5.5, 12, 1.7)), ("k", circle(5.5, 17.5, 1.7))],
     # Home's views (the View button, Settings › App › Look): Grid is "library", Compact is "list"
     # Row: the chosen cover large at the left, the next ones smaller beside it
