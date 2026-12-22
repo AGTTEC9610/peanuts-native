@@ -124,9 +124,12 @@ class Hooks(unittest.TestCase):
             self.assertNotIn('overlayNote', read(UP / f))
         self.assertNotIn('OVERLAY', read(SMOOTH / 'SmoothItems.java'))
 
-    def test_the_picture_note(self):
+    def test_the_panel_speaks_to_the_player(self):
+        """The rows' own lines are in player words: no name of a file or a switch of ours in what the panel shows"""
         side = read(UP / 'SidePanel.java')
-        self.assertEqual(side.count('dev.peanuts.smooth.DevView.panel(act, live ? "Fit keeps'), 1)
+        for s in re.findall(r'"((?:[^"\\]|\\.)*)"', side):
+            if ' ' in s and 'host' not in s:   # a line of the log names the host
+                self.assertIsNone(re.search(r'DM_\w+|env\.txt', s), s)
 
     def test_hidden_notices_still_go_to_the_log(self):
         ga = read(UP / 'GameActivity.java')

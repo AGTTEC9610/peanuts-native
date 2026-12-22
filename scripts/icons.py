@@ -81,6 +81,9 @@ ICONS = {
     "resize": [("s", "M14.5 4.5H19.5V9.5M19.5 4.5 14.5 9.5M9.5 19.5H4.5V14.5M4.5 19.5 9.5 14.5"), ("k", circle(12, 12, 1.9))],   # Size: out to both corners
     "text": [("s", "M5 8V5.5H19V8M12 5.5V18.5M9 18.5H15")],   # Text size: a T
     "sharpness": [("s", "M12 3.3 20.7 12 12 20.7 3.3 12Z"), ("k", "M12 7.4 16.6 12 12 16.6Z")],   # Sharpness: a cut stone
+    "overlay": [("s", rrect(3, 4.5, 18, 15, 2.5)), ("k", rrect(5.8, 7.3, 6.4, 2.6, 1.3)), ("s", "M6.6 13H9.5")],   # Performance overlay
+    "corner": [("s", rrect(3, 4.5, 18, 15, 2.5)), ("k", rrect(13, 7.2, 5.3, 4, 1)), ("s", "M6.2 16.3H9M6.2 16.3V13.5")],   # Style and position: a block in its corner
+    "place": [("s", rrect(3, 7.5, 18, 9, 2)), ("k", rrect(8.5, 10, 7, 4, 1)), ("s", "M9.5 4.6 12 2.2 14.5 4.6M9.5 19.4 12 21.8 14.5 19.4")],   # Position: up or down
     "list": [("s", "M10 6.5H20M10 12H20M10 17.5H20"), ("k", circle(5.5, 6.5, 1.7)), ("k", circle(5.5, 12, 1.7)), ("k", circle(5.5, 17.5, 1.7))],
     # Home's views (the View button, Settings › App › Look): Grid is "library", Compact is "list"
     # Row: the chosen cover large at the left, the next ones smaller beside it
