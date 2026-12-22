@@ -54,6 +54,8 @@ public final class Row extends LinearLayout {
         setFocusable(true);
         setClickable(true);
         setDefaultFocusHighlightEnabled(false);
+        setClipChildren(false);   // the thumb's ring and glow reach over the slider's own edge
+        setClipToPadding(false);
         top = new LinearLayout(c);
         top.setOrientation(HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
