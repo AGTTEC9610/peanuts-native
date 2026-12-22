@@ -1679,8 +1679,8 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         order.start(now);   // best first: an external controller is player 1 before a phone's own gamepad-like device (PadOrder)
         usbPads = new UsbPad(this, ui, new UsbPad.Host() {   // after the order: a USB controller connected now joins as one plugged in during the game
             @Override public void connected(PadOrder.Pad p) { if (order != null) order.connected(p); }
-            @Override public void key(KeyEvent e) { dispatchKeyEvent(e); }
-            @Override public void motion(MotionEvent e) { dispatchGenericMotionEvent(e); }
+            @Override public void key(KeyEvent e) { if (dev.peanuts.ingame.Pop.showing()) dev.peanuts.ingame.Pop.feed(e); else dispatchKeyEvent(e); }
+            @Override public void motion(MotionEvent e) { if (dev.peanuts.ingame.Pop.showing()) dev.peanuts.ingame.Pop.feed(e); else dispatchGenericMotionEvent(e); }
             @Override public void gone(int id) { onInputDeviceRemoved(id); }
         });
         usbPads.start();
@@ -1947,7 +1947,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (usbPads != null) usbPads.focus(hasFocus);
+        if (usbPads != null) usbPads.focus(resumedNow && (hasFocus || dev.peanuts.ingame.Pop.showing()));   // the menu's own dialogs take its buttons too (Pop.feed)
         if (hasFocus && controls != null) controls.refreshPrefs();   // back from Settings (on-screen controller page): its changes
         if (hasFocus) immersive();   // the bars come back after a dialog, the keyboard or the notification shade
         else { combo.reset(); if (controls != null) controls.releaseTimed(); }   // a dialog or the background: the combination's keys may come up elsewhere
@@ -1986,6 +1986,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         super.onResume();
         resumedNow = true;   // also before the start: start() can come after the first onResume (the readiness check), and hostSetup() then starts the sensors
         if (!started) return;
+        if (usbPads != null) usbPads.focus(hasWindowFocus() || dev.peanuts.ingame.Pop.showing());
         Native.lifecycle(3);
         rotationWatch.resume();   // told again, then every turn while resumed (#811: a half turn between the landscape sides changes no configuration)
         for (int id : pads) padSetup(id);   // the Controllers page may have changed a controller's setup while this screen was away
@@ -2014,6 +2015,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     @Override protected void onPause() {
         runningDisplayMode.clear(this);   // a background activity keeps no display request
         resumedNow = false;
+        if (usbPads != null) usbPads.focus(false);   // another app is in front, also when a dialog had the focus
         rotationWatch.pause();   // #811
         if (controls != null) controls.releaseTimed();
         if (started) { Native.motionStop(); if (padMotion != null) padMotion.pause(); Native.lifecycle(0); }

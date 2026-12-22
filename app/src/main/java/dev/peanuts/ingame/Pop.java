@@ -80,6 +80,7 @@ public final class Pop {
     }
 
     private static void window(Activity a, android.app.Dialog d, android.content.DialogInterface.OnKeyListener before) {
+        up = new java.lang.ref.WeakReference<>(d);
         d.setOnKeyListener((x, k, e) -> {
             if (before != null && before.onKey(x, k, e)) return true;
             if (!pad(e)) return false;
@@ -101,6 +102,22 @@ public final class Pop {
         WindowInsetsController bars = w.getInsetsController();
         if (bars != null) { bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); bars.hide(WindowInsets.Type.systemBars()); }
     }
+
+    private static java.lang.ref.WeakReference<android.app.Dialog> up;   // the newest dialog
+
+    /** Whether one of these dialogs shows */
+    public static boolean showing() { android.app.Dialog d = up == null ? null : up.get(); return d != null && d.isShowing(); }
+
+    /** A key of a controller that is no Android device (dev.peanuts.app.UsbPad) while a dialog shows: as the window would take it, the D-pad moving the focus */
+    public static void feed(KeyEvent e) {
+        android.app.Dialog d = up == null ? null : up.get();
+        if (d == null || !d.isShowing() || d.dispatchKeyEvent(e) || e.getAction() != KeyEvent.ACTION_DOWN) return;
+        int k = e.getKeyCode(), dir = k == KeyEvent.KEYCODE_DPAD_UP ? View.FOCUS_UP : k == KeyEvent.KEYCODE_DPAD_DOWN ? View.FOCUS_DOWN : k == KeyEvent.KEYCODE_DPAD_LEFT ? View.FOCUS_LEFT : k == KeyEvent.KEYCODE_DPAD_RIGHT ? View.FOCUS_RIGHT : 0;
+        View now = d.getCurrentFocus(), next = dir == 0 ? null : now == null ? d.getWindow().getDecorView().findViewById(android.R.id.content) : now.focusSearch(dir);
+        if (next != null) next.requestFocusFromTouch();
+    }
+    /** Its sticks and triggers (the button mapping's drawing and answer) */
+    public static void feed(android.view.MotionEvent e) { android.app.Dialog d = up == null ? null : up.get(); if (d != null && d.isShowing()) d.dispatchGenericMotionEvent(e); }
 
     /** Tags of buttons with round ends, grey and yellow: their focus frame follows the shape */
     static final String PILL = "pill", PILL_ON = "pill_on";
