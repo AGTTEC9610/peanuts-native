@@ -109,7 +109,7 @@ void nxin_stick_range(float x, float y, float dz, float adz, float range, int32_
 }
 void nxin_stick(float x, float y, float dz, int32_t *ox, int32_t *oy) { nxin_stick_ex(x, y, dz, 0, ox, oy); }
 void nxin_pad_out_ex(nxin_pad *p, float dz, float anti_l, float anti_r, uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
-    nxin_sticks k = {{dz, dz}, {anti_l, anti_r}, {1, 1}};
+    nxin_sticks k = {{dz, dz}, {anti_l, anti_r}, {1, 1}, 0};
     nxin_pad_out_sticks(p, &k, buttons, lx, ly, rx, ry);
 }
 void nxin_pad_out_sticks(nxin_pad *p, const nxin_sticks *k, uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry) {
