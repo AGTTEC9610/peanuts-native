@@ -45,6 +45,7 @@ While Preparing shaders shows, during a shader preparation and while the game's 
 
 ### Peanuts
 The peanut at the top of the rail: what only Peanuts does, for the running game.
+- **Where you left off**: when you come back to a game after an hour or more, its last picture, when and how long you played, and your own note. Press the note to change it. Without one, **Write a note for next time** is under **Right now**.
 - **This session**: how long you have played, the frame rate and its 1% low, the power in watts, the battery and the time left, and the SoC's temperature. After two minutes it also says how the frame rate compares with your last session of this game.
 - **Right now**: one line that says what holds the game back at the moment (heat, the GPU, the processor or short stutters) and what helps. **Fix** leads to Performance.
 - **Take a picture**: the game alone, without the menu, into Pictures > Peanuts.
