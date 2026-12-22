@@ -45,7 +45,9 @@ While Preparing shaders shows, during a shader preparation and while the game's 
 
 ### Peanuts
 The peanut at the top of the rail: what only Peanuts does, for the running game.
-- **This session**: how long you have played, the frame rate and its 1% low, the power in watts, the battery and the time left, the SoC's temperature, and the peanuts you have cracked.
+- **This session**: how long you have played, the frame rate and its 1% low, the power in watts, the battery and the time left, and the SoC's temperature. After two minutes it also says how the frame rate compares with your last session of this game.
+- **Right now**: one line that says what holds the game back at the moment (heat, the GPU, the processor or short stutters) and what helps. **Fix** leads to Performance.
+- **Take a picture**: the game alone, without the menu, into Pictures > Peanuts.
 - **Battery target**: **Battery**, **Balanced** or **Max** sets the frame rate cap (as Performance does, and kept for the next start); **Play for** (30 minutes to 5 hours) moves the cap a step down or up every 30 seconds so the battery lasts that long. A game that changes its frame rate only at its next start says so.
 - **Bottom screen** (while the bottom screen shows Peanuts' own page): **Stats**, **Cover** or **Off** (black), for this game, at once.
 - **Save guard** (beta, off): a backup each time the game saves, beside your own backups, so **Restore saves** on the game's page brings one back. The newest 10 of its backups are kept; yours are never touched.
