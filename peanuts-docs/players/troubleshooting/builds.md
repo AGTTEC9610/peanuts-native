@@ -156,6 +156,7 @@ A game the app knows in several versions is not this case: a dump of one version
 Some games make shaders while they run. Their build starts the game once, behind a progress screen, to collect them.
 
 - "Finishing graphics setup needs the game to start, and a game is running. Close it, then tap Retry."
+- "This phone is not ready for the game, so its graphics setup cannot finish. Missing: …." The [Readiness check](../faq/gpu-drivers.md#what-do-the-readiness-check-and-the-graphics-self-test-tell-me) says more; Retry helps only after a change, such as another GPU driver.
 - "Android did not let graphics setup start. Open the app and tap Retry."
 - "Finishing graphics setup stopped with … shaders still missing, so some text or graphics may not show. Tap Retry. If it stops again, share the build log with a bug report."
 
