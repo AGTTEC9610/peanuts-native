@@ -27,6 +27,8 @@ You can have one menu instead (see [Layout](#layout)).
 
 Settings > Controls > **Controller: in-game panel** decides whether Home and - + open anything. With a controller: the D-pad or left stick moves the focus, A presses, B goes back (from the quick menu to the game menu when that opened it, else to the game). In the quick menu, up and down on the rail switch the tab, right goes into the tab's rows and left comes back to the rail. A yellow frame marks the focused row.
 
+A row with an arrow opens a dialog in the middle of the screen. Its focus starts on what is chosen now.
+
 While Preparing shaders shows, during a shader preparation and while the game's controller screen asks for controllers, Back does what it did before: the controller screen and a preparation are cancelled, and Preparing shaders keeps its own Close.
 
 ## The game menu
@@ -89,13 +91,13 @@ See [Settings: Controls](Settings-Controls.md).
 
 ### Menu settings
 The gear at the bottom of the rail.
-- **Menu**: **Size** and **Text size**, each Small / Normal / Large, for every game, applied at once; **Vibrate on each step** (on) and **Menu sounds** (off).
-- **This game**: **Pause when the game comes back from the background** (on by default): coming back from another app shows the game paused until a tap.
-- **Layout**: see below.
+- **This menu**: **Size** and **Text**, each Small / Normal / Large, for every game, applied at once, and **Opens as** (see [Layout](#layout)).
+- **Feel**: **Vibrate on each step** (on), **Menu sounds** (off) and **Reduced motion**, the same setting as Settings > App > **Motion**.
+- **This game**: **Start paused** (on by default): coming back from another app shows the game paused until a tap.
 
 ## Layout
 
-The app asks once which layout you want (twice if you pick **Later** the first time); **Menu settings > Layout** changes it later.
+The app asks once which layout you want (twice if you pick **Later** the first time); **Menu settings > Opens as** changes it later.
 
 - **Two menus** (the default): the game menu at the left and the quick menu at the right, as above.
 - **One menu at the right**: one menu over the game whose rail starts with **Game** (the game menu's rows) above the quick menu's tabs. Home, Back and - + open it on Game, held on the tab shown last; L and R step over Game and the tabs; B closes it. The left edge is left to the game.
@@ -108,4 +110,4 @@ The app asks once which layout you want (twice if you pick **Later** the first t
 
 ## Sources
 
-`InGamePanel.java`, `InGamePeanuts.java`, `SaveGuard.java`, `dev/peanuts/ingame/` (`GameMenu`, `Rail`, `GameRows`, `BottomScreen`, `BottomMenu`, `PeanutsTab`, `Session`, `Power`), `SidePanel.java`, `PadPanel.java`, `TouchControls.java`, `PanelLook.java`, `Overlay.java`, `Lsfg.java`, `GameUpscaler.java`.
+`InGamePanel.java`, `InGamePeanuts.java`, `SaveGuard.java`, `dev/peanuts/ingame/` (`GameMenu`, `Rail`, `GameRows`, `BottomScreen`, `BottomMenu`, `PeanutsTab`, `Session`, `Power`, `Cards`, `Row`, `Bars`, `Pop`, `OverlayLook`), `SidePanel.java`, `PadPanel.java`, `TouchControls.java`, `PanelLook.java`, `PadMapUi.java`, `HudSettings.java`, `Lsfg.java`, `GameUpscaler.java`.
