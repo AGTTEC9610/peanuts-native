@@ -57,6 +57,16 @@ final class GameCapture {
         }
     }
 
+    /** The game's picture as it is now, at most side pixels on its longest side, to a callback on the UI thread; null when it cannot be copied */
+    static void look(SurfaceView surface, Rect picture, int side, java.util.function.Consumer<Bitmap> to) {
+        Rect src = source(surface, picture);
+        if (src == null) { to.accept(null); return; }
+        float k = Math.min(1f, side / (float) Math.max(src.width(), src.height()));
+        Bitmap bmp = Bitmap.createBitmap(Math.max(1, Math.round(src.width() * k)), Math.max(1, Math.round(src.height() * k)), Bitmap.Config.ARGB_8888);
+        try { PixelCopy.request(surface, src, bmp, result -> to.accept(result == PixelCopy.SUCCESS ? bmp : null), new Handler(Looper.getMainLooper())); }
+        catch (IllegalArgumentException e) { to.accept(null); }   // the surface went away between the check and the copy
+    }
+
     /** The game's picture as it is now, at most EditorBackdrop.MAX_SIDE on its longest side, kept as the game's frame for the layout editor; nothing when it
      *  cannot be copied (a game that never drew, a surface already gone) */
     static void keepFrame(Activity a, SurfaceView surface, Rect picture, String titleId) {
