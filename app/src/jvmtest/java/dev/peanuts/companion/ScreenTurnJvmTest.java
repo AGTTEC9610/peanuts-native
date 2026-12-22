@@ -19,8 +19,8 @@ public final class ScreenTurnJvmTest {
         check(t.first(), "and nothing is left of the wait");
         int wait = ScreenTurn.TRIES * ScreenTurn.GAP_MS;
         check(wait >= 1000 && wait <= 5000, "long enough for a closing window, short enough for the page to come back: " + wait);
-        check(!ScreenTurn.windowsGo(33) && !ScreenTurn.windowsGo(35), "Android 13 to 15: the windows are hidden and shown again, as before");
-        check(ScreenTurn.windowsGo(36) && ScreenTurn.windowsGo(37), "Android 16 and later: closed and made again");
+        check(!ScreenTurn.windowsGo(33) && !ScreenTurn.windowsGo(36), "Android 13 to 16: the windows are hidden and shown again, as before");
+        check(ScreenTurn.windowsGo(37) && ScreenTurn.windowsGo(38), "Android 17 and later: closed and made again");
         System.out.println("ok");
     }
 }

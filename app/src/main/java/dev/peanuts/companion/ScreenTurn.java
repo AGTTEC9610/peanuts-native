@@ -26,7 +26,7 @@ final class ScreenTurn {
     /** A window came up, or the wait is over for another reason */
     void done() { asked = 0; }
 
-    /** Whether Android takes a Presentation off its display by itself when its app leaves the front (seen on Android 17; from 16 on, where the window manager
-     *  got its rules for presentations). Showing the dialog again then brings no window back, so it is closed when the game leaves and made again */
-    static boolean windowsGo(int sdk) { return sdk >= 36; }
+    /** Whether Android takes a Presentation off its display by itself when its app leaves the front (seen on Android 17 only). Showing the dialog again then
+     *  brings no window back, so it is closed when the game leaves and made again. Before Android 17 the windows are hidden and shown: one made again came back black */
+    static boolean windowsGo(int sdk) { return sdk >= 37; }
 }
