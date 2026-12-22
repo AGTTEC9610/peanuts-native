@@ -713,6 +713,13 @@
 - **Check:** `packer/tests/test_android_packcheck.py` `test_a_program_pack_of_a_nup_of_that_program_alone` (fails without the fix). On an AYN Odin 2, Hotline Miami was refused before and starts with the fix; so does Hotline Miami 2, which was not tried without it.
 - **Found on:** Hotline Miami and Hotline Miami 2: Wrong Number, programs 1 and 2 of Hotline Miami Collection (#2531). Applies to every `.nup` of one program other than program 0.
 
+### A game file with holes is called a format the app cannot unpack (Android)
+
+- **Symptom:** the build stops after "Finding the shaders": "This game cannot be built on the phone yet. 390 of its compressed files use a format this app version cannot unpack, which is not a fault of your game files." `split.log` has the game's own `OODLE ERROR : OodleLZ_Decompress: first byte is zero; this is likely not valid compressed data!` for each, while hundreds of thousands of other blocks of the same files decode.
+- **Cause:** those blocks hold zeros in the game file, so the file is incomplete, and the game would stop at them too. The split named every stream its decoder refuses the same way, and the app took that as a format it does not know (`PackService.splitUnread`). How the holes got there is not known: a damaged copy imported before 0.1.10 (which checks what it reads, #561), or a `.nup` damaged later.
+- **Fix:** every game: when the decoder refuses a block that starts with 16 zeros or more, `shader_split.py` (`empty_block`) says that the game file is damaged and how much of the block is empty. The card then names the file and says to copy or dump the game again and import it again (`PrepareText.blocksEmpty`). A block refused for another reason keeps the old card. Tests: `packer/tests/test_split_empty_blocks.py`, `packer/tests/test_android_preparetext.py`. Not run on a phone or on the reports' files.
+- **Found on:** [Demon Slayer -Kimetsu no Yaiba- The Hinokami Chronicles 2](../../games/0100AD80208A8000/README.md) 1.80 (GitHub issues #2706 and #3420).
+
 ### An import stopped at "the update v131072 patches program 1's RomFS" although the base was among the inputs
 
 - **Symptom:** every build of the game stops at the import within a second, on every Retry. The card says **The import stopped. Tap Retry. If it stops again, share the build log with a bug report.** and the build log ends with "import: the importer returned -1: the update v131072 patches program 1's RomFS: the base 01004A4010FEA000 must be among the inputs", although both files are among the inputs (its `import: 2 inputs` line).

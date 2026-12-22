@@ -1816,6 +1816,14 @@ public final class PackService extends Service {
             return "the rewrite beside the split failed, so the game's own decoder could not unpack " + skipped.size() + (skipped.size() == 1 ? " file" : " files") + " of " + j.name()
                     + " (" + rw + "): see rewrite.log, not the dump's fault";
         }
+        // compressed blocks that are empty in the game file: the file, not the format (GitHub #2706)
+        List<String> empty = new java.util.ArrayList<>();
+        for (String w : skipped) if (w.contains(PrepareText.DAMAGED)) empty.add(w);
+        if (!empty.isEmpty()) {
+            String first = empty.get(0).substring(0, empty.get(0).indexOf(PrepareText.DAMAGED));
+            failure = PrepareText.blocksEmpty(Job.STEP_TEXT[java.util.Arrays.asList(Job.STEPS).indexOf("split")], first, empty.size(), "Not read: " + String.join("\n", skipped) + "\n" + log);
+            return "the game file is damaged: " + empty.size() + " of the parts the split read have no data (first: " + empty.get(0) + "). Copy or dump the game again, then import it again";
+        }
         // files compressed with the game's own decoder that the app could not run are the app's limit, not a damaged dump (Pokemon Legends: Arceus's 678 GFPAK archives)
         String dec = null;
         for (String w : skipped) if (w.contains("own decoder") || w.contains("host failed on a")) { dec = w; break; }

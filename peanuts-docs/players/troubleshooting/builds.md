@@ -119,7 +119,7 @@ The import checks every part of the game against the sizes and checksums the gam
 | "… was compressed with settings the app cannot read" | Compress it again with nsz's default settings, or build from the uncompressed file. |
 | "… does not match your keys" | A compressed file. Compress it again from your own dump, or build from the uncompressed file. |
 
-A game imported with an older version of the app was not checked this way. If its build stops at "Finding the shaders" with "A game file is damaged: …", the damage is inside its `.nup`: "Copy or dump the game again, then import it again." Put good files in your folders, then tap **Import again…** on the game's page.
+A game imported with an older version of the app was not checked this way. If its build stops at "Finding the shaders" with "A game file is damaged: …" (or "… of its parts have no data"), the damage is inside its `.nup`: "Copy or dump the game again, then import it again." Put good files in your folders, then tap **Import again…** on the game's page.
 
 ### "… does not open with your keys" or "needs a key your prod.keys does not have"
 

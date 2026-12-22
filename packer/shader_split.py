@@ -3055,10 +3055,19 @@ def oodle_said():   # what the host wrote so far
     _OODLE[1].seek(0)
     return _OODLE[1].read().decode(errors='replace')
 
+def empty_block(comp):
+    """For a compressed block the decoder refused: why, when the block is empty in the file, else ''. A stream that starts with 16 zeros is none of these formats' (the
+    game's Oodle: "first byte is zero"), so the file has a hole there: it was copied or written in part. The words after the file's name are damaged()'s, which the
+    app's card looks for (PrepareText.DAMAGED; GitHub #2706: 390 packages of one container were called a format the app cannot unpack)"""
+    z = len(comp) - len(bytes(comp).lstrip(b'\0'))
+    if z < min(16, len(comp)) or not comp: return ''
+    return f'the game file is damaged: a compressed block of {len(comp)} bytes has no data (' + ('all of it' if z == len(comp) else f'its first {z} bytes') + ' zeros)'
+
 def oodle_red(comp, n) -> NoReturn:
     import ooz_split
     said = oodle_said()[-3000:]
     oodle_close()   # PEANUTS(upstream-candidate): restart a dead worker (e.g. unoodle guard page) so later files in the same job are not poisoned
+    if why := empty_block(comp): red(why)
     who = f'the ooz worker ({ooz_split.name()}; not the game\'s own decoder)' if _OODLE_OOZ else 'the game\'s own decoder (run by the app\'s host)'   # PEANUTS: the message names the decoder that failed; the host runs on a phone as on a Mac
     red(f'{who} failed on a {len(comp)} → {n} byte stream; ---- host output ----\n' + said)   # PEANUTS: who
 
@@ -3100,9 +3109,11 @@ def trinity_shaders(path, rel, packs, out):
                     if data is None:
                         if gone: oodle_red(d[st:st + sz], n)
                         import hashlib
+                        empty = empty_block(d[st:st + sz])
                         said = [l for l in oodle_said().splitlines() if 'OODLE ERROR' in l or 'DM_OODLE_SERVE: request' in l][-2:]
                         why = (f'{label}: the game\'s own decoder (run by the app\'s host) failed on a {sz} → {n} byte stream at {st:#x} of the file (sha256 {hashlib.sha256(d[st:st + sz]).hexdigest()[:16]})'
                                + ''.join('; ' + l.strip() for l in said))
+                        if empty: why = f'{label}: {empty}, at {st:#x} of the file'
                         first = first or why; lost += 1
                         if lost <= 8: print(f'[RED] {why} (its shaders are left out)', flush=True)
                         continue
