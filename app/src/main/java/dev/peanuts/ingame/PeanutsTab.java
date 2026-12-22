@@ -25,14 +25,14 @@ import dev.peanuts.ui.GameStats;
 /**
  * The quick menu's Peanuts tab: what only Peanuts does, for the running game. From the top: where the player left off (the last picture and their note), this session
  * (time, frame rate, power, battery and time left, heat, and how it compares with the last one), Right now (what holds the game back and what helps, Doctor; a picture
- * of the game), Save guard (beta), Battery target (three profiles and a play-time goal, Power), the bottom screen chosen
+ * of the game), the Save timeline (SaveTimeline; the copies are SaveGuard's), Battery target (three profiles and a play-time goal, Power), the bottom screen chosen
  * live, and the session report with Export and Share (Session). Built of the menu's cards (Cards). Its live lines refresh once a second,
  * only while the tab is in sight. dev.peanuts.app.ModsPanel puts it first on the rail and hands it the panel's box (InGamePeanuts.build).
  */
 public final class PeanutsTab extends LinearLayout {
 
     /** What the tab needs from the game's side (dev.peanuts.app.InGamePeanuts) */
-    public interface Host {
+    public interface Host extends SaveTimeline.Port {
         String titleId();
         boolean guardOn();
         void guard(boolean on);
@@ -50,6 +50,8 @@ public final class PeanutsTab extends LinearLayout {
         /** The player's note for this game, "" for none */
         String note();
         void note(String s);
+        /** The running save's backups, newest first, told on the UI thread */
+        void saves(java.util.function.Consumer<List<SaveTimeline.Save>> to);
         /** The menu's look for the rows (Cards): the text's scale, a row's height, the room beside the rail, the foot's line */
         float text();
         int rowPx();
@@ -71,6 +73,7 @@ public final class PeanutsTab extends LinearLayout {
     private final List<Runnable> live = new ArrayList<>();
     private final Runnable tick = this::tick;
     private boolean visible;
+    private List<SaveTimeline.Save> saves = new ArrayList<>();
 
     public static void fill(Activity a, LinearLayout box, Host h) {
         box.addView(new PeanutsTab(a, h), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -112,6 +115,28 @@ public final class PeanutsTab extends LinearLayout {
         pic.leads(false).act(() -> { pic.value("Saving"); h.capture(ok -> pic.value(ok ? "Saved" : "Not saved")); });
         if (before == null && h.note().isEmpty()) noteRow(a, k, h);
 
+        // Saves: a copy each time the game saves (SaveGuard), and the way back to one
+        k.section("Saves");
+        TextView[] guardLine = new TextView[1];
+        Row[] back = new Row[1];
+        Runnable[] load = new Runnable[1];
+        k.toggle(ID + 5, "saves", "Save timeline", "Keeps a copy each time the game saves, with its picture.", h.guardOn(), on -> { h.guard(on); guardLine[0].setText(guardText(h)); });
+        back[0] = k.open(ID + 6, "history", "Go back to a save", "The game's own saves. The game starts again from the one you pick.", "", () -> SaveTimeline.open(a, saves, h, load[0]));
+        LinearLayout strip = new LinearLayout(a);
+        strip.setPadding(Look.dp(a, 12), 0, Look.dp(a, 12), Look.dp(a, 6));
+        k.add(strip);
+        guardLine[0] = k.note(guardText(h));
+        load[0] = () -> h.saves(l -> {
+            saves = l;
+            back[0].setVisibility(l.isEmpty() ? GONE : VISIBLE);
+            back[0].value(l.size() == 1 ? "1 save" : l.size() + " saves");
+            strip(a, strip, l, back[0]);
+        });
+        back[0].setVisibility(GONE);
+        load[0].run();
+        h.guardListen(() -> { guardLine[0].setText(guardText(h)); load[0].run(); });
+        live.add(() -> guardLine[0].setText(guardText(h)));
+
         // Battery target (#477)
         k.section("Battery target");
         TextView[] notNow = new TextView[1];
@@ -149,14 +174,6 @@ public final class PeanutsTab extends LinearLayout {
                     Math.max(0, java.util.Arrays.asList(pages).indexOf(dev.peanuts.ui.GameScreen.page(a))), i -> dev.peanuts.ui.GameScreen.page(a, pages[i]));
         }
 
-        // Save guard (beta)
-        k.section("Save guard");
-        TextView[] guardLine = new TextView[1];
-        k.toggle(ID + 5, "saves", "Back up each time the game saves", "Beta. Restore saves on the game's page brings one back.", h.guardOn(), on -> { h.guard(on); guardLine[0].setText(guardText(h)); });
-        guardLine[0] = k.note(guardText(h));
-        h.guardListen(() -> guardLine[0].setText(guardText(h)));
-        live.add(() -> guardLine[0].setText(guardText(h)));
-
         // The session report, with what shader learning did
         k.section("Session report");
         k.add(report(a, tid));
@@ -184,7 +201,7 @@ public final class PeanutsTab extends LinearLayout {
         for (Runnable r : live) { try { r.run(); } catch (RuntimeException e) { android.util.Log.w("peanuts", "peanuts tab: " + e); } }
     }
 
-    // ---- Where you left off ----
+    // ---- Where you left off, and the saves' strip ----
 
     private static View lastTime(Activity a, LastTime l) {
         android.widget.FrameLayout f = new android.widget.FrameLayout(a);
@@ -237,6 +254,43 @@ public final class PeanutsTab extends LinearLayout {
         });
     }
 
+    /** The newest four saves' pictures under the row, a tap opens the timeline as the row does */
+    private static void strip(Activity a, LinearLayout strip, List<SaveTimeline.Save> l, Row open) {
+        strip.removeAllViews();
+        int n = Math.min(4, l.size());
+        strip.setVisibility(n == 0 ? GONE : VISIBLE);
+        List<android.widget.ImageView> views = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            LinearLayout cell = new LinearLayout(a);
+            cell.setOrientation(VERTICAL);
+            LayoutParams cl = new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            if (i > 0) cl.leftMargin = Look.dp(a, 6);
+            strip.addView(cell, cl);
+            if (i >= n) continue;   // an empty place: one save is no wider than four
+            android.widget.ImageView v = Cards.picture(a, 8);
+            views.add(v);
+            cell.addView(v, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Look.dp(a, 38)));
+            TextView t = text(a, 11, Look.QUIET, false);
+            t.setText(l.get(i).label());
+            t.setSingleLine(true);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, Look.dp(a, 4), 0, 0);
+            cell.addView(t);
+            ((LayoutParams) t.getLayoutParams()).width = ViewGroup.LayoutParams.MATCH_PARENT;
+            cell.setOnClickListener(x -> open.performClick());
+            cell.setFocusable(false);
+            cell.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);   // the row says it
+        }
+        new Thread(() -> {
+            for (int i = 0; i < views.size(); i++) {
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inSampleSize = 2;
+                android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(l.get(i).picture.getPath(), o);
+                android.widget.ImageView v = views.get(i);
+                if (b != null) v.post(() -> v.setImageBitmap(b));
+            }
+        }, "peanuts-save-strip").start();
+    }
 
     // ---- The session card ----
 
@@ -442,12 +496,12 @@ public final class PeanutsTab extends LinearLayout {
 
     private static String guardText(Host h) {
         String why = h.guardNote();
-        if (h.guardOn() && why != null) return "On. The last backup did not finish: " + why;
-        if (!h.guardOn()) return "Off. Keeps the newest 10 of its own backups. They come back with Restore saves on the game's page.";
+        if (h.guardOn() && why != null) return "The last save was not kept: " + why;
+        if (!h.guardOn()) return "Off. When it is on, the newest 10 stay, and those you keep for good.";
         int n = h.guardCount();
-        if (n == 0) return "On. Nothing backed up yet: the game has not saved since.";
+        if (n == 0) return "Waits for the game to save.";
         long min = (android.os.SystemClock.elapsedRealtime() - h.guardLast()) / 60000;
-        return "On. " + n + (n == 1 ? " backup" : " backups") + " this session, the last one " + (min < 1 ? "just now" : min + " min ago") + ".";
+        return n + (n == 1 ? " save" : " saves") + " kept this session, the last one " + (min < 1 ? "just now" : min + " min ago") + ".";
     }
 
     private static String learnText(Context c, String tid) {

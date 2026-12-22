@@ -77,6 +77,11 @@ final class InGamePeanuts {
             @Override public PeanutsTab.LastTime lastTime() { return id.equals(leftId) ? left : null; }
             @Override public String note() { return prefs(a).getString("note_" + id, ""); }
             @Override public void note(String s) { if (s.isEmpty()) prefs(a).edit().remove("note_" + id).apply(); else prefs(a).edit().putString("note_" + id, s).apply(); }
+            @Override public void saves(java.util.function.Consumer<java.util.List<dev.peanuts.ingame.SaveTimeline.Save>> to) {
+                new Thread(() -> { java.util.List<dev.peanuts.ingame.SaveTimeline.Save> l = SaveBack.list(a, id); a.runOnUiThread(() -> to.accept(l)); }, "peanuts-saves").start();
+            }
+            @Override public void keepSave(String name, boolean on) { SaveBack.keep(a, id, name, on); }
+            @Override public String goBack(String name) { return SaveBack.go(a, name); }
             @Override public void go(String tab) { InGamePanel.go(a, tab); }
             @Override public void capture(java.util.function.Consumer<Boolean> done) { if (a instanceof GameActivity) ((GameActivity) a).capture(done); else done.accept(false); }
             @Override public float text() { return PanelLook.textScale(Prefs.panelText(a)); }
@@ -96,7 +101,7 @@ final class InGamePeanuts {
         if (p >= 0) s.append(s.length() > 0 ? ", " : "").append(Power.NAMES[p]);
         if (g > 0) s.append(s.length() > 0 ? ", " : "").append("play for ").append(dev.peanuts.ui.GameStats.duration(g));
         if (ShaderWatch.on(a, id)) s.append(s.length() > 0 ? ", " : "").append("learning shaders");
-        if (SaveGuard.on(a, id)) s.append(s.length() > 0 ? ", " : "").append("save guard");
+        if (SaveGuard.on(a, id)) s.append(s.length() > 0 ? ", " : "").append("save timeline");
         return s.toString();
     }
 
