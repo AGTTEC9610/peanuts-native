@@ -694,6 +694,20 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         Profile p = Profile.of(titleId());
         return p != null ? p.fpsRestart(fpsModeAtStart, onScreen(selected)) : (selected == FrameRateCaps.GAME_OWNED) != gameOwnedAtStart;
     }
+    /** The limit that holds a limited game's pick while it runs, as a stored value; null when only the next start takes it. Game owned is the next start's: until then the
+     *  game is held at the rate it picks itself, not at the limit from before */
+    Integer heldNow(int pick) {
+        if (gameOwnedAtStart) return null;
+        int v = pick == FrameRateCaps.GAME_OWNED ? FrameRateCaps.ownRate(Profile.of(titleId())) : pick;
+        return fpsRestartRequired(v) ? null : v;
+    }
+    void holdNow(int pick) {
+        Integer v = heldNow(pick);
+        if (v == null) return;
+        Native.fpsLimitSet(limitRate(v));   // at most the display's highest rate
+        Profile p = Profile.of(titleId());
+        if (p != null && p.usesFpsModeTarget()) Native.fpsCapSet(p.fpsModeTarget(onScreen(v)));   // the native engine mode with the live cap
+    }
     private String settingsEnv(String id, Pack pack, List<String> env) {   // pass the pack build for FPSLocker selection
         // Game resolution: the game's own setting, else the main screen's: the window size the host gives the game (window_fn), or the graphics scale and operation
         // mode that give that size (graphics_scale rows), as its profile says (Profile.resolutionEnv); nothing for a game with neither
@@ -1772,11 +1786,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                 Prefs.fpsCap(act, titleId(), v);
                 noteCapPick(v);
                 if (!Prefs.limited(titleId())) { Native.fpsCapSet(v); return; }
-                if (v != FrameRateCaps.GAME_OWNED && !gameOwnedAtStart() && !fpsRestartRequired(v)) {
-                    Native.fpsLimitSet(limitRate(v));   // at most the display's highest rate
-                    Profile p = Profile.of(titleId());
-                    if (p != null && p.usesFpsModeTarget()) Native.fpsCapSet(p.fpsModeTarget(onScreen(v)));
-                }
+                holdNow(v);
             }
             @Override public int capRunning() {   // SidePanel.refresh's restart test: a pick that needs a restart leaves the start's cap running
                 int v = cap();

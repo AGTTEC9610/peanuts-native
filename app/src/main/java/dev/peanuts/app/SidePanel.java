@@ -448,16 +448,12 @@ final class SidePanel extends FrameLayout {
     private void pickCap(int v) {
         Prefs.fpsCap(act, game(), v);   // the running game's own cap from now on (the main screen's stays the default of the others)
         if (Prefs.limited(game())) {
-            int hz = Prefs.displayMaxHz(act);
-            GameActivity ga = act instanceof GameActivity ? (GameActivity) act : null;
-            if (v != FrameRateCaps.GAME_OWNED && !(ga != null && ga.gameOwnedAtStart()) && !(ga != null && ga.fpsRestartRequired(v))) {
-                Native.fpsLimitSet(FrameRateCaps.limitRate(v, hz));   // at most the display's highest rate
-                Profile p = Profile.of(game());
-                if (p != null && p.usesFpsModeTarget()) Native.fpsCapSet(p.fpsModeTarget(FrameRateCaps.onScreen(v, hz)));   // select the native engine mode with the live cap
-            }
+            if (act instanceof GameActivity) ((GameActivity) act).holdNow(v);
         } else Native.fpsCapSet(v);
         refresh();
     }
+
+    private Integer held(int pick) { return act instanceof GameActivity ? ((GameActivity) act).heldNow(pick) : null; }
 
     /** The two rows as things are now: the point, the rates in grey, the line that says what waits or holds */
     private void showRate() {
@@ -494,13 +490,14 @@ final class SidePanel extends FrameLayout {
             int runs = f.length > 3 ? Integer.parseInt(f[3]) : 0;
             // a game whose frame step moves in whole vsyncs (hle_fpslock.c dm_fps_limit_step) runs 45 and 40 at 30, at full speed
             boolean other = now > 0 && chosen > 0 && runs > 0 && 60 % chosen != 0 && runs < chosen;
-            if (restart) line = "Restart the game to apply this.";
+            if (restart && held(chosen) == null) line = "Restart the game to apply this.";
             else if (other) line = chosen + " fps runs at " + runs + " here, at full game speed.";
             else line = Prefs.screenRunsNote(act, g);   // a stored 90 or 120 above the display's highest rate runs at that rate
         } else if (cap < 0) line = "This build has no frame rate cap.";
         else if (fixed) line = "This game picks its own frame rate.";
         rateRow.sub(line == null ? null : dev.peanuts.smooth.DevView.panel(act, line));   // Developer view off: player words
-        ownRow.sub(limited && (own != runsOwn) ? "From the next start" : null);
+        Integer hold = limited && own && !runsOwn ? held(chosen) : null;
+        ownRow.sub(hold != null ? "Held at " + fps(hold) + " fps. From the next start the game decides." : limited && own != runsOwn ? "From the next start" : null);
         String why = Prefs.screenNote(act, g);   // why 90 or 120 is grey (fps cap audit B5)
         rateRow.help(fixed ? "This game sets its own frame rate, so there is nothing to choose." : own ? "Move the point to set your own limit." : "Lower saves battery and heat." + (why != null ? " " + why : ""));
     }
