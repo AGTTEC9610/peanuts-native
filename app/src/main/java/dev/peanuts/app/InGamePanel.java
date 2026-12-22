@@ -69,6 +69,7 @@ public final class InGamePanel {
         reset();
         panelOf = panel;
         dev.peanuts.ingame.Pop.keys = device -> keys(a, device);
+        dev.peanuts.ingame.Pop.finger = x -> { SidePanel p = shownPanel(x); return p != null ? p.isInTouchMode() : x.getWindow().getDecorView().isInTouchMode(); };
         dev.peanuts.ingame.Pop.picture = to -> { if (a instanceof GameActivity) ((GameActivity) a).look(640, to); };
         float scale = PanelLook.textScale(Prefs.panelText(a));
         int size = Prefs.panelSize(a);
@@ -620,7 +621,7 @@ public final class InGamePanel {
 
     /** SidePanel's constructor: its sheet as rail | (header over rows) */
     static void frame(SidePanel p, LinearLayout sheet, LinearLayout tabs, ScrollView rows) {
-        rails.put(p, new Rail(p.getContext(), sheet, tabs, rows, () -> panelBack(p), makingBottom));
+        rails.put(p, new Rail(p.getContext(), sheet, tabs, rows, () -> panelBack(p), p::isInTouchMode, makingBottom));
         // Each step of the controller's focus in the quick menu: the fine tick (and the menu sound when on); a touch moves no focus
         Look.focusListener(p, (old, now) -> {
             if (now == null || !p.isOpen() || p.isInTouchMode() || !within(now, sheet)) return;
@@ -861,6 +862,8 @@ public final class InGamePanel {
         bottomKeys = false;
         View f = bottomPanel == null ? null : bottomPanel.findFocus();
         if (f != null) f.setForeground(null);   // SidePanel's focus frame (its only foreground)
+        Rail r = rails.get(bottomPanel);
+        if (r != null) r.buttons();
     }
 
     private static View topDim;   // the game on the top screen, dimmed a little while the bottom screen's menu is open: it runs on, but is not being played

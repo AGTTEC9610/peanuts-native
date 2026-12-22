@@ -58,6 +58,7 @@ public class Sheet extends AlertDialog.Builder {
     private TextView[] laid;   // the title and the message as laid out, once create() ran
     private boolean list, buttons, closes;
     private Drawable icon;
+    private View foot;   // stays under what scrolls (foot)
     private View head;   // the title's line: the title alone, or with its icon and the close button
     private AlertDialog made;
     private DialogInterface.OnKeyListener keys;
@@ -73,6 +74,9 @@ public class Sheet extends AlertDialog.Builder {
     public Sheet icon(Drawable d) { icon = d; return this; }
     /** A close button at the end of the title's line (a touch; a controller has B) */
     public Sheet closes() { closes = true; return this; }
+
+    /** A line that stays in sight under the scrolling content (the in-game dialogs' buttons) */
+    public Sheet foot(View v) { foot = v; return this; }
 
     @Override public Sheet setTitle(CharSequence t) { title = t; return this; }
     @Override public Sheet setTitle(int res) { return setTitle(getContext().getText(res)); }
@@ -123,7 +127,17 @@ public class Sheet extends AlertDialog.Builder {
                 if (view != null && view != body) body.group(view);
                 view = body;
             }
-            if (view != null) super.setView(content = scrolls ? padded(view, hasTitle) : scroll(c, (Body) view, hasTitle));
+            if (view != null) {
+                content = scrolls ? padded(view, hasTitle) : scroll(c, (Body) view, hasTitle);
+                if (foot != null) {
+                    LinearLayout all = new LinearLayout(c);
+                    all.setOrientation(LinearLayout.VERTICAL);
+                    all.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));   // it gives way, the foot does not
+                    all.addView(foot, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                    content = all;
+                }
+                super.setView(content);
+            }
         }
         for (View v : new View[] {head, content}) if (v != null && v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
         AlertDialog d = made = super.create();

@@ -166,7 +166,7 @@ public final class PeanutsTab extends LinearLayout {
         // Learn shaders while playing: this game's own choice over the one for all games (Settings, Graphics)
         k.section("Smoother next start");
         TextView[] learnLine = new TextView[1];
-        k.toggle(ID + 8, "shader-learn", "Learn shaders while playing", "What this game uses is made ready before its next start, so it stutters less. For this game.", ShaderWatch.on(a, tid),
+        k.toggle(ID + 8, "shader-learn", "Learn shaders while playing", "What this game uses is made ready before its next start, so nothing shows up late because of it. For this game.", ShaderWatch.on(a, tid),
                 on -> { ShaderWatch.on(a, tid, on); learnLine[0].setText(learnText(a, tid)); });
         learnLine[0] = k.note("");
         live.add(() -> { String s = learnText(a, tid); learnLine[0].setText(s); learnLine[0].setVisibility(s == null ? GONE : VISIBLE); });

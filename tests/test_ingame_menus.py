@@ -200,12 +200,17 @@ class Rows(unittest.TestCase):
         self.assertIn('Pop.picture.accept(', (INGAME / 'FilterPick.java').read_text(encoding='utf-8'), "the filters on the game's own picture")
 
     def test_the_foot_names_the_buttons(self):
-        self.assertIn('foot.addView(hints = Pop.hints(c), l);', (INGAME / 'Rail.java').read_text(encoding='utf-8'))
+        rail = (INGAME / 'Rail.java').read_text(encoding='utf-8')
+        self.assertIn('foot.addView(hints = Pop.hints(c), l);', rail)
+        self.assertIn('boolean used = pad && !touch.getAsBoolean();', rail, 'no buttons under a finger')
+        self.assertIn('help.setLines(2);', rail, 'one height for one line and for two')
+        self.assertIn('return s.foot(bar);', (INGAME / 'Pop.java').read_text(encoding='utf-8'), "a dialog's buttons stay in sight while its content scrolls")
+        for f in ('FilterPick', 'OverlayLook', 'SaveTimeline'): self.assertNotIn('Pop.hints(a, body)', (INGAME / f'{f}.java').read_text(encoding='utf-8'), f)
         self.assertIn('InGamePanel.help(this, row ? ((dev.peanuts.ingame.Row) now).help() : "");', (LAUNCHER / 'SidePanel.java').read_text(encoding='utf-8'))
 
     @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')
     def test_jvm(self):
-        for name in ('Notches', 'Doctor', 'SaveNames'):
+        for name in ('Notches', 'Doctor', 'SaveNames', 'FrameTimes'):
             with self.subTest(name), tempfile.TemporaryDirectory() as d:
                 srcs = [INGAME / f'{name}.java', APP / f'jvmtest/java/dev/peanuts/ingame/{name}JvmTest.java']
                 r = subprocess.run(['javac', '-Xlint:all', '-Werror', '-encoding', 'UTF-8', '-d', d, *map(str, srcs)], capture_output=True, text=True)

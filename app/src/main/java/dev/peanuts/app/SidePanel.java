@@ -348,6 +348,7 @@ final class SidePanel extends FrameLayout {
     /** Built again with the new look or labels, at once (from a choice's listener: after it returns), the focus back on the choice that was pressed */
     private void restyle(int focusId) {
         int of = tab;
+        int rows = cardRows(box.findViewById(focusId));
         postDelayed(() -> {
             if (!open || tab != of) return;
             int y = scroll.getScrollY();
@@ -360,9 +361,32 @@ final class SidePanel extends FrameLayout {
                 scroll.scrollTo(0, y);
                 View f = id != 0 ? box.findViewById(id) : null;
                 if (f != null) f.requestFocus();
+                unfold(box.findViewById(focusId), rows);
             });
             refresh();
         }, dev.peanuts.ingame.Bars.moves(act) ? 210 : 0);   // once the choice that was made has slid to its place
+    }
+
+    private static int cardRows(View row) { return row != null && row.getParent() instanceof LinearLayout ? ((LinearLayout) row.getParent()).getChildCount() : 0; }
+
+    /** The rows a choice added under it come in and the list goes down with them, so far as the choice itself stays in sight */
+    private void unfold(View row, int before) {
+        int now = cardRows(row);
+        if (before == 0 || now <= before) return;
+        LinearLayout card = (LinearLayout) row.getParent();
+        boolean moves = dev.peanuts.ingame.Bars.moves(act);
+        float dp = getResources().getDisplayMetrics().density;
+        for (int i = card.indexOfChild(row) + 1, k = 0; i < card.getChildCount() && k < now - before; i++, k++) {
+            View v = card.getChildAt(i);
+            v.setAlpha(0);
+            if (moves) v.setTranslationY(-10 * dp);
+            v.animate().alpha(1).translationY(0).setStartDelay(moves ? 40L * k : 0).setDuration(moves ? 240 : 120).setInterpolator(dev.peanuts.ingame.Look.OUT).start();
+        }
+        android.graphics.Rect r = new android.graphics.Rect(0, 0, card.getWidth(), card.getHeight());
+        scroll.offsetDescendantRectToMyCoords(card, r);
+        int y = scroll.getScrollY(), top = r.top + row.getTop() - Math.round(8 * dp), to = Math.min(r.bottom + Math.round(12 * dp) - scroll.getHeight(), top);
+        if (to <= y) return;
+        if (moves) scroll.smoothScrollTo(0, to); else scroll.scrollTo(0, to);
     }
 
     /** A tab's cards at the panel's text size and row height, the rows' lines in its foot */

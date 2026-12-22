@@ -49,6 +49,7 @@ public final class Pop {
 
     /** The same; before sees each key first (the button mapping waits for one) */
     public static AlertDialog show(Activity a, Sheet s, int widthDp, View first, android.content.DialogInterface.OnKeyListener before) {
+        boolean pad = padUsed(a);
         AlertDialog d = s.create();
         window(a, d, before);
         d.show();
@@ -57,12 +58,13 @@ public final class Pop {
         int screen = a.getResources().getDisplayMetrics().widthPixels;
         w.setLayout(Math.min(Look.dp(a, widthDp + 32), screen), ViewGroup.LayoutParams.WRAP_CONTENT);   // 16 dp of the panel's inset on each side
         w.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
-        if (first != null) first.post(() -> { if (padAttached()) first.requestFocusFromTouch(); else first.requestFocus(); });
+        if (first != null) first.post(() -> { if (pad) first.requestFocusFromTouch(); else first.requestFocus(); });
         return d;
     }
 
     /** What stands alone in the middle of the dimmed game, with no panel around it (the session card); a tap beside it closes it */
     static android.app.Dialog bare(Activity a, View content, View first) {
+        boolean pad = padUsed(a);
         android.app.Dialog d = new android.app.Dialog(a, dev.peanuts.app.R.style.Theme_Peanuts_Dialog_Game);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         d.setContentView(content);
@@ -75,7 +77,7 @@ public final class Pop {
         w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         w.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         content.setOnClickListener(v -> d.dismiss());
-        if (first != null) first.post(() -> { if (padAttached()) first.requestFocusFromTouch(); else first.requestFocus(); });
+        if (first != null) first.post(() -> { if (pad) first.requestFocusFromTouch(); else first.requestFocus(); });
         return d;
     }
 
@@ -152,8 +154,7 @@ public final class Pop {
             lp.leftMargin = lp.rightMargin = -Look.dp(a, 12);   // the block reaches past the title's edge, its words stand on it
             if (i == at || first == null) first = o;
         }
-        hints(a, list);
-        return d[0] = show(a, sheet(a, icon, title).closes().setView(list), 400, first);
+        return d[0] = show(a, hints(a, sheet(a, icon, title).closes().setView(list)), 400, first);
     }
 
     static LinearLayout option(Context c, CharSequence name, CharSequence note, boolean on) {
@@ -206,8 +207,22 @@ public final class Pop {
 
     // ---- The controller's buttons in the foot of a dialog or of the menu
 
-    /** What a button does, right-aligned under a dialog's content, while a controller is attached */
-    static void hints(Context c, Sheet.Body body) { if (padAttached()) { LinearLayout h = hints(c); h.setGravity(Gravity.END | Gravity.CENTER_VERTICAL); body.add(h, 10); } }
+    /** What a button does, in a bar that stays under a dialog's scrolling content, while a controller is in use */
+    static Sheet hints(Activity a, Sheet s) {
+        if (!padAttached()) return s;
+        LinearLayout h = hints(a);
+        h.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        h.setPadding(Look.dp(a, Sheet.SIDE), Look.dp(a, 10), Look.dp(a, Sheet.SIDE), Look.dp(a, 12));
+        LinearLayout bar = new LinearLayout(a);
+        bar.setOrientation(LinearLayout.VERTICAL);
+        View line = new View(a);
+        line.setBackgroundColor(Look.HAIRLINE);
+        bar.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Look.dp(a, 1))));
+        bar.addView(h);
+        bar.setVisibility(padUsed(a) ? View.VISIBLE : View.GONE);
+        Look.touchListener(bar, on -> bar.setVisibility(on ? View.GONE : View.VISIBLE));
+        return s.foot(bar);
+    }
 
     /** "A Select  B Back", with what is printed on the attached controller's own buttons */
     public static LinearLayout hints(Context c) {
@@ -265,4 +280,8 @@ public final class Pop {
     }
 
     public static boolean padAttached() { return attached() != null; }
+
+    /** Whether a controller drives the menu now: one is attached and no finger was the last to touch it (dev.peanuts.app.InGamePanel knows of the bottom screen's keys) */
+    public static volatile java.util.function.Predicate<Activity> finger = a -> a.getWindow().getDecorView().isInTouchMode();
+    static boolean padUsed(Activity a) { return padAttached() && !finger.test(a); }
 }

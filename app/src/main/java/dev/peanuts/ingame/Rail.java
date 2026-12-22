@@ -47,12 +47,15 @@ public final class Rail {
     private IntConsumer show;
     private boolean placed;
 
-    /** Takes the panel's sheet (upstream: the tab bar over the rows) apart and puts it together as rail | (header over rows). back: the header's button */
-    public Rail(Context c, LinearLayout sheet, LinearLayout tabs, View rows, Runnable back) { this(c, sheet, tabs, rows, back, null); }
+    private final java.util.function.BooleanSupplier touch;   // whether a finger drives the menu (SidePanel.isInTouchMode)
 
-    /** The same with the bottom screen's Game first on the rail (game: its rows), null for the top screen's quick menu */
-    public Rail(Context c, LinearLayout sheet, LinearLayout tabs, View rows, Runnable back, GameRows game) {
+    /**
+     * Takes the panel's sheet (upstream: the tab bar over the rows) apart and puts it together as rail | (header over rows). back: the header's button. game: the one
+     * menu's Game, first on the rail (its rows), null for the top screen's quick menu
+     */
+    public Rail(Context c, LinearLayout sheet, LinearLayout tabs, View rows, Runnable back, java.util.function.BooleanSupplier touch, GameRows game) {
         live.add(this);
+        this.touch = touch;
         this.c = c;
         this.tabs = tabs;
         this.content = rows;
@@ -155,18 +158,19 @@ public final class Rail {
         foot.setOrientation(LinearLayout.HORIZONTAL);
         foot.setGravity(Gravity.CENTER_VERTICAL);
         foot.setBackgroundColor(FOOT);
-        foot.setMinimumHeight(Look.dp(c, 40));
         foot.setPadding(Look.dp(c, 16), Look.dp(c, 5), Look.dp(c, 14), Look.dp(c, 5));
         help = new TextView(c);
         help.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         help.setTextColor(0xFFD0D3D8);
         help.setLineSpacing(0, 1.1f);
-        help.setMaxLines(2);
+        help.setLines(2);   // one height, whatever the line's length
+        help.setGravity(Gravity.CENTER_VERTICAL);
         help.setEllipsize(android.text.TextUtils.TruncateAt.END);
         foot.addView(help, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         col.addView(foot, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        foot.setVisibility(View.GONE);
         sheet.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+
+        Look.touchListener(sheet, on -> buttons());
 
         // Up and down on the rail switch the tab; left from the rows comes back to the selected tab only (the others take no focus then)
         Look.focusListener(sheet, (old, now) -> {
@@ -181,8 +185,14 @@ public final class Rail {
 
     private static final int FOOT = 0xFF1A1B1E;
 
-    /** The foot's line; the foot shows while it has one or a controller is attached */
+    /** The foot's line */
     public void help(String line) {
+        help.setText(line == null ? "" : line);
+        buttons();
+    }
+
+    /** The foot's buttons show while a controller is in use, not under a finger. The foot itself keeps its place and height; only Game, whose rows have no line, has none without them */
+    public void buttons() {
         boolean pad = Pop.padAttached();
         if (pad != (hints != null)) {
             if (hints != null) { foot.removeView(hints); hints = null; }
@@ -192,8 +202,9 @@ public final class Rail {
                 foot.addView(hints = Pop.hints(c), l);
             }
         }
-        help.setText(line == null ? "" : line);
-        foot.setVisibility(pad || line != null && !line.isEmpty() ? View.VISIBLE : View.GONE);
+        boolean used = pad && !touch.getAsBoolean();
+        if (hints != null) hints.setVisibility(used ? View.VISIBLE : View.GONE);
+        foot.setVisibility(onGame && !used ? View.GONE : View.VISIBLE);
     }
 
     /** The menu opens: the buttons are read again (another controller, another mapping) */
@@ -307,6 +318,7 @@ public final class Rail {
             ((ViewGroup) ((ViewGroup) content).getChildAt(0)).setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         gameRows.setVisibility(View.VISIBLE);
         gameFoot.setVisibility(View.VISIBLE);
+        buttons();
         gameRows.scrollTo(0, 0);
         head.setVisibility(View.GONE);   // Game's own header (the cover, the name) is the top, as in the game menu: its first row goes back to the game
         title.setText("Game");
@@ -322,6 +334,7 @@ public final class Rail {
         onGame = false;
         gameRows.setVisibility(View.GONE);
         gameFoot.setVisibility(View.GONE);
+        buttons();
         head.setVisibility(View.VISIBLE);
         if (content instanceof ViewGroup && ((ViewGroup) content).getChildCount() > 0)
             ((ViewGroup) ((ViewGroup) content).getChildAt(0)).setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
