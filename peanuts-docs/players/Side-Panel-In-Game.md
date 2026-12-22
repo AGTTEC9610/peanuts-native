@@ -66,9 +66,9 @@ At the top: the frame rate now, the last frames' times as a line, the power and 
 - **This game**: the game's own switches, if its profile has any. Those that need a restart say **From the next start**.
 
 ### Display
-- **Resolution**: the same choice as on the game page. For some games the window changes at once and the 3D picture at the next start; a line says which.
-- **Picture**: **Fit** or **Stretch**, **Size** 50 to 100 % in 5 % steps (the picture shrinks with its shape kept and black around it), and **Position (this screen)**: Top, Centre, Bottom, or **Arrange screens** to drag it anywhere in the black bars.
-- **Overlay**: the master switch and one switch per item.
+- **Performance overlay**: a slider from Off over Minimal, Normal and Full to Custom, where **Lines** picks each line. **Style and position** has the look, the place on the screen and the size.
+- **Shape** (**Fit**, **Stretch** and, for some games, **Fill**), **Size** 50 to 100 % in 5 % steps (the picture shrinks with its shape kept and black around it), and **Position**: Top, Centre, Bottom, or **Arrange screens** to drag it anywhere in the black bars.
+- **Screen filter**: scanlines, CRT, dot matrix and more, each shown on the game's own picture of that moment. The filter you pick shows on the game at once.
 
 ### Cheats
 Only for a game with cheats and with Game settings > Cheats on: one switch per cheat, grouped by section, live. **X All off** in the tab's header turns them all off. See [Cheats](faq/mods-and-cheats.md#how-do-i-use-cheats).
@@ -111,4 +111,4 @@ The app asks once which layout you want (twice if you pick **Later** the first t
 
 ## Sources
 
-`InGamePanel.java`, `InGamePeanuts.java`, `SaveGuard.java`, `dev/peanuts/ingame/` (`GameMenu`, `Rail`, `GameRows`, `BottomScreen`, `BottomMenu`, `PeanutsTab`, `Session`, `Power`, `Cards`, `Row`, `Bars`, `Pop`, `OverlayLook`), `SidePanel.java`, `PadPanel.java`, `TouchControls.java`, `PanelLook.java`, `PadMapUi.java`, `HudSettings.java`, `Lsfg.java`, `GameUpscaler.java`.
+`InGamePanel.java`, `InGamePeanuts.java`, `SaveGuard.java`, `dev/peanuts/ingame/` (`GameMenu`, `Rail`, `GameRows`, `BottomScreen`, `BottomMenu`, `PeanutsTab`, `Session`, `Power`, `Cards`, `Row`, `Bars`, `Pop`, `FilterPick`, `OverlayLook`), `SidePanel.java`, `PadPanel.java`, `TouchControls.java`, `PanelLook.java`, `PadMapUi.java`, `HudSettings.java`, `Lsfg.java`, `GameUpscaler.java`.
