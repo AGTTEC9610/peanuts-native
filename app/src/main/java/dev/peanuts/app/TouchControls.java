@@ -1429,6 +1429,7 @@ final class TouchControls extends View {
             hintY = tool[names.length - 1].bottom + 22 * u;
         }
         text.setTextSize(13 * u);
+        text.setShadowLayer(3 * dp, 0, 0, Color.BLACK);   // read over a bright picture too
         text.setColor(Color.rgb(255, 210, 60));   // which layout a change goes to, always in sight
         if (hintY < h) c.drawText(placing ? "The picture's place on this screen, for all games" : forGame ? "Editing this game's own layout" : "Editing the layout for all games", w / 2f, hintY, text);
         hintY += 20 * u;
@@ -1438,6 +1439,7 @@ final class TouchControls extends View {
                 : editor.barOpen() ? "" : trying ? "Press the controls to try them. Tap Try again to move them."
                 : "Drag a control to move it. Tap it for its size. Two fingers resize it.";
         if (!hint.isEmpty() && hintY < h) c.drawText(hint, w / 2f, hintY, text);
+        text.clearShadowLayer();
     }
 
     /** A button of the editor: 0 dark, 1 on (white), 2 the main one (yellow), 3 not usable now */
