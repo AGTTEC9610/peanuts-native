@@ -53,41 +53,13 @@ import java.util.concurrent.Executors;
  * the phone sets once warm, while the thermal status still reads 1: that reads red. The 2.50 GHz cap (69 %) the phone keeps even when cool reads yellow.
  */
 final class Overlay {
-    /** The items: the Prefs key and the switch's label */
-    static final String[][] ITEMS = {
-            {"fps", "Frame rate and frame time"},
-            {"throttle", "Throttle dot (green / yellow / red)"},
-            {"gpu", "GPU load, clock and time a frame"},
-            {"cpu", "CPU clock caps"},
-            {"battery", "Battery temperature and level"},
-            {"soc", "SoC temperature (hottest CPU / GPU zone)"},   // SoC temperature (dev.peanuts.overlay.SocTemp)
-            {"graph", "Frame time graph and 1% low"},   // frame time table (dev.peanuts.overlay.Hud)
-            {"driver", "GPU driver"},   // frame time table (Hud)
-            {"tag", "Build tag"},
-            {"memory", "Memory: the game's and the phone's"},
-            {"power", "Power draw (W)"},   // the table's power row (dev.peanuts.overlay.Hud)
-    };
-
-    /** The master switch and, below it, one switch per item (main screen dialog, in-game settings) */
+    /** The master switch (Settings' Overlay sheet); the rest of the sheet is dev.peanuts.overlay.HudSettings.rows */
     static void rows(Context c, LinearLayout box, String masterNote) {
         CheckBox master = new CheckBox(c);
         master.setText("Show the overlay over the game" + (masterNote != null ? masterNote : ""));
         master.setChecked(Prefs.overlay(c));
+        master.setOnCheckedChangeListener((v, on) -> Prefs.overlay(c, on));
         box.addView(master);
-        List<CheckBox> items = new ArrayList<>();
-        int indent = Math.round(24 * c.getResources().getDisplayMetrics().density);
-        for (String[] it : ITEMS) {
-            CheckBox b = new CheckBox(c);
-            b.setText(it[1]);
-            b.setChecked(Prefs.overlayItem(c, it[0]));
-            b.setEnabled(master.isChecked());
-            b.setOnCheckedChangeListener((v, on) -> Prefs.overlayItem(c, it[0], on));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.leftMargin = indent;
-            box.addView(b, lp);
-            items.add(b);
-        }
-        master.setOnCheckedChangeListener((v, on) -> { Prefs.overlay(c, on); for (CheckBox b : items) b.setEnabled(on); });
     }
 
     // ---- Readings ----
