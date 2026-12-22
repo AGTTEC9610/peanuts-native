@@ -53,7 +53,7 @@ The peanut at the top of the rail: what only Peanuts does, for the running game.
 - **Bottom screen** (while the bottom screen shows Peanuts' own page): **Stats**, **Cover** or **Off** (black), for this game, at once.
 - **Save timeline** (off): keeps a copy each time the game saves, with the game's picture of that moment. **Go back to a save** shows them. Pick one and press **Go back to this save** twice: the game closes and starts again from it. These are the saves the game wrote, so you start at that save point, not at the exact moment of the picture. Your save of now is kept first and is in the timeline too. The newest 10 copies stay; **Keep for good** keeps one longer. **Restore saves** on the game's page has the same copies.
 - **Smoother next start**: **Learn shaders while playing** for this game, on unless you turn it off here or for all games in Settings > Graphics; under it how many shaders were ready before the start and how many were new ([Settings: Performance](Settings-Performance.md#learn-shaders-while-playing)).
-- **Session report**: the frame rate over the session, the averages, the driver and the settings; **Export** (a file) and **Share** (text). Testers also get it with adb ([the session report](../development/SESSION-REPORT.md)).
+- **Session report**: the frame rate over the whole session as a line, with a mark at a clear dip, then the average, the 1% low, the stutters, the power, the energy used and the highest temperature, and under them your last session, the driver, the settings and what [Learn shaders while playing](Settings-Performance.md#learn-shaders-while-playing) has learned. **Session card** makes one picture of it to share or save; **Hide my device** leaves your device's name out. **Export** (a file) and **Share text** are for a report. Testers also get it with adb ([the session report](../development/SESSION-REPORT.md)).
 
 The live lines refresh once a second while the tab shows.
 
@@ -113,4 +113,4 @@ The app asks once which layout you want (twice if you pick **Later** the first t
 
 ## Sources
 
-`InGamePanel.java`, `InGamePeanuts.java`, `SaveGuard.java`, `SaveBack.java`, `dev/peanuts/ingame/` (`GameMenu`, `Rail`, `GameRows`, `BottomScreen`, `BottomMenu`, `PeanutsTab`, `SaveTimeline`, `Session`, `Power`, `Cards`, `Row`, `Bars`, `Pop`, `FilterPick`, `OverlayLook`), `SidePanel.java`, `PadPanel.java`, `TouchControls.java`, `PanelLook.java`, `PadMapUi.java`, `HudSettings.java`, `Lsfg.java`, `GameUpscaler.java`.
+`InGamePanel.java`, `InGamePeanuts.java`, `SaveGuard.java`, `SaveBack.java`, `dev/peanuts/ingame/` (`GameMenu`, `Rail`, `GameRows`, `BottomScreen`, `BottomMenu`, `PeanutsTab`, `SaveTimeline`, `SessionCard`, `FpsLine`, `Session`, `Power`, `Cards`, `Row`, `Bars`, `Pop`, `FilterPick`, `OverlayLook`), `SidePanel.java`, `PadPanel.java`, `TouchControls.java`, `PanelLook.java`, `PadMapUi.java`, `HudSettings.java`, `Lsfg.java`, `GameUpscaler.java`.
