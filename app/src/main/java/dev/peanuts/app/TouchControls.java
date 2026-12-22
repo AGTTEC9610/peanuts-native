@@ -491,8 +491,11 @@ final class TouchControls extends View {
         }
         if (tried != null) tried.set(w, h, f);
         int kept = input ? Native.touchControlsSet(f) : host ? -1 : nHost;   // without a host everything is drawn
-        if (input && kept == nHost) for (int i = 0; i < nHost; i++)   // a cross D-pad's shape; an older host keeps it round
-            if (kind[i] == DPAD && (padWide[i] != 1 || padTall[i] != 1 || padCentre[i])) Native.touchDpadShape(i, padWide[i], padTall[i], padCentre[i]);
+        if (kept == nHost) for (int i = 0; i < nHost; i++) {   // a cross D-pad's shape; an older host keeps it round
+            if (kind[i] != DPAD || padWide[i] == 1 && padTall[i] == 1 && !padCentre[i]) continue;
+            if (input) Native.touchDpadShape(i, padWide[i], padTall[i], padCentre[i]);
+            else if (tried != null) tried.dpadShape(i, padWide[i], padTall[i], padCentre[i]);
+        }
         Arrays.fill(floatId, -1);   // a new layout: the host let go of every pointer
         boolean was = available;
         available = kept == nHost;

@@ -19,6 +19,8 @@ final class TouchTry {
 
     /** As Native.touchLayout and Native.touchControlsSet: the controls of a w x h view, six floats each */
     void set(int w, int h, float[] controls) { if (LOADED) set(state, w, h, controls); }
+    /** As Native.touchDpadShape, after each set */
+    void dpadShape(int i, float wide, float tall, boolean centre) { if (LOADED) dpadShape(state, i, wide, tall, centre); }
     /** As Native.touchTune */
     void tune(int pair, int diagonal, boolean slide, int method, int contact) { if (LOADED) tune(state, pair, diagonal, slide, method, contact); }
     /** As Native.touch2 */
@@ -30,6 +32,7 @@ final class TouchTry {
     private static native void init(ByteBuffer state);
     private static native void tune(ByteBuffer state, int pair, int diagonal, boolean slide, int method, int contact);
     private static native void set(ByteBuffer state, float w, float h, float[] controls);
+    private static native void dpadShape(ByteBuffer state, int i, float wide, float tall, boolean centre);
     private static native void touch(ByteBuffer state, int action, int id, float x, float y, float size);
     private static native void state(ByteBuffer state, long[] pressed, float[] sticks);
 }

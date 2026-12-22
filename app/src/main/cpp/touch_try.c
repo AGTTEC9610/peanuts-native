@@ -23,6 +23,9 @@ JNIEXPORT void JNICALL Java_dev_peanuts_app_TouchTry_set(JNIEnv *env, jclass cls
     nxin_touch_set_layout(t, c, n, NULL);
     if (n == 0) t->n = 0;   // every control hidden: none, not the host's own default layout
 }
+JNIEXPORT void JNICALL Java_dev_peanuts_app_TouchTry_dpadShape(JNIEnv *env, jclass cls, jobject state, jint i, jfloat wide, jfloat tall, jboolean centre) {
+    (void)cls; nxin_touch_dpad_shape(of(env, state), i, wide, tall, centre);   // after each set
+}
 JNIEXPORT void JNICALL Java_dev_peanuts_app_TouchTry_touch(JNIEnv *env, jclass cls, jobject state, jint action, jint id, jfloat x, jfloat y, jfloat size) {
     (void)cls; nxin_touch_event2(of(env, state), action, id, x, y, size);
 }
