@@ -205,7 +205,7 @@ class Rows(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')
     def test_jvm(self):
-        for name in ('Notches', 'Doctor'):
+        for name in ('Notches', 'Doctor', 'SaveNames'):
             with self.subTest(name), tempfile.TemporaryDirectory() as d:
                 srcs = [INGAME / f'{name}.java', APP / f'jvmtest/java/dev/peanuts/ingame/{name}JvmTest.java']
                 r = subprocess.run(['javac', '-Xlint:all', '-Werror', '-encoding', 'UTF-8', '-d', d, *map(str, srcs)], capture_output=True, text=True)
