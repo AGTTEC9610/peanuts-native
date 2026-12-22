@@ -300,7 +300,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('float[] f = new float[(nHost + Long.bitCount(timedBits)) * 6];', t)
         self.assertIn('available = kept == f.length / 6;', t)
         self.assertIn('controls.onHome = () -> InGamePanel.toggle(this, false);', game)
-        self.assertIn('controls.onCapture = () -> GameCapture.take(this, surface, controls.pictureRect(),', game)
+        self.assertIn('GameCapture.take(this, gameSurface, controls.pictureRect(),', game)
         cap = (VIEW.parent / 'GameCapture.java').read_text(encoding='utf-8')
         self.assertIn('Environment.DIRECTORY_PICTURES + "/Peanuts"', cap)
         self.assertIn('PixelCopy.request(surface, src, bmp,', cap)   # src: the picture in the surface buffer's pixels

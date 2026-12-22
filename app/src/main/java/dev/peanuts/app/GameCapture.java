@@ -35,25 +35,25 @@ final class GameCapture {
         return src.intersect(0, 0, frame.width(), frame.height()) && src.width() > 0 && src.height() > 0 ? src : null;
     }
 
-    static void take(Activity a, SurfaceView surface, Rect picture, String name) {
+    static void take(Activity a, SurfaceView surface, Rect picture, String name, java.util.function.Consumer<Boolean> told) {
         Rect src = busy ? null : source(surface, picture);
-        if (src == null) return;
+        if (src == null) { if (told != null) told.accept(false); return; }
         busy = true;
         Bitmap bmp = Bitmap.createBitmap(src.width(), src.height(), Bitmap.Config.ARGB_8888);
         Handler ui = new Handler(Looper.getMainLooper());
         try {
             PixelCopy.request(surface, src, bmp, result -> {
-                if (result != PixelCopy.SUCCESS) { busy = false; bmp.recycle(); Native.note("capture: PixelCopy failed (" + result + ")"); done(a, false); return; }
+                if (result != PixelCopy.SUCCESS) { busy = false; bmp.recycle(); Native.note("capture: PixelCopy failed (" + result + ")"); done(a, false, told); return; }
                 new Thread(() -> {   // the PNG off the main thread
                     boolean ok = save(a, bmp, name);
                     bmp.recycle();
-                    ui.post(() -> { busy = false; done(a, ok); });
+                    ui.post(() -> { busy = false; done(a, ok, told); });
                 }, "capture").start();
             }, ui);
         } catch (IllegalArgumentException e) {   // the surface went away between the check and the copy
             busy = false; bmp.recycle();
             Native.note("capture: not taken: " + e);
-            done(a, false);
+            done(a, false, told);
         }
     }
 
@@ -110,7 +110,8 @@ final class GameCapture {
         }
     }
 
-    private static void done(Activity a, boolean ok) {
+    private static void done(Activity a, boolean ok, java.util.function.Consumer<Boolean> told) {
+        if (told != null) { told.accept(ok); return; }   // the menu's row says it
         dev.peanuts.ui.Toasts.makeText(a, ok ? "Picture saved" : "The picture was not saved. Try again.", Toast.LENGTH_SHORT).show();   // the theme's note, as every screen
     }
 }
