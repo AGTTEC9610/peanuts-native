@@ -1,0 +1,23 @@
+from st import *
+icons('resize','text')
+commit('Icons: size and text for the in-game menu')
+take(J+'PeanutsPrefs.java')
+for p in git('grep','-l','motionReduced(').split(): pass
+commit("Reduced motion: one setting for the app and the in-game menu\n\nEach process writes its own file; the newer choice counts, as for the menu's layout.")
+take(J+'ui/Sheet.java',J+'ingame/Look.java',J+'ui/PanelPolish.java','app/src/main/res/values/peanuts_ingame.xml','app/src/main/res/drawable/pn_dialog_game.xml',*(f'app/src/main/res/anim/peanuts_pop_{x}.xml' for x in ('ease','in','out')))
+take(J+'ingame/Notches.java',J+'ingame/Bars.java',J+'ingame/Row.java',J+'ingame/Cards.java','app/src/jvmtest/java/dev/peanuts/ingame/NotchesJvmTest.java')
+w(J+'ingame/Pop.java',pop())
+take(J+'ingame/Rail.java')
+w(J+'app/SidePanel.java',stages.stage(2)); w(J+'app/InGamePanel.java',panel(2))
+# tests
+t=show(F,'tests/test_ingame_menus.py')
+t=sub(t,"LAUNCHER / 'SidePanel.java', LAUNCHER / 'PadMapUi.java', *(INGAME / f'{n}.java' for n in ('Bars', 'Cards', 'FilterPick', 'LiveCard', 'OverlayLook', 'Pop', 'Row'))]","*(INGAME / f'{n}.java' for n in ('Bars', 'Cards', 'Pop', 'Row'))]")
+t=sub(t,"for f in ('Bars.java', 'Row.java', 'Cards.java', 'Pop.java', 'LiveCard.java'):","for f in ('Bars.java', 'Row.java', 'Cards.java', 'Pop.java'):")
+t=sub(t,"""        side = (LAUNCHER / 'SidePanel.java').read_text(encoding='utf-8')
+        self.assertNotIn('new dev.peanuts.ui.Sheet(', side, "every dialog of the panel is Pop's")
+        self.assertIn('Pop.picture.accept(', (INGAME / 'FilterPick.java').read_text(encoding='utf-8'), "the filters on the game's own picture")
+""",'')
+t=sub(t,"('Notches', 'Doctor', 'SaveNames')","('Notches',)")
+w('tests/test_ingame_menus.py',t)
+s=r('tests/test_cheat_loader.py'); w('tests/test_cheat_loader.py',show(F,'tests/test_cheat_loader.py'))
+for f in ('test_nextendo_session','test_nextendo_switch','test_play_time'): take(f'tests/{f}.py')
