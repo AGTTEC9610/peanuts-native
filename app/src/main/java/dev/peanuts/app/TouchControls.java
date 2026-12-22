@@ -139,6 +139,7 @@ final class TouchControls extends View {
     private static final String[] PLACE = {"Left", "Centre", "Right", "Top", "Bottom", "Done"};
     private int dragI = -1, dragId = -1, pinchId = -1;   // dragI: a control (its index in the editor's list)
     private boolean moved, sliding;
+    private int toolHeld = -1;   // the finger came down on this button of the top bar with a control under it: a tap is the button's, a drag the control's
     private float downX, downY, startX, startY, lastX, lastY, pinchD0, pinchS0;
     private final RectF[] tool = new RectF[7];   // the editor's buttons along the top (This game / All games only in a game)
     private static final String[] TOOL = {"This game", "Undo", "Grid", "Buttons", "Colors", "Reset", "Done"};
@@ -940,14 +941,16 @@ final class TouchControls extends View {
             case MotionEvent.ACTION_DOWN: {
                 dragI = -1; moved = false; sliding = false; dragId = id; downX = x; downY = y;
                 if (editor.barOpen() && bar.contains(x, y)) { moved = true; barTouch(x, y); return true; }   // moved: its lift is no tap beside the bar, which would close it
-                if (!editor.barOpen()) for (int k = 0; k < tool.length; k++) if (tool[k] != null && tool[k].contains(x, y)) { toolTap(k); return true; }
-                int j = EditorModel.hit(cx, cy, r, n, x, y, 10 * unit());
+                toolHeld = -1;
+                if (!editor.barOpen()) for (int k = 0; k < tool.length; k++) if (tool[k] != null && tool[k].contains(x, y)) toolHeld = k;
+                int j = EditorModel.hit(cx, cy, r, n, x, y, toolHeld < 0 ? 10 * unit() : 0);
+                if (toolHeld >= 0 && j < 0) { toolTap(toolHeld); toolHeld = -1; return true; }
                 if (j >= 0) { dragI = src[j]; startX = editor.get(dragI).x; startY = editor.get(dragI).y; }
                 invalidate();
                 return true;
             }
             case MotionEvent.ACTION_POINTER_DOWN:
-                if (dragI >= 0 && pinchId < 0) {   // a second finger: the control's size
+                if (dragI >= 0 && pinchId < 0 && toolHeld < 0) {   // a second finger: the control's size
                     int j = e.findPointerIndex(dragId);
                     if (j < 0) return true;
                     pinchId = id; pinchD0 = (float) Math.hypot(x - e.getX(j), y - e.getY(j)); pinchS0 = editor.get(dragI).size;
@@ -962,7 +965,7 @@ final class TouchControls extends View {
                 if (dragI == -1) return true;
                 if (!moved) {   // a tap until the finger travels the system's touch slop
                     if (Math.hypot(mx - downX, my - downY) < ViewConfiguration.get(getContext()).getScaledTouchSlop()) return true;
-                    moved = true;
+                    moved = true; toolHeld = -1;
                     if (dragI >= 0) editor.begin();
                 }
                 if (pinchId >= 0) {
@@ -990,10 +993,11 @@ final class TouchControls extends View {
     /** The editor's finger is up: a tap on a control opens its bar (a tap beside it closes an open one, keeping it), a drag is kept */
     private void editEnd(boolean up) {
         if (sliding) { sliding = false; saveEdits(); }
+        else if (toolHeld >= 0 && !moved) { if (up) toolTap(toolHeld); }
         else if (up && !moved && dragI >= 0) { editor.openBar(dragI); if (haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); }
         else if (up && !moved && editor.barOpen()) { editor.okBar(); saveEdits(); }
         else if (moved && dragI >= 0) saveEdits();
-        dragI = -1; dragId = -1; pinchId = -1; moved = false;
+        dragI = -1; dragId = -1; pinchId = -1; toolHeld = -1; moved = false;
         invalidate();
     }
 
@@ -1424,7 +1428,7 @@ final class TouchControls extends View {
                 if (placing) { drawButton(c, tool[k], names[k], k == names.length - 1 ? 2 : placeable(k) ? 0 : 3, u); continue; }
                 boolean cur = k == T_GRID && editor.grid || k == T_SCOPE && (host ? forGame : trying);
                 String label = k != T_SCOPE ? TOOL[k] : !host ? "Try" : forGame ? "This game" : "All games";
-                drawButton(c, tool[k], label, k == names.length - 1 ? 2 : cur ? 1 : k == T_UNDO && !editor.canUndo() ? 3 : 0, u);
+                if (dragI < 0 || !moved) drawButton(c, tool[k], label, k == names.length - 1 ? 2 : cur ? 1 : k == T_UNDO && !editor.canUndo() ? 3 : 0, u);
             }
             hintY = tool[names.length - 1].bottom + 22 * u;
         }
