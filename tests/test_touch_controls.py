@@ -204,14 +204,14 @@ class Wiring(unittest.TestCase):
         # the Look sheet leaves the game clear (no blur or dim behind it), so the slider's opacity is seen on the control while it moves
         self.assertIn('lp.setBlurBehindRadius(0);', t)
         self.assertIn('"Buttons", "Colors", "Reset", "Done"', t)
-        # the picture's place is no part of the layout editor: Settings › Screens and the in-game Picture rows open the same view with only the picture to move,
-        # and a layout's Reset leaves it where it is
         # a control under the editor's top bar can be dragged out from under it; a tap there stays the bar's button (#3320)
         self.assertIn('else if (toolHeld >= 0 && !moved) { if (up) toolTap(toolHeld); }', t)
-        self.assertIn('if (placing) return placeTouch(e);', t)
-        self.assertIn('move.setOnClickListener(v -> startPlacePicture());', t)
+        # the picture's place is no part of this view: Arrange screens moves it, from the in-game Picture rows and Settings › Screens, and a layout's Reset leaves it
+        self.assertNotIn('"Left", "Centre", "Right"', t)
+        self.assertEqual(t.count('savePicture();'), 2)   # Arrange screens' Done, the Picture rows' Top / Centre / Bottom
+        self.assertIn('dev.peanuts.companion.ArrangeScreens.open((Activity) getContext());', t)
         self.assertNotIn('savePicture()', t.split('private void resetLayout()')[1].split('\n    }')[0])
-        self.assertIn('TouchEditor.openPicture(this)', (VIEW.parent / 'MainActivity.java').read_text(encoding='utf-8'))
+        self.assertIn('TouchEditor.arrange(this)', (VIEW.parent / 'MainActivity.java').read_text(encoding='utf-8'))
         self.assertIn('else if (k == T_COLORS) colorsDialog();', t)
         self.assertNotIn('Color.argb(alpha(0.35f), 0, 0, 0)', t)   # the fill before is gone
         colors = (VIEW.parent / 'TouchColors.java').read_text(encoding='utf-8')

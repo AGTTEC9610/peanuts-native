@@ -340,9 +340,20 @@ public final class PeanutsPrefs {
     public static void tvCompanion(Context c, boolean on) { of(c).edit().putBoolean("tv_companion", on).apply(); }
 
     /** Settings › Screens › Companion beside the game (CompanionBeside, #1013): on a device with one screen, with a controller connected, the companion shows
-     *  beside the game. On by default */
-    public static boolean beside(Context c) { return of(c).getBoolean("companion_beside", true); }
+     *  beside the game. On by default only on a handheld with controls of its own: elsewhere the on-screen controls are how most play, and the game keeps
+     *  the whole screen */
+    public static boolean beside(Context c) { return of(c).getBoolean("companion_beside", ownControls()); }
     public static void beside(Context c, boolean on) { of(c).edit().putBoolean("companion_beside", on).apply(); }
+
+    /** A gamepad that is part of the device (AYN's own says it is external) */
+    private static boolean ownControls() {
+        for (int id : android.view.InputDevice.getDeviceIds()) {
+            android.view.InputDevice d = android.view.InputDevice.getDevice(id);
+            if (d != null && !d.isVirtual() && (d.getSources() & android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD
+                    && dev.peanuts.controllers.PadKind.of(d.getVendorId(), d.getProductId(), d.getName(), d.isExternal()) == dev.peanuts.controllers.PadKind.HANDHELD) return true;
+        }
+        return false;
+    }
 
     /** A game's own arrangement beside its companion for one screen shape (Arrange screens; BesideLayout.save), null: the automatic one. In a file of its own,
      *  which only the game's process (:game) writes: kept in "peanuts", the launcher's copy of that file put its old contents back over it at its next write

@@ -373,8 +373,8 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Cancel", null).show());
         rot.value(rotationLabel(Prefs.rotation(this)));
         play.addView(rot.view);
-        play.addView(new Ui.Setting(this, "", "Picture position", v -> TouchEditor.openPicture(this)).chevron(this)
-                .value("In the black bars, for each screen shape").view);
+        play.addView(new Ui.Setting(this, "", "Arrange screens", v -> TouchEditor.arrange(this)).chevron(this)
+                .value("Where the game sits on this screen").view);
         // How a controller opens the in-game panel (PadPanel); the panel opens by touch with a swipe in from the right edge or Back
         Ui.Setting padPanel = new Ui.Setting(this, "🎛️", "Controller: in-game panel", null).chevron(this);
         padPanel.view.setOnClickListener(v -> new dev.peanuts.ui.Sheet(this).setTitle("Open the in-game panel with a controller")

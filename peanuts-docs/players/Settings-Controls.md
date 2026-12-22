@@ -42,7 +42,7 @@ How you play: the on-screen controls, a controller, rumble, button mapping and m
   - **Swipe sensitivity**: 25 to 300 %, default 100 %. How far a swipe in Swipe mode turns the stick: at 100 % a thumb that moves one stick width in about a fifth of a second tilts it fully.
 - **When to change:** Show Off if the controls get in the way and you play with a controller.
 
-In a game, the quick menu (Controls tab) keeps **Show** (Auto, On, Off), **Opacity**, **Size**, **Edit layout** and **Show the log over the game**. The picture's **Position (this screen)** (Top, Centre, Bottom, and **Move the picture** to drag it) is in its Picture rows. <!-- in-game menus -->
+In a game, the quick menu (Controls tab) keeps **Show** (Auto, On, Off), **Opacity**, **Size**, **Edit layout** and **Show the log over the game**. The picture's **Position (this screen)** (Top, Centre, Bottom, and **Arrange screens** to drag it) is in its Picture rows. <!-- in-game menus -->
 
 ### The layout editor
 
@@ -126,9 +126,9 @@ A picture fills its control's square (a shoulder: 2 wide by 1.24 high) and keeps
 - A touch between two buttons presses both, in the middle third of the way between them. Halfway between A and B presses A and B; a quarter of the way from A presses A alone. This works for the face buttons A, B, X and Y (and D-pad directions that sit side by side as buttons), not for shoulders, triggers, sticks' clicks or minus / plus.
 - The D-pad presses a diagonal in the 40° around each diagonal and a single direction in the 50° around each straight one. The centre presses nothing.
 
-## Picture position
+## Arrange screens
 
-Settings, **Screens**, **Picture position**. Where a game's picture sits on a screen of another shape, for example against the top of an upright phone so the on-screen controls have the black area below it. Drag the picture into the black bars, or tap **Left**, **Centre**, **Right**, **Top** or **Bottom**; a direction in which the picture has no room is dimmed. The controls show where they are and stay there. Kept at once for each screen shape, for all games. In a game: the quick menu's Picture rows, **Position (this screen)**, where **Move the picture** opens the same.
+Settings, **Screens**, **Arrange screens**. Where the game sits on a screen of another shape, for example against the top of an upright phone so the on-screen controls have the black area below it. Drag the game into the black bars; near an edge or the middle it snaps there. **Reset** puts it back, **Done** keeps it for this screen shape, for all games, and Back leaves it as it was. In a game it is in the quick menu's Picture rows; with a [companion beside the game](faq/companions.md) it moves and resizes both.
 
 ## Screen rotation
 - **What it does:** how the game screen turns. **Landscape** (default) keeps it horizontal and turns it over with the device, between both landscape sides. **Landscape (fixed)** and **Reverse landscape (fixed)** keep one landscape side each and never turn it over, for a controller with its cable or grip on one side. **Automatic** follows the device, portrait too, and Android's rotation lock decides.
