@@ -230,7 +230,7 @@ names the build of the game it is for:
 - Cheats for another version: **These cheats are for another version**. **Keep them anyway** keeps them for when the game is that
   version.
 - Cheats for another game, or a file that names no build: nothing is added, and the message says why.
-- A zip or a folder with `romfs` or `exefs` folders is a mod: it is added as a mod, see
+- A zip or a folder with `romfs` or `exefs` folders, or with files but no cheats, is a mod: it is added as a mod, see
   [How do I add or remove a mod?](#how-do-i-add-or-remove-a-mod)
 
 Each cheat has a switch. A switch works at once in a running game and is kept for the next start. Cheated values are stored when

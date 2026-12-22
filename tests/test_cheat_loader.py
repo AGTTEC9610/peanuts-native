@@ -64,6 +64,10 @@ class Sources(unittest.TestCase):
         bridge = (LAUNCHER / 'CheatsBridge.java').read_text(encoding='utf-8')
         self.assertIn('Icons.tile(row.tile, "folder")', bridge, "the Cheat files row's tile is the Peanuts folder icon, no emoji")
 
+    def test_a_pick_with_files_and_no_cheats_goes_to_the_mod_import(self):   # it said "No cheats in it" (#3373)
+        ui = (APP / 'main/java/dev/peanuts/mods/CheatImportUi.java').read_text(encoding='utf-8')
+        self.assertLess(ui.index('f.noCheatsButFiles()) f.mod = true;'), ui.index('ModsSection.installPicked(a, u, display, folder)'))
+
     def test_the_page_replaces_the_rows(self):   # Part D
         prefs = (LAUNCHER / 'Prefs.java').read_text(encoding='utf-8')
         self.assertIn('CheatsBridge.wanted(c, titleId', prefs, 'a start passes cheats when a source is on')

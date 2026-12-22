@@ -526,6 +526,14 @@
 - **Check:** `packer/tests/test_split_cra.py` `Native` (every variant, against the Python loop; a library that does not load). 514 MB/s on one Mac core; the in-process split of 1.1.1 in 40 s on a Mac, every file passing the game's checksums and the tables the profile's; on an Odin 3 the split took 6 min 23 s, against about an hour.
 - **Found on:** [Mario Tennis Fever](../../games/0400D4201C6EA000/README.md#found-on-this-game) 1.1.1, the only game with this archive.
 
+### Adding a mod answers "No cheats in it" (Android)
+
+- **Symptom:** Mods & Cheats › Add, on the Mods tab, with a mod's zip or folder: the app answers "No cheats in it" and nothing is installed.
+- **Cause:** one picker serves cheats and mods, and only a pick with a folder named `romfs`, `exefs` or `exefs_patches` went to the mod import. A mod in another layout (an SD card's folders, or the game's files with no `romfs` folder around them) was taken for a cheat pick without cheats.
+- **Fix:** every game (`CheatImport.Found.noCheatsButFiles`, `CheatImportUi.decide`): a zip or folder with files and no cheat file goes to the mod import too. That installs an SD card's folders for a game whose mods read them, and for loose game files it says what is missing (a folder named `romfs`).
+- **Check:** `CheatLoaderJvmTest` through `tests/test_cheat_loader.py`.
+- **Found on:** Monster Hunter Rise (GitHub issue igawa6/peanuts-native #3373).
+
 ### A frame rate variant's game data hides a mod's copy of the same file (Android)
 <!-- dev.peanuts.mods.VariantMerge -->
 
