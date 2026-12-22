@@ -32,7 +32,9 @@ public final class Rail {
     private final FrameLayout box;     // the rail: the moving block under the items
     private final View block;
     private final TextView title;
-    private final LinearLayout head;
+    private final LinearLayout head, foot;
+    private final TextView help;   // the foot's line: what the row with the focus does
+    private View hints;            // the foot's buttons, while a controller is attached
     private final View content;   // the tab's rows beside the rail (the panel's scroll)
     private View action;   // the shown tab's own action at the right of the header (the Cheats tab's All off)
     private final List<View> items = new ArrayList<>();
@@ -148,6 +150,22 @@ public final class Rail {
             gameFoot.setVisibility(View.GONE);
             col.addView(gameFoot, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         } else { gameRows = null; gameFoot = null; }
+        // The foot: what the focused row does, and at its right the controller's buttons (dev.peanuts.ingame.Pop.hints)
+        foot = new LinearLayout(c);
+        foot.setOrientation(LinearLayout.HORIZONTAL);
+        foot.setGravity(Gravity.CENTER_VERTICAL);
+        foot.setBackgroundColor(FOOT);
+        foot.setMinimumHeight(Look.dp(c, 40));
+        foot.setPadding(Look.dp(c, 16), Look.dp(c, 5), Look.dp(c, 14), Look.dp(c, 5));
+        help = new TextView(c);
+        help.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        help.setTextColor(0xFFD0D3D8);
+        help.setLineSpacing(0, 1.1f);
+        help.setMaxLines(2);
+        help.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        foot.addView(help, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        col.addView(foot, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        foot.setVisibility(View.GONE);
         sheet.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
 
         // Up and down on the rail switch the tab; left from the rows comes back to the selected tab only (the others take no focus then)
@@ -160,6 +178,26 @@ public final class Rail {
             } else if (now != null && inside(now, sheet)) focusable(false);
         });
     }
+
+    private static final int FOOT = 0xFF1A1B1E;
+
+    /** The foot's line; the foot shows while it has one or a controller is attached */
+    public void help(String line) {
+        boolean pad = Pop.padAttached();
+        if (pad != (hints != null)) {
+            if (hints != null) { foot.removeView(hints); hints = null; }
+            else {
+                LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                l.leftMargin = Look.dp(c, 12);
+                foot.addView(hints = Pop.hints(c), l);
+            }
+        }
+        help.setText(line == null ? "" : line);
+        foot.setVisibility(pad || line != null && !line.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    /** The menu opens: the buttons are read again (another controller, another mapping) */
+    public void opened() { if (hints != null) { foot.removeView(hints); hints = null; } help(""); }
 
     /** The first row in sight beside the rail (Game's on Game): where Right from the rail goes */
     public View firstRow() { return onGame && gameRows != null ? firstGameRow() : firstIn(content); }
