@@ -55,14 +55,15 @@ The peanut at the top of the rail: what only Peanuts does, for the running game.
 The live lines refresh once a second while the tab shows.
 
 ### Performance
-- **Frame rate cap**: the same choices as on the game page ([Settings: Performance](Settings-Performance.md#frame-rate-cap)), applied now. A game's frame limit list is 60, 45, 40, 30, 20 fps; other games: The game's own, 60, 30, 20, 15 fps.
-- **Full game speed at low frame rates** (games whose speed follows their frame rate) and **Hold 60 fps: never drop to 30, no frame holds**.
-- **Upscaler** (and **FSR sharpness**): for a game whose upscaler the app replaces; applies from the next frame. Hidden for a game with Resolution presets unless Settings > Developer > Tester settings is on.
-- **Dynamic resolution**: a slider from Off to 30 %.
-- **Frame generation**: the generator (**Off**, **ZeroFG**, **LSFG**), target, multiplier and, for LSFG, motion estimation resolution ([Settings: Performance](Settings-Performance.md#frame-generation)). A new generator takes over from the next frame. The generator is kept for this game (the same as the game page's Frame generation); the other choices count for every game.
-- The game's own **live** switches, if its profile has any.
-
-The live lines on this tab (the frame rate now) refresh twice a second while it shows.
+At the top: the frame rate now, the last frames' times as a line, the power and the temperature.
+- **Limit**: the same choices as on the game page ([Settings: Performance](Settings-Performance.md#frame-rate-cap)) as one slider, applied now. A rate this game or this screen does not take is grey.
+- **Let the game decide** puts the point on the rate the game picks itself. Move the point to set your own limit again. For some games this counts from the next start; a line says so.
+- **Full speed below 60 fps** (games whose speed follows their frame rate) and **Hold 60 fps**.
+- **Console mode**, **Resolution**: the same choices as on the game page. For some games the window changes at once and the 3D picture at the next start; a line says which.
+- **Upscaler** and, for FSR 1, **Sharpness**: for a game whose upscaler the app replaces; applies from the next frame. Hidden for a game with Resolution presets unless Settings > Developer > Tester settings is on.
+- **Dynamic resolution**: a slider from 30 % to Off.
+- **Frame generation**: the method (**Off**, **ZeroFG**, **LSFG**), the target, the frames shown and, for LSFG, the motion detail ([Settings: Performance](Settings-Performance.md#frame-generation)). A new method takes over from the next frame. It is kept for this game (the same as the game page's Frame generation); the other choices count for every game.
+- **This game**: the game's own switches, if its profile has any. Those that need a restart say **From the next start**.
 
 ### Display
 - **Resolution**: the same choice as on the game page. For some games the window changes at once and the 3D picture at the next start; a line says which.
