@@ -961,6 +961,7 @@ public final class PnkStore {
             Arrays.fill(row, "");
             row[0] = kit.titleId;
             row[2] = "0";
+            row[3] = "unknown";   // .pnk packs check freshness via pnk.tsv (PnkStore.changedSince); multi-set kits have no single fixed inputs digest
             applyKitToRow(row, kitDir(pnkRoot, kit.titleId), kit, false);
             row[CODE_COLUMN] = "";   // a kit carries no code (no patches.py): Kits.overlay's rule for the games a build kit adds
             String line = String.join("\t", row);
@@ -977,6 +978,9 @@ public final class PnkStore {
         String builds = buildsColumnOf(kitRoot);
         if (!builds.isEmpty() || !superseding) {
             row[4] = builds;
+        }
+        if (!superseding || new File(kitRoot, "shaders").isDirectory()) {
+            row[3] = "unknown";   // a .pnk kit carrying shader tables validates freshness via pnk.tsv (PnkStore.changedSince), not an APK-baked inputs digest
         }
         Map<String, List<String[]>> rows = parseGameTsvTableRows(firstReadableInside(kitRoot, new File(kitRoot, "profile/game.tsv")));
         String status = firstColVal(rows, "status");
