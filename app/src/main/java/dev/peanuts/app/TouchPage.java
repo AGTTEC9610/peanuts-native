@@ -151,7 +151,7 @@ public final class TouchPage extends Activity {
         show.addView(button.view);
 
         LinearLayout look = card(content, "Look");
-        look.addView(slider("scale", "Size", "scale", ControllerSettings.SIZE, 60, 150));
+        look.addView(slider("scale", "Size", "scale", ControllerSettings.SIZE, ControllerSettings.SIZE_LO, ControllerSettings.SIZE_HI));
         look.addView(slider("layers", "Opacity", "opacity", ControllerSettings.OPACITY, 10, 100));
         look.addView(toggle("aspect", "Fit to screen", "Shrinks the controls on a short screen", "fit", ControllerSettings.FIT).view);
         if (titleId == null) {   // the spacing and the colours are for every game
@@ -263,7 +263,7 @@ public final class TouchPage extends Activity {
 
     /** Reset the controls: the Look and Feel rows back to ControllerSettings' defaults (their prefs removed), the layout untouched; the page is built again to show them */
     private void resetSettings() {
-        SharedPreferences.Editor e = prefs().edit().remove("scale").remove("opacity").remove("fit").remove("haptics");
+        SharedPreferences.Editor e = prefs().edit().remove("scale").remove("opacity").remove("fit").remove("haptics").putBoolean("large_size", true);
         for (String shift : ControllerSettings.SHIFTS) e.remove(ControllerSettings.shiftKey(shift, true)).remove(ControllerSettings.shiftKey(shift, false));
         e.commit();
         recreate();

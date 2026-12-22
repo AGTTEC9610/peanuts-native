@@ -10,8 +10,9 @@ import java.util.List;
 public final class ControllerSettings {
     private ControllerSettings() {}
 
-    /** Opacity (pref "opacity", 0.1 to 1) and the overall size ("scale", 0.6 to 1.5); a value a player stored stays */
-    public static final float OPACITY = 0.7f, SIZE = 1f;
+    /** Opacity (pref "opacity", 0.1 to 1) and the overall size ("scale", SIZE_LO to SIZE_HI %); a value a player stored stays */
+    public static final float OPACITY = 0.45f, SIZE = 1f;
+    public static final int SIZE_LO = 60, SIZE_HI = 250;
     /** Fit to screen ("fit"), Snap to grid ("grid"), Vibrate on press ("haptics") and the show / hide button ("button") */
     public static final boolean FIT = true, GRID = true, HAPTICS = true, BUTTON = true;
     /** Touch beside the buttons ("beside"): a touch on no control goes to the game's touchscreen (off: nowhere) */
@@ -46,6 +47,12 @@ public final class ControllerSettings {
         if (titleId == null) return out;
         for (String k : PER_GAME) if (keys.contains(gameKey(k, titleId))) out.add(gameKey(k, titleId));
         return out;
+    }
+
+    /** Whether a player's prefs change how large the controls are or where they go on the default layout: Size, or Spacing and offset, for every game or one */
+    public static boolean sized(java.util.Set<String> keys) {
+        for (String k : keys) if (k.equals("scale") || k.startsWith("scale@") || k.startsWith("spacing_") || k.startsWith("offset_")) return true;
+        return false;
     }
 
     /** The pref of one of SHIFTS for a view of this orientation */

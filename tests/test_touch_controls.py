@@ -110,6 +110,22 @@ class Wiring(unittest.TestCase):
         # there, Try (the first button without a game) lights the controls instead of moving them; a game keeps This game / All games there
         self.assertIn('String label = k != T_SCOPE ? TOOL[k] : !host ? "Try" : forGame ? "This game" : "All games";', t)
         self.assertIn('if (trying) {   // Try:', t)
+        # Try and the preview take the game's own path (play) to the host's touch code (input_map.c in libpntouch.so), not a hit test of their own
+        self.assertIn('return play(e);', t.split('if (trying) {   // Try:')[1][:400])
+        self.assertIn('else if (tried != null) tried.touch(action, id, x, y, size);', t)
+        self.assertNotIn('void light(', t)
+        cmake = (ROOT / 'app/src/main/cpp/CMakeLists.txt').read_text(encoding='utf-8')
+        self.assertIn('add_library(pntouch SHARED touch_try.c ${CMAKE_CURRENT_SOURCE_DIR}/../../../../engine/host/android/input_map.c)', cmake)
+        self.assertEqual((ROOT / 'app/build.gradle').read_text(encoding='utf-8').count("['nximport', 'pntouch']"), 2)   # both ways the app links its hosts
+
+    def test_the_default_grows_on_a_large_screen_only_untouched(self):
+        t = VIEW.read_text(encoding='utf-8')
+        # only the default takes the screen's size; a placed layout is drawn at the sizes in it, and a player who set Size before keeps it
+        self.assertEqual(t.count('Defaults.controls('), 1)
+        self.assertIn('if (!p.contains("large_size")) p.edit().putBoolean("large_size", !ControllerSettings.sized(p.getAll().keySet())).commit();', t)
+        self.assertIn('return roomy ? Defaults.size(w / unit(), h / unit()) : 1f;', t)
+        self.assertIn('.putBoolean("large_size", true);', (VIEW.parent / 'TouchPage.java').read_text(encoding='utf-8'))   # Reset the controls
+
     def test_pnc_keeps_and_nearest_screen(self):
         t = VIEW.read_text(encoding='utf-8')
         page = (VIEW.parent / 'TouchPage.java').read_text(encoding='utf-8')

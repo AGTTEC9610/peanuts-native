@@ -32,7 +32,7 @@ final class ControlsPainter {
     private final RectF rect = new RectF();
     private final Path path = new Path();
     private final float dp;
-    float opacity = 0.7f;
+    float opacity = dev.peanuts.touch.ControllerSettings.OPACITY;
     /** The skin in use: its pictures by slot (SkinZip.SLOTS), or null for none */
     Map<String, Bitmap> skin;
     private final Paint pic = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -49,7 +49,7 @@ final class ControlsPainter {
         bar.setStrokeJoin(Paint.Join.ROUND);
     }
 
-    // The default dark fill is see-through (56 % at the default opacity of 70 %), a colour stronger (88 %); labels and arrows fade only below 40 %
+    // The default dark fill is see-through (36 % at the default opacity of 45 %), a colour stronger (56 %); labels and arrows fade only below 40 %
     private float fillA(int rgb) { return Math.min(1, (rgb == Colors.NONE ? 0.8f : 1.25f) * opacity); }
     private float clear() { return Math.min(1, opacity / 0.4f); }
     private static int argb(float a, int rgb) { return Color.argb(Math.round(255 * Math.max(0, Math.min(1, a))), rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255); }
@@ -84,6 +84,12 @@ final class ControlsPainter {
         return own != null;
     }
 
+    /** A white label or arrow keeps a dark rim, so it reads on a bright picture through a see-through fill */
+    private int inked(Paint p, float r, int rgb, boolean held) {
+        if (held || Colors.darkInk(rgb)) p.clearShadowLayer(); else p.setShadowLayer(Math.max(dp, 0.1f * r), 0, 0, argb(0.75f * clear(), 0));
+        return inkFor(rgb, held);
+    }
+
     private int inkFor(int rgb, boolean held) { return held || Colors.darkInk(rgb) ? argb(0.95f * clear(), DARK_INK) : argb(0.95f * clear(), 0xFFFFFF); }
 
     /** A round button, or a shoulder's pill (2r wide, 1.24r high); id the control's (its skin picture), rgb its fill (Colors.fill) */
@@ -107,7 +113,7 @@ final class ControlsPainter {
     /** A button's label, or − and + drawn as bars */
     private void label(Canvas c, float x, float y, float r, String label, boolean shoulder, boolean held, int rgb) {
         float th = shoulder ? r * 0.62f : r * (label.length() > 1 ? 0.56f : 0.82f);
-        int col = inkFor(rgb, held);
+        int col = inked(label.equals("−") || label.equals("+") ? bar : ink, r, rgb, held);
         if (label.equals("−") || label.equals("+")) {   // drawn, not a font glyph, so it stays sharp when small
             float l = (shoulder ? r * 0.62f : r) * 0.40f;
             bar.setColor(col);
@@ -168,7 +174,7 @@ final class ControlsPainter {
             float[] a = rot(-s, -m + s * 0.5f, k), b = rot(0, -m - s * 0.5f, k), d = rot(s, -m + s * 0.5f, k);
             path.reset();
             path.moveTo(x + a[0], y + a[1]); path.lineTo(x + b[0], y + b[1]); path.lineTo(x + d[0], y + d[1]);
-            bar.setColor(held[k] ? argb(0.95f * clear(), DARK_INK) : inkFor(rgb, false));
+            bar.setColor(inked(bar, r, rgb, held[k]));
             c.drawPath(path, bar);
         }
     }
@@ -198,7 +204,7 @@ final class ControlsPainter {
             float[] p = rot(-s, -m + s * 0.5f, d), b = rot(0, -m - s * 0.5f, d), q = rot(s, -m + s * 0.5f, d);
             arm.reset();
             arm.moveTo(x + p[0], y + p[1]); arm.lineTo(x + b[0], y + b[1]); arm.lineTo(x + q[0], y + q[1]);
-            bar.setColor(held[d] ? argb(0.95f * clear(), DARK_INK) : inkFor(rgb, false));
+            bar.setColor(inked(bar, r, rgb, held[d]));
             c.drawPath(arm, bar);
         }
     }
@@ -213,7 +219,7 @@ final class ControlsPainter {
     void stick(Canvas c, String id, float x, float y, float r, float sx, float sy, int rgb) {
         boolean held = sx != 0 || sy != 0;
         Bitmap ring = or(pic(id + "_base"), pic("stick_base")), knob = or(pic(id + "_knob"), pic("stick_knob"));
-        float kr = r * 0.52f, kx = x + sx * r * 0.5f, ky = y - sy * r * 0.5f, a = 0.95f * clear();
+        float kr = r * 0.52f, kx = x + sx * r * 0.5f, ky = y - sy * r * 0.5f, a = held ? 0.95f * clear() : 0.95f * Math.min(1, opacity / 0.7f);   // at rest the knob fades with the fills
         if (ring != null) picture(c, ring, x, y, 2 * r, 2 * r, false);
         else {
             base(rgb, false);
@@ -256,7 +262,7 @@ final class ControlsPainter {
             c.drawCircle(x, y, r, fill);
             c.drawCircle(x, y, r, edge);
         }
-        int col = inkFor(rgb, held);
+        int col = inked(bar, r, rgb, held);
         bar.setColor(col);
         bar.setStrokeWidth(Math.max(2f, 0.12f * r));
         float k = r * 0.46f;

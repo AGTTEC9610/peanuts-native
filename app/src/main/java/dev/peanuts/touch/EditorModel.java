@@ -18,6 +18,8 @@ public final class EditorModel {
     public boolean grid;
     /** The bottom band of a landscape view the default takes (Defaults.band), 1 = the whole view */
     public float defaultBand = 1f;
+    /** Each control's size in the default (Defaults.size) */
+    public float defaultSize = 1f;
 
     public EditorModel(List<ControlsDoc.Control> start, boolean grid) {
         controls = ControlsDoc.copy(start);
@@ -148,16 +150,16 @@ public final class EditorModel {
         c.presses = new java.util.ArrayList<>(presses);
     }
 
-    /** Control i as the default has it (its place, size, presses and mode, shown); an added button keeps its place at size 1 */
+    /** Control i as the default has it (its place, size, presses and mode, shown); an added button keeps its place at the default's size */
     public void reset(int i, boolean landscape) {
-        ControlsDoc.Control c = controls.get(i), d = Defaults.control(c.id, landscape, defaultBand);
-        if (d == null) { c.size = 1; c.shown = true; return; }
+        ControlsDoc.Control c = controls.get(i), d = Defaults.control(c.id, landscape, defaultBand, defaultSize);
+        if (d == null) { c.size = defaultSize; c.shown = true; return; }
         controls.set(i, d);
     }
 
     /** Every control as the default has it */
     public void resetAll(boolean landscape) {
-        controls = Defaults.controls(landscape, defaultBand);
+        controls = Defaults.controls(landscape, defaultBand, defaultSize);
         selected = -1;
     }
 

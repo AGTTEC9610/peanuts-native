@@ -87,6 +87,11 @@ public final class EditorModelJvmTest {
         e.setSize(0, 2); e.setShown(0, false);
         e.reset(0, true);
         check(e.get(0).size == 1 && e.get(0).shown && e.get(0).x == 0.3f, "an added button: size 1, shown, where it is");
+        e.defaultSize = 1.5f;   // a tablet: a button of the player's own and the default's both go back to its size
+        e.reset(0, true);
+        m.defaultSize = 1.5f; m.defaultBand = 0.6f;
+        m.reset(b, true);
+        check(e.get(0).size == 1.5f && m.get(b).equals(Defaults.control("b", true, 0.6f, 1.5f)) && m.get(b).size == 1.5f, "Reset on a large screen");
 
         // ---- which control a touch is on: within reach, the nearest for its size, a hidden one never
         float[] cx = {100, 160, 400}, cy = {100, 100, 400}, r = {50, 20, 0};

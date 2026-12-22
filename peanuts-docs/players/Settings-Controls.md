@@ -26,8 +26,8 @@ How you play: the on-screen controls, a controller, rumble, button mapping and m
   - **Hide after no touch**: **Off** (default), **5 s**, **10 s** or **30 s**. In Auto and On the controls hide when nothing touched the screen for that long, never while a finger is down. Tap the screen to bring them back: that tap only brings them back and does nothing in the game.
   - **Show / hide button** (a switch): the small button at the top centre that hides the on-screen controls. Default on. A long press on it opens the quick menu.
 - **Look**
-  - **Size**: 60 to 150 %, default 100 %.
-  - **Opacity**: 10 to 100 %, default 70 %. An opacity you set before stays. It makes the buttons see-through; their labels and arrows stay clear down to 40 %.
+  - **Size**: 60 to 250 %, default 100 %. On a tablet or a foldable's inner screen 100 % is larger than on a phone: the controls grow with the screen (about 1.1 times at 8 inches, 1.6 at 11 inches, 1.75 from 12 inches on). A layout you made yourself does not change, and if you had set **Size** or **Spacing and offset** before 0.2.3, the default layout keeps its size too, until you use **Reset the controls**.
+  - **Opacity**: 10 to 100 %, default 45 %. An opacity you set before stays. It makes the buttons see-through; their labels and arrows stay clear down to 40 %.
   - **Fit to screen** (a switch): shrinks the controls on a short screen. Default on.
   - **Colors**: the colours of the controls, for every game (below).
   - **Skin**: pictures that restyle the controls, for all games, or on a game's page for that game (below).
