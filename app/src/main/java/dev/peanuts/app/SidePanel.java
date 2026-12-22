@@ -254,8 +254,11 @@ final class SidePanel extends FrameLayout {
         float dp = getResources().getDisplayMetrics().density;
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
         d.setColor(0x26FFD54F);
-        d.setStroke(Math.round(2.5f * dp), FOCUS);
-        d.setCornerRadius((row ? 14 : 6) * dp);
+        now.setDefaultFocusHighlightEnabled(false);   // the frame alone, no grey veil under it
+        android.graphics.drawable.GradientDrawable own = now.getBackground() instanceof android.graphics.drawable.GradientDrawable ? (android.graphics.drawable.GradientDrawable) now.getBackground() : null;
+        boolean yellow = own != null && own.getColor() != null && own.getColor().getDefaultColor() == FOCUS;
+        d.setStroke(Math.round(2.5f * dp), yellow ? 0xFFFFFFFF : FOCUS);   // yellow on yellow is no frame
+        d.setCornerRadius(row ? 14 * dp : own != null && own.getCornerRadius() > 0 ? own.getCornerRadius() : 6 * dp);   // the button's own corners
         now.setForeground(d);
         lit = now;
     }
