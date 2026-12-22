@@ -531,6 +531,8 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (testSave == null && chosen != null && !dir.isDirectory()) throw new IOException(GameFile.saveGoneText(dir.getName()));
         // The save's lock first (kept while the game runs), then a restore (Restore saves…) or swap stopped part way is finished (SaveStore's journal, the host's
         // rules); one that cannot be finished stops the start: never a half save
+        String back = SaveBack.apply(this, dir);   // the Save timeline's way back to an earlier save, asked for just before this start
+        if (back != null) dev.peanuts.ui.Toasts.makeText(this, back, Toast.LENGTH_LONG).show();
         holdLock(dir);
         try {
             if (SaveStore.recoverLocked(dir)) saveNote = "a save restore or swap that was stopped was finished first";
