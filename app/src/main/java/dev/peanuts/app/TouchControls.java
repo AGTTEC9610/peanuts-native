@@ -1299,7 +1299,7 @@ final class TouchControls extends View {
                 int own = active() ? ownHit(e.getX(i), e.getY(i)) : -1;
                 if (own >= 0) {   // Home or Capture: pressed here, done when it lifts on it
                     ownPtr.put(id, own); held[own] = true;
-                    if (haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    if (haptics) pressFeel.play();
                     invalidate();
                     break;
                 }

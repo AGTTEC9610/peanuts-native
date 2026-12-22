@@ -313,7 +313,7 @@ class Wiring(unittest.TestCase):
         hap = (VIEW.parent / 'PressHaptics.java').read_text(encoding='utf-8')
         feel = (TOUCH / 'PressFeel.java').read_text(encoding='utf-8')
         # a press of a control plays the chosen vibration; the editor's own taps keep the key tap
-        self.assertEqual(t.count('pressFeel.play()'), 1)
+        self.assertEqual(t.count('pressFeel.play()'), 2)   # a control's press, Home and Capture
         self.assertIn('if (tick && haptics) pressFeel.play();', t)
         self.assertIn('pressFeel.set(PressFeel.steps(p.getString(own(p, PressFeel.FEEL), PressFeel.SYSTEM)', t)
         # Android's primitives, a fallback where the motor has not got them, and the system's touch setting obeyed
