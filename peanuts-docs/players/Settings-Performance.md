@@ -76,7 +76,7 @@ Not every game shows every row. A row appears only when the game's profile has t
 ### Dynamic resolution
 - **What it does:** lets the render size move between a lowest value and 100 % of the window. Choices: **Off**, 80 %, 70 %, 60 %, 50 %, 40 %, 30 % (the lowest size).
 - **When to toggle:** on a game that drops frames in heavy scenes; off if you want a steady sharp picture.
-- **What to expect:** hidden for a game with Resolution presets unless Tester settings are on.
+- **What to expect:** shown only for a game whose render size the app can steer, and in Settings only while the app has such a game. Hidden for a game with Resolution presets unless Tester settings are on.
 - **Default:** 40 % to 100 %.
 
 ### Frame generation for this game
