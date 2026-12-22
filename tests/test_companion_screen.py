@@ -1,7 +1,7 @@
 """The companion on the built-in display (dev.peanuts.companion.CompanionScreen, GitHub issue #183): its activity's window takes the display's focus but no touch, hides the
 system bars and takes Back as the game's Back; the page is a panel above it that never takes the focus. Where the game and the companion go when Android moves
-the game (Recents) or a display goes away is ScreenPlace. Both rules (ScreenKeys, ScreenPlace) run on the JVM with app/src/jvmtest's tests;
-skipped without a JDK."""
+the game (Recents) or a display goes away is ScreenPlace, and how the companion gets a second display that takes one window at a time (Android 17, #3405) is
+ScreenTurn. The rules (ScreenKeys, ScreenPlace, ScreenTurn) run on the JVM with app/src/jvmtest's tests; skipped without a JDK."""
 import shutil
 import subprocess
 import tempfile
@@ -28,6 +28,9 @@ class Keys(unittest.TestCase):
 
     def test_place_jvm(self):
         self.jvm('ScreenPlace')
+
+    def test_turn_jvm(self):
+        self.jvm('ScreenTurn')
 
     def test_constants_match_android(self):
         # KeyEvent.KEYCODE_BACK / ACTION_UP / FLAG_CANCELED, InputDevice.SOURCE_DPAD / SOURCE_GAMEPAD / SOURCE_JOYSTICK, Display.INVALID_DISPLAY / DEFAULT_DISPLAY
@@ -110,6 +113,34 @@ class Placement(unittest.TestCase):
         self.assertIn('if (ScreenKeys.joystick(e.getSource()) && Companion.gameMotion(e)) return true;', self.screen)
         self.assertIn('requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_JOYSTICK)', self.screen)
         self.assertIn('game.dispatchGenericMotionEvent(e)', self.companion)
+
+
+class OneWindowADisplay(unittest.TestCase):
+    """Android 17 refuses a second Presentation on a display and takes one away when its app leaves the front (#3405)"""
+    def setUp(self):
+        self.companion = (PEANUTS / 'Companion.java').read_text(encoding='utf-8')
+
+    def part(self, start, end='\n    }\n'):
+        i = self.companion.index(start)
+        return self.companion[i:self.companion.index(end, i)]
+
+    def test_a_refused_companion_takes_the_pages_place(self):
+        show = self.part('private static void show(Activity game')
+        refused = show[show.rindex('catch (RuntimeException e)'):]
+        self.assertIn('shown.refused();', refused)   # its page was started before Android refused the window
+        self.assertLess(refused.index('turn.again(taken(e, d))'), refused.index('GameScreen.close();'))   # only when refused: elsewhere it comes up over the page
+        self.assertLess(refused.index('ui.postDelayed(showAgain'), refused.index('settle(game);'))
+        self.assertIn('InvalidDisplayException', self.part('private static boolean taken(', '}'))
+        self.assertIn('void refused() { page.stop(); }', (PEANUTS / 'CompanionPresentation.java').read_text(encoding='utf-8'))
+
+    def test_the_start_page_does_not_wait_for_the_display(self):
+        self.assertIn('if (wanted == GameScreen.PLAYING && turn.again(', self.part('private static void openPage('))
+
+    def test_the_windows_are_made_again_where_android_takes_them(self):
+        away = self.part('public static void away()')
+        gone = away[away.index('if (ScreenTurn.windowsGo('):away.index('GameScreen.away();')]
+        self.assertIn('GameScreen.close();', gone)
+        self.assertIn('closeWindows();', gone)
 
 
 if __name__ == '__main__':

@@ -21,4 +21,7 @@ final class CompanionPresentation extends Presentation {
 
     @Override protected void onStart() { super.onStart(); page.start(); }
     @Override protected void onStop() { page.stop(); super.onStop(); }
+
+    /** show() failed: Android started the dialog before it refused the window, and does not stop it, so its page would go on polling with no window */
+    void refused() { page.stop(); }
 }
