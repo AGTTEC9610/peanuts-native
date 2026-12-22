@@ -10,11 +10,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CheckBox;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
-import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -28,10 +24,10 @@ import dev.peanuts.ui.GameStats;
 
 /**
  * The quick menu's Peanuts tab: what only Peanuts does, for the running game. From the top: this session (time, frame rate, power, battery and time left,
- * the SoC, the peanuts cracked), Battery target (three profiles and a play-time goal, Power), the bottom screen chosen live, Save guard (beta), Smoother next
- * start (experimental, ShaderWatch) and the session report with Export and Share (Session). Built as the panel builds its own tabs (headings, notes, short
- * choices, check boxes, sliders), so PanelPolish gives it the menus' look; the session card and the report are its own. Its live lines refresh once a second,
- * only while the tab is in sight. dev.peanuts.app.ModsPanel puts it first on the rail and hands it the panel's box (InGamePeanuts.build).
+ * the SoC, and how it compares with the last one), Right now (what holds the game back and what helps, Doctor; a picture of the game), Battery
+ * target (three profiles and a play-time goal, Power), the bottom screen chosen live, Save guard (beta) and the session report with Export and Share (Session) and what
+ * shader learning did (ShaderWatch). Built of the menu's cards (Cards); the session card and the report are its own. Its live lines refresh once
+ * a second, only while the tab is in sight. dev.peanuts.app.ModsPanel puts it first on the rail and hands it the panel's box (InGamePeanuts.build).
  */
 public final class PeanutsTab extends LinearLayout {
 
@@ -45,10 +41,19 @@ public final class PeanutsTab extends LinearLayout {
         void guardListen(Runnable r);
         /** Why the last backup did not finish, null when it did */
         String guardNote();
+        /** The menu's other tab of this name */
+        void go(String tab);
+        /** A picture of the game alone into Pictures/Peanuts; done(whether it was saved) on the UI thread */
+        void capture(java.util.function.Consumer<Boolean> done);
+        /** The menu's look for the rows (Cards): the text's scale, a row's height, the room beside the rail, the foot's line */
+        float text();
+        int rowPx();
+        int width();
+        void help(String line);
     }
 
     static final long REFRESH_MS = 1000;
-    private static final int PEANUT_BG = 0xFF3A2D17, CREAM = 0xFFFFF1D2, LABEL = 0xFF9AA0A6;
+    private static final int LABEL = 0xFF9AA0A6;
     private static final String NONE = "-";
 
     private final List<Runnable> live = new ArrayList<>();
@@ -64,80 +69,76 @@ public final class PeanutsTab extends LinearLayout {
         setOrientation(VERTICAL);
         String tid = h.titleId();
 
-        addView(sessionCard(a));
+        Cards k = new Cards(a, this, h.text(), h.rowPx(), h.width(), h::help);
+
+        k.section("This session");
+        TextView against = text(a, 12, Look.TAN, false);
+        k.add(sessionCard(a, against));
+        Session.last(f -> {
+            live.add(() -> {
+                String line = Session.playedMs() < 2 * 60_000 ? null : Doctor.against(Session.fpsAverage(), f[0]);   // the first two minutes are menus and loading
+                against.setText(line);
+                against.setVisibility(line == null ? GONE : VISIBLE);
+            });
+        });
+
+        // Right now: what holds the game back and what helps (Doctor)
+        k.section("Right now");
+        Row now = k.open(ID, "gauge", Doctor.Finding.NOTHING_YET.says, "Opens Performance, where the limit and the resolution are.", "", () -> h.go("Performance"));
+        now.sub(Doctor.Finding.NOTHING_YET.helps).leads(false);
+        Watch watch = new Watch(a);
+        live.add(() -> { Doctor.Finding f = watch.look(tid); now.name(f.says).sub(f.helps).value(f.act() ? "Fix" : "").leads(f.act()); });
+        Row pic = k.open(ID + 1, "picture", "Take a picture", "The game alone, without the menu. It goes to Pictures, Peanuts.", "", null);
+        pic.leads(false).act(() -> { pic.value("Saving"); h.capture(ok -> pic.value(ok ? "Saved" : "Not saved")); });
 
         // Battery target (#477)
-        addView(head(a, "Battery target", null));
-        RadioGroup prof = new RadioGroup(a);
-        for (int i = 0; i < Power.NAMES.length; i++) { RadioButton b = new RadioButton(a); b.setId(7100 + i); b.setText(Power.NAMES[i]); prof.addView(b); }
-        int p = Power.profile(a);
-        if (p >= 0) prof.check(7100 + p);
-        addView(prof);
-        TextView notNow = note(a, "");
-        notNow.setVisibility(GONE);
-        addView(notNow);
-        prof.setOnCheckedChangeListener((g, id) -> { String why = Power.profile(a, id - 7100); notNow.setText(why); notNow.setVisibility(why == null ? GONE : VISIBLE); });
-        LinearLayout goalRow = valueRow(a, "Play for");
-        TextView goalValue = (TextView) goalRow.getChildAt(1);
-        SeekBar goal = new SeekBar(a);
-        goal.setMax(Power.GOALS.length - 1);
-        int g = Power.goal(), at = 0;
-        for (int i = 0; i < Power.GOALS.length; i++) if (Power.GOALS[i] == g) at = i;
-        goal.setProgress(at);
-        goal.setKeyProgressIncrement(1);
-        goalValue.setText(goalText(Power.GOALS[at]));
-        goal.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int v, boolean user) { goalValue.setText(goalText(Power.GOALS[v])); if (user) Power.goal(Power.GOALS[v]); }
-            @Override public void onStartTrackingTouch(SeekBar s) {}
-            @Override public void onStopTrackingTouch(SeekBar s) {}
+        k.section("Battery target");
+        TextView[] notNow = new TextView[1];
+        k.choice(ID + 2, "battery", "Aim", "Sets the frame rate limit, as Performance does, and keeps it for this game.", Power.NAMES, Power.profile(a), i -> {
+            String why = Power.profile(a, i);
+            notNow[0].setText(why);
+            notNow[0].setVisibility(why == null ? GONE : VISIBLE);
         });
-        addView(goalRow);
-        addView(goal);
-        TextView powerLine = note(a, Power.line(a));
-        addView(powerLine);
+        notNow[0] = k.note("");
+        notNow[0].setVisibility(GONE);
+        String[] hours = new String[Power.GOALS.length];
+        int at = 0;
+        for (int i = 0; i < hours.length; i++) {
+            int m = Power.GOALS[i];
+            hours[i] = m == 0 ? "Off" : m == 60 || m >= 120 && m % 60 == 0 ? m / 60 + " h" : "";
+            if (m == Power.goal()) at = i;
+        }
+        k.notches(ID + 3, "clock", "Play for", "Moves the limit a step every 30 seconds so the battery lasts that long. For this session.", hours, at, i -> goalText(Power.GOALS[i]), i -> Power.goal(Power.GOALS[i]));
+        TextView powerLine = k.note(Power.line(a));
         live.add(() -> powerLine.setText(Power.line(a)));
-        addView(note(a, "Battery target sets the frame rate cap, as Performance does, and keeps it for this game. With a time to play for, Peanuts moves the cap a step down or up every 30 seconds so the battery lasts, for this session."));
+
+        // Learn shaders while playing: this game's own choice over the one for all games (Settings, Graphics)
+        k.section("Smoother next start");
+        TextView[] learnLine = new TextView[1];
+        k.toggle(ID + 8, "shader-learn", "Learn shaders while playing", "What this game uses is made ready before its next start, so it stutters less. For this game.", ShaderWatch.on(a, tid),
+                on -> { ShaderWatch.on(a, tid, on); learnLine[0].setText(learnText(a, tid)); });
+        learnLine[0] = k.note("");
+        live.add(() -> { String s = learnText(a, tid); learnLine[0].setText(s); learnLine[0].setVisibility(s == null ? GONE : VISIBLE); });
 
         // The bottom screen, while the game shows Peanuts' own page there (no companion has it)
         if (dev.peanuts.ui.GameScreen.playing()) {
-            addView(head(a, "Bottom screen", null));
-            RadioGroup page = new RadioGroup(a);
             String[] pages = {dev.peanuts.PeanutsPrefs.GAMES_STATS, dev.peanuts.PeanutsPrefs.GAMES_COVER, dev.peanuts.PeanutsPrefs.GAMES_OFF};
-            String[] names = {"Stats", "Cover", "Off"};
-            for (int i = 0; i < pages.length; i++) { RadioButton b = new RadioButton(a); b.setId(7200 + i); b.setText(names[i]); page.addView(b); }
-            int cur = java.util.Arrays.asList(pages).indexOf(dev.peanuts.ui.GameScreen.page(a));
-            page.check(7200 + Math.max(0, cur));
-            page.setOnCheckedChangeListener((gr, id) -> dev.peanuts.ui.GameScreen.page(a, pages[id - 7200]));
-            addView(page);
-            addView(note(a, "For this game, at once and at its next starts. Off keeps the bottom screen black, which saves battery."));
+            k.section("Bottom screen");
+            k.choice(ID + 4, "companion", "Shows", "For this game, at once and at its next starts. Off keeps it black, which saves battery.", new String[] {"Stats", "Cover", "Off"},
+                    Math.max(0, java.util.Arrays.asList(pages).indexOf(dev.peanuts.ui.GameScreen.page(a))), i -> dev.peanuts.ui.GameScreen.page(a, pages[i]));
         }
 
         // Save guard (beta)
-        addView(head(a, "Save guard", "Beta"));
-        CheckBox guard = new CheckBox(a);
-        guard.setText("Back up each time the game saves");
-        guard.setChecked(h.guardOn());
-        addView(guard);
-        TextView guardLine = note(a, guardText(h));
-        addView(guardLine);
-        guard.setOnCheckedChangeListener((b, on) -> { h.guard(on); guardLine.setText(guardText(h)); });
-        h.guardListen(() -> guardLine.setText(guardText(h)));
-        live.add(() -> guardLine.setText(guardText(h)));
+        k.section("Save guard");
+        TextView[] guardLine = new TextView[1];
+        k.toggle(ID + 5, "saves", "Back up each time the game saves", "Beta. Restore saves on the game's page brings one back.", h.guardOn(), on -> { h.guard(on); guardLine[0].setText(guardText(h)); });
+        guardLine[0] = k.note(guardText(h));
+        h.guardListen(() -> guardLine[0].setText(guardText(h)));
+        live.add(() -> guardLine[0].setText(guardText(h)));
 
-        // Smoother next start (experimental)
-        addView(head(a, "Smoother next start", null));
-        CheckBox learn = new CheckBox(a);
-        learn.setText("Learn shaders while playing");
-        learn.setChecked(ShaderWatch.on(a, tid));
-        addView(learn);
-        TextView learnLine = note(a, learnText(a, tid));
-        addView(learnLine);
-        learn.setOnCheckedChangeListener((b, on) -> { ShaderWatch.on(a, tid, on); learnLine.setText(learnText(a, tid)); });
-        live.add(() -> learnLine.setText(learnText(a, tid)));
-
-        // The session report
-        addView(head(a, "Session report", null));
-        addView(report(a, tid));
+        // The session report, with what shader learning did
+        k.section("Session report");
+        k.add(report(a, tid));
 
         refresh();
     }
@@ -164,38 +165,56 @@ public final class PeanutsTab extends LinearLayout {
 
     // ---- The session card ----
 
-    private View sessionCard(Activity a) {
+    private static final int ID = 7100;   // the rows' ids: a rebuilt tab gives the focus back
+
+    /** What the doctor looks at: the heat, the GPU's load, the pace of the last frames and the stutters of the last minute */
+    private static final class Watch {
+        private final android.os.PowerManager power;
+        private final dev.peanuts.ui.DeviceStats device = new dev.peanuts.ui.DeviceStats(new File("/"));
+        private final float[] ms = new float[240];
+        private final java.util.ArrayDeque<int[]> seen = new java.util.ArrayDeque<>();   // {second, stutters so far}
+        private final Context c;
+        private Doctor.Finding says = Doctor.Finding.NOTHING_YET, next = says;
+        private int held;
+        Watch(Context c) { this.c = c; power = c.getSystemService(android.os.PowerManager.class); }
+
+        /** A finding shows once it has held for three seconds: a single slow moment is no limit */
+        Doctor.Finding look(String tid) {
+            Doctor.Finding f = now(tid);
+            held = f == next ? held + 1 : 1;
+            next = f;
+            if (held >= 3 || says == Doctor.Finding.NOTHING_YET) says = f;
+            return says;
+        }
+
+        private Doctor.Finding now(String tid) {
+            int n = 0;
+            if (!Float.isNaN(Session.fps())) try { n = Math.min(dev.peanuts.Bridge.frameTimes(ms), ms.length); } catch (UnsatisfiedLinkError e) { n = 0; }
+            int cap = Power.cap();
+            float pace = n < 30 ? Float.NaN : GameStats.onPace(ms, n, 120, cap > 0 ? 1000f / cap : dev.peanuts.overlay.FrameStats.median(ms, n));   // against the limit; at the game's own rate against its own pace
+            int now = (int) (android.os.SystemClock.elapsedRealtime() / 1000), all = ShaderWatch.status(c, tid).stutters;
+            seen.add(new int[] {now, all});
+            while (seen.size() > 1 && now - seen.peek()[0] > 60) seen.poll();
+            return Doctor.find(GameStats.throttle(power == null ? -1 : power.getCurrentThermalStatus(), Float.NaN, Float.NaN), device.gpuBusy(), pace, all - seen.peek()[1]);
+        }
+    }
+
+    private View sessionCard(Activity a, View line) {
         LinearLayout card = card(a);
-        LinearLayout top = new LinearLayout(a);
-        top.setOrientation(HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout col = new LinearLayout(a);
-        col.setOrientation(VERTICAL);
-        col.addView(label(a, "THIS SESSION"));
+        card.setBackground(null);
         TextView played = text(a, 20, Look.TEXT, true);
-        col.addView(played);
-        top.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        // The peanuts cracked: the app's cracked peanut, small, and the count
-        LinearLayout nuts = new LinearLayout(a);
-        nuts.setOrientation(HORIZONTAL);
-        nuts.setGravity(Gravity.CENTER_VERTICAL);
-        nuts.setBackground(Look.round(PEANUT_BG, Look.dp(a, 999)));
-        nuts.setPadding(Look.dp(a, 2), Look.dp(a, 2), Look.dp(a, 12), Look.dp(a, 2));
-        nuts.addView(new dev.peanuts.ui.CrackedPeanut(a), new LinearLayout.LayoutParams(Look.dp(a, 34), Look.dp(a, 34)));
-        TextView count = text(a, 14, CREAM, true);
-        nuts.addView(count);
-        top.addView(nuts);
-        card.addView(top);
+        card.addView(played);
         LinearLayout tiles = new LinearLayout(a);
         tiles.setOrientation(HORIZONTAL);
         tiles.setPadding(0, Look.dp(a, 8), 0, 0);
         TextView[] fps = tile(a, tiles, "FPS"), pow = tile(a, tiles, "POWER"), bat = tile(a, tiles, "BATTERY"), soc = tile(a, tiles, "SOC");
         card.addView(tiles);
+        line.setPadding(0, Look.dp(a, 8), 0, 0);
+        line.setVisibility(GONE);
+        card.addView(line);
         live.add(() -> {
-            played.setText(GameStats.duration((int) (Session.playedMs() / 60000)));
-            long total = dev.peanuts.ui.Cracked.total(a);
-            count.setText(String.format(Locale.getDefault(), "%,d", total));
-            nuts.setContentDescription(total + " peanuts cracked");
+            int min = (int) (Session.playedMs() / 60000);
+            played.setText(min < 1 ? "Just started" : GameStats.duration(min));
             float f = Session.fps(), l = Session.low1(), w = Session.watts();
             fps[0].setText(Float.isNaN(f) ? NONE : String.format(Locale.ROOT, "%.0f", f));
             fps[1].setText(Float.isNaN(l) ? "" : String.format(Locale.ROOT, "1%% low %.0f", l));
@@ -215,6 +234,7 @@ public final class PeanutsTab extends LinearLayout {
     private static TextView[] tile(Context c, LinearLayout row, String name) {
         LinearLayout t = new LinearLayout(c);
         t.setOrientation(VERTICAL);
+        t.setPadding(0, 0, Look.dp(c, 6), 0);
         t.addView(label(c, name));
         TextView v = text(c, 17, Look.TEXT, true), s = text(c, 11, Look.QUIET, false);
         v.setMaxLines(1);   // four tiles side by side on a phone held upright: the value shrinks to one line ("Charging")
@@ -231,6 +251,7 @@ public final class PeanutsTab extends LinearLayout {
 
     private View report(Activity a, String tid) {
         LinearLayout card = card(a);
+        card.setBackground(null);
         Graph graph = new Graph(a);
         card.addView(graph, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Look.dp(a, 44)));
         LinearLayout tiles = new LinearLayout(a);
@@ -356,64 +377,12 @@ public final class PeanutsTab extends LinearLayout {
 
     private static String learnText(Context c, String tid) {
         ShaderWatch.Status s = ShaderWatch.status(c, tid);
-        String st = "This session: " + s.stutters + (s.stutters == 1 ? " stutter" : " stutters");
-        if (!ShaderWatch.available(c, tid)) return st + ". Not available for this game yet.";
-        if (!ShaderWatch.on(c, tid)) return st + ". On: the shaders this game uses are made before its next start, so it stutters less.";
-        return st + (s.ahead > 0 ? ", " + s.ahead + " shaders ready before it" : "") + (s.learned >= 0 ? ", " + s.learned + " new ones learned" : "") + "." + (s.ready > 0 ? " " + s.ready + " are ready for the next start." : "");
+        if (!ShaderWatch.available(c, tid)) return null;
+        if (!ShaderWatch.on(c, tid)) return "Not learning";
+        return (s.ahead > 0 ? s.ahead + " were ready before the start, " : "") + (s.learned >= 0 ? s.learned + " new while playing" : "learning");
     }
 
     // ---- Small views in the panel's conventions (PanelPolish styles them) ----
-
-    /** A heading as SidePanel.head (bold 15 sp, an 18 dp gap above, no side padding), with a badge after it */
-    private static View head(Context c, String s, String badge) {
-        TextView h = new TextView(c);
-        h.setText(s);
-        h.setTypeface(Typeface.DEFAULT_BOLD);
-        h.setTextSize(15);
-        h.setPadding(0, Look.dp(c, 18), 0, 0);
-        if (badge == null) return h;
-        LinearLayout row = new LinearLayout(c);
-        row.setOrientation(HORIZONTAL);
-        row.setGravity(Gravity.BOTTOM);
-        row.addView(h);
-        TextView b = new TextView(c);
-        b.setText(badge.toUpperCase(Locale.ROOT));
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        b.setLetterSpacing(0.08f);
-        b.setTextColor(Look.TAN);
-        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
-        d.setStroke(Math.max(1, Look.dp(c, 1)), 0xFF5A4A33);
-        d.setCornerRadius(Look.dp(c, 999));
-        b.setBackground(d);
-        b.setPadding(Look.dp(c, 7), Look.dp(c, 1), Look.dp(c, 7), Look.dp(c, 1));
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        bl.leftMargin = Look.dp(c, 8);
-        bl.bottomMargin = Look.dp(c, 3);
-        row.addView(b, bl);
-        return row;
-    }
-
-    /** A note as SidePanel.note (12 sp, light grey) */
-    private static TextView note(Context c, String s) {
-        TextView n = new TextView(c);
-        n.setText(s);
-        n.setTextSize(12);
-        n.setTextColor(android.graphics.Color.LTGRAY);
-        return n;
-    }
-
-    private static LinearLayout valueRow(Context c, String name) {
-        LinearLayout row = new LinearLayout(c);
-        row.setOrientation(HORIZONTAL);
-        row.setPadding(0, Look.dp(c, 8), 0, 0);
-        TextView n = text(c, 14, Look.TEXT, false), v = text(c, 14, Look.TEXT, false);
-        n.setText(name);
-        v.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        row.addView(n, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        row.addView(v);
-        return row;
-    }
 
     private static LinearLayout card(Context c) {
         LinearLayout card = new LinearLayout(c);
@@ -426,7 +395,7 @@ public final class PeanutsTab extends LinearLayout {
         return card;
     }
 
-    private static TextView button(Context c, String s, boolean primary) {
+    static TextView button(Context c, String s, boolean primary) {
         TextView b = text(c, 14, primary ? Look.ON_YELLOW : Look.TEXT, primary);
         b.setText(s);
         b.setGravity(Gravity.CENTER);

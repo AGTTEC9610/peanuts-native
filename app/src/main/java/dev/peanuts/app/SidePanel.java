@@ -377,6 +377,11 @@ final class SidePanel extends FrameLayout {
         return PanelLook.widthPx(Prefs.panelSize(a), m.density, m.widthPixels) - Math.round(60 * m.density) - box.getPaddingLeft() - box.getPaddingRight();
     }
 
+    /** Shows the tab of this name, the controller on its first row */
+    void go(String name) {
+        for (int i = 0; i < TAB_NAMES.length; i++) if (TAB_NAMES[i].equals(name)) { showTab(i); return; }
+    }
+
     /** The running game's title ID (GameActivity's intent): the panel's settings are that game's own */
     private String game() { return String.valueOf(act.getIntent().getStringExtra("title_id")); }
 

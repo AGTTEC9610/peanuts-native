@@ -711,6 +711,10 @@ public final class InGamePanel {
         shownTab = tab;
     }
 
+    /** The open quick menu's tab of this name (a row of one tab that leads to another) */
+    static void go(Activity a, String tab) { SidePanel p = shownPanel(a); if (p != null) p.go(tab); }
+    static void help(Activity a, String line) { SidePanel p = shownPanel(a); if (p != null) help(p, line); }
+
     /** The menu's foot: what the row with the focus does, beside the controller's buttons */
     static void help(SidePanel p, String line) { Rail r = rails.get(p); if (r != null) r.help(line); }
 

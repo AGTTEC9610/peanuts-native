@@ -54,6 +54,12 @@ final class InGamePeanuts {
             @Override public long guardLast() { return SaveGuard.lastAt(); }
             @Override public void guardListen(Runnable r) { SaveGuard.listen(r); }
             @Override public String guardNote() { return SaveGuard.problem(); }
+            @Override public void go(String tab) { InGamePanel.go(a, tab); }
+            @Override public void capture(java.util.function.Consumer<Boolean> done) { if (a instanceof GameActivity) ((GameActivity) a).capture(done); else done.accept(false); }
+            @Override public float text() { return PanelLook.textScale(Prefs.panelText(a)); }
+            @Override public int rowPx() { return PanelLook.rowPx(Prefs.panelSize(a), a.getResources().getDisplayMetrics().density); }
+            @Override public int width() { return SidePanel.rowsWidth(a, box); }
+            @Override public void help(String line) { InGamePanel.help(a, line); }
         });
         return true;
     }
@@ -97,6 +103,17 @@ final class InGamePeanuts {
             int[] r = new int[out.size()]; int i = 0;
             for (int v : out) r[i++] = v;
             return r;
+        }
+
+        @Override public int running() {
+            int v = current();
+            if (v <= 0) return v;
+            try {
+                String[] f = Native.fpsCapStatus().split(" ");
+                int held = limited() && f.length > 3 ? Integer.parseInt(f[3]) : 0;
+                int screen = FrameRateCaps.onScreen(v, Prefs.displayMaxHz(a));
+                return held > 0 ? held : screen > 0 ? screen : 60;
+            } catch (RuntimeException | UnsatisfiedLinkError e) { return v; }
         }
 
         @Override public int current() {
