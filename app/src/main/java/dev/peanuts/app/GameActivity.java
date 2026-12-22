@@ -2115,6 +2115,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (prewarmCover != null && gamepad(e.getSource())) return super.dispatchKeyEvent(e);   // Preparing shaders: the pad moves over its buttons; nothing goes to the game or the panel under it
         if (dev.peanuts.ui.StartCover.takesPad() && gamepad(e.getSource())) return super.dispatchKeyEvent(e);   // the start screen's failure card: the pad moves over Share log and Close
         if (panel == null) return super.dispatchKeyEvent(e);   // no host for this game (onCreate): only the message is shown
+        e = InGamePanel.minusKey(this, e, prewarmCover != null || paused || !input || dev.peanuts.ui.StartCover.takesPad());   // a controller without a Select button has its − on Back (#2983)
         // A controller opens and closes the in-game panel (PadPanel.Combo: Home, or − and + held; Settings › Controller: in-game panel); while it is open the pad moves
         // through it and the game gets no pad keys. A key the panel took a press of stays the panel's until it comes up
         int k = e.getKeyCode();

@@ -36,6 +36,7 @@ class Hooks(unittest.TestCase):
     def test_game_activity(self):
         g = (LAUNCHER / 'GameActivity.java').read_text(encoding='utf-8')
         for call in ('InGamePanel.attach(this, root, panel)', 'InGamePanel.key(this, combo, k, down,', 'InGamePanel.toggle(this, true)',
+                     'InGamePanel.minusKey(this, e, prewarmCover != null || paused || !input || dev.peanuts.ui.StartCover.takesPad())',
                      'InGamePanel.backKey(this, e, prewarmCover != null)',
                      'InGamePanel.menuKey(this, e, gamepad(e.getSource()))', 'InGamePanel.menuMotion(this, e)', 'InGamePanel.back(this)',
                      'static File runSave()'):
@@ -46,9 +47,7 @@ class Hooks(unittest.TestCase):
         p = (LAUNCHER / 'InGamePanel.java').read_text(encoding='utf-8')
         back = p[p.index('static boolean backKey('):]
         back = back[:back.index('\n    }\n') + 6]
-        self.assertIn('controllerBack(e)', back, "only the controller's own Back")
-        self.assertIn('supportsSource(InputDevice.SOURCE_GAMEPAD)', p, "the device tells a controller's Back: Android gives it the keyboard's source alone")
-        self.assertIn('FLAG_FALLBACK', p, "a Back Android made from an unused B is not the controller's Back")
+        self.assertIn('BackAsMinus.back(e)', back, "only the controller's own Back (its rule: test_back_as_minus)")
         self.assertIn('PadPanel.HOLD_MS', back, 'held as long as Home for the quick menu')
         self.assertIn('toggle(a, true)', back, 'pressed: the game menu with the selection shown')
         plain = p[p.index('static void back(Activity a)'):]

@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.IntConsumer;
 
+import dev.peanuts.controllers.BackAsMinus;
 import dev.peanuts.ingame.GameMenu;
 import dev.peanuts.ingame.GameRows;
 import dev.peanuts.ingame.Look;
@@ -344,7 +345,7 @@ public final class InGamePanel {
      */
     static boolean backKey(Activity a, KeyEvent e, boolean covered) {
         if (dev.peanuts.amiibo.AmiiboWatch.key(e)) return true;   // the amiibo card or show has the controller while it is up (#582)
-        if (!controllerBack(e)) return false;
+        if (!BackAsMinus.back(e)) return false;
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
             if (e.getRepeatCount() > 0) return backDown;
             SidePanel p = panel(a);
@@ -364,6 +365,20 @@ public final class InGamePanel {
         return true;
     }
 
+    private static final BackAsMinus MINUS = new BackAsMinus();
+
+    /**
+     * GameActivity.dispatchKeyEvent, before backKey: the key to go on with. The Back of a controller without a Select button is the game's − (BackAsMinus,
+     * #2983), and its Home, or − and + held, opens the menus. It stays Back while a menu, the amiibo card or something under the menus has it (elsewhere: the
+     * same from the activity, as the pause screen)
+     */
+    static KeyEvent minusKey(Activity a, KeyEvent e, boolean elsewhere) {
+        if (!BackAsMinus.back(e)) return e;
+        SidePanel p = panel(a);
+        boolean open = one() != null || p != null && p.isOpen() || menu != null && menu.isOpen();
+        return MINUS.key(e, !open && !dev.peanuts.amiibo.AmiiboWatch.up() && !backBelongsElsewhere(a, elsewhere));
+    }
+
     /** Whether Back is the cover's, the preparation's or the controller applet's now (GameActivity.onBackPressed handles it before the menus) */
     static boolean backBelongsElsewhere(Activity a, boolean covered) {
         return covered || dev.peanuts.build.ShaderCapture.active(a) || ctrlAppletOpen();
@@ -377,16 +392,6 @@ public final class InGamePanel {
         } catch (UnsatisfiedLinkError e) {
             return false;
         }
-    }
-
-    /**
-     * Back from a controller's own key: Android gives such a key the keyboard's source alone (a gamepad's source only to its buttons), so the device tells
-     * it, a real one that is a gamepad. Not a Back Android made from an unused B (FLAG_FALLBACK), nor the navigation bar's or the edge swipe's
-     */
-    private static boolean controllerBack(KeyEvent e) {
-        if (e.getKeyCode() != KeyEvent.KEYCODE_BACK || (e.getFlags() & KeyEvent.FLAG_FALLBACK) != 0 || e.getDeviceId() == android.view.KeyCharacterMap.VIRTUAL_KEYBOARD) return false;
-        InputDevice d = e.getDevice();
-        return d != null && !d.isVirtual() && d.supportsSource(InputDevice.SOURCE_GAMEPAD);
     }
 
     /** Home pressed, − and + held, the controller's Back pressed: the game menu, or either menu closes */

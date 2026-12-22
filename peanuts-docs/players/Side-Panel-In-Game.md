@@ -17,6 +17,7 @@ You can have one menu instead (see [Layout](#layout)).
 | A controller's Home pressed, or - and + held for half a second | the game menu | either menu |
 | A controller's Home held (half a second) | the quick menu | |
 | On the AYN Thor, the controller's Back (its Home goes to Android): pressed, held | the game menu, the quick menu | either menu |
+| The Back of a controller without a Select button (a Logitech F310) | nothing: it is the game's - | either menu |
 | The phone's Back (button or edge swipe) | the game menu | one step back |
 | Swipe in from the left edge | the game menu | |
 | Swipe in from the right edge | the quick menu | |
