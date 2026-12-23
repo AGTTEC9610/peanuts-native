@@ -990,7 +990,7 @@ public final class PnkStore {
             row[6] = "playable".equalsIgnoreCase(kit.compatStatus) ? "playable" : "bring-up";
         }
         // Safe metadata columns matching app/build.gradle nxProfiles wire formats verbatim.
-        // Complex derived columns (scenes, presets, recommend, preset_from, aspect_untested, fps_rates, options)
+        // Complex derived columns (scenes, presets, preset_from, aspect_untested, fps_rates, options)
         // preserve the existing APK column value on supersede rather than risking corruption.
         String gpuTs = firstColVal(rows, "gpu_timestamps");
         if ("segment".equals(gpuTs) || "submission".equals(gpuTs)) row[11] = gpuTs;
@@ -1054,6 +1054,8 @@ public final class PnkStore {
             String drsFloor = formatDrsFloor(rows.get("drs_floor"));
             if (drsFloor != null) row[55] = drsFloor;
         }
+        String recommend = formatRecommend(rows.get("recommend"), row);
+        if (recommend != null) row[24] = recommend;
     }
 
     private static Map<String, List<String[]>> parseGameTsvTableRows(File gameTsv) {
@@ -1145,6 +1147,108 @@ public final class PnkStore {
             out.add(c[1] + "=" + c[2] + "/" + c[3]);
         }
         return out.isEmpty() ? null : "scale:" + String.join(",", out);
+    }
+
+    private static final Pattern REC_COND = Pattern.compile(
+            "([A-Za-z0-9_.]+)(?:&(0[xX][0-9a-fA-F]+|[0-9]+))?(\\x21=|>=|<=|=|>|<)([0-9A-Za-z_.]+)");
+    private static final Set<String> REC_FACTS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "gpu.vendor", "gpu.device", "driver.id", "driver.version", "vk.api")));
+    private static final Set<String> REC_ON_OFF = Collections.unmodifiableSet(new HashSet<>(Arrays.asList("on", "off")));
+    private static final Set<String> REC_UPSCALERS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "nearest", "bilinear", "fsr1", "native", "sgsr1")));
+    private static final Set<String> REC_DLSS_UPSCALERS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "gsr2", "fsr1", "bilinear", "fsr3")));
+    private static final Set<String> REC_LIMITED_CAPS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "60", "45", "40", "30", "20")));
+    private static final Set<String> REC_UNLIMITED_CAPS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "own", "60", "30", "20", "15")));
+    private static final Set<String> REC_DRS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "off", "80", "70", "60", "50", "40", "30")));
+
+    private static boolean recFactAllowed(String fact) {
+        if (REC_FACTS.contains(fact)) return true;
+        return (fact.startsWith("feature.") && fact.length() > 8)
+                || (fact.startsWith("ext.") && fact.length() > 4)
+                || (fact.startsWith("limit.") && fact.length() > 6);
+    }
+
+    private static boolean recMatchValid(String match) {
+        if ("any".equals(match)) return true;
+        String[] conds = match.split(",", -1);
+        if (conds.length == 0) return false;
+        for (String cond : conds) {
+            Matcher m = REC_COND.matcher(cond);
+            if (!m.matches() || !recFactAllowed(m.group(1))) return false;
+        }
+        return true;
+    }
+
+    private static Set<String> firstPipeTokens(String col) {
+        if (col == null || col.isEmpty()) return Collections.emptySet();
+        Set<String> ids = new HashSet<>();
+        for (String item : col.split(";")) {
+            if (item.isEmpty()) continue;
+            int bar = item.indexOf('|');
+            String id = bar >= 0 ? item.substring(0, bar) : item;
+            if (!id.isEmpty()) ids.add(id);
+        }
+        return ids;
+    }
+
+    private static boolean recSettingValid(String k, String v, int setSize, String[] row, Set<String> presets, Set<String> options) {
+        if ("pso_async".equals(k)) return REC_ON_OFF.contains(v);
+        if ("driver".equals(k)) {
+            return setSize == 1 && ("system".equals(v) || v.matches("[1-9][0-9]*"));
+        }
+        if ("upscaler".equals(k)) {
+            boolean dlss = "1".equals(row[16]);
+            return (dlss ? REC_DLSS_UPSCALERS : REC_UPSCALERS).contains(v);
+        }
+        if ("hold60".equals(k)) return "1".equals(row[18]) && REC_ON_OFF.contains(v);
+        if ("fps_cap".equals(k)) {
+            boolean limited = "1".equals(row[13]) || !row[15].isEmpty() || "1".equals(row[17]);
+            return (limited ? REC_LIMITED_CAPS : REC_UNLIMITED_CAPS).contains(v);
+        }
+        if ("drs".equals(k)) return "1".equals(row[14]) && REC_DRS.contains(v);
+        if ("vegetation".equals(k)) return "1".equals(row[19]) && REC_ON_OFF.contains(v);
+        if ("skip_layers".equals(k)) return !row[23].isEmpty() && REC_ON_OFF.contains(v);
+        if ("res_preset".equals(k)) return presets.contains(v);
+        if (k.startsWith("option.")) {
+            return options.contains(k.substring(7)) && REC_ON_OFF.contains(v);
+        }
+        return false;
+    }
+
+    private static String formatRecommend(List<String[]> list, String[] row) {
+        if (list == null || list.isEmpty()) return null;
+        Set<String> presets = firstPipeTokens(row[22]);
+        Set<String> options = firstPipeTokens(row[20]);
+        List<String> out = new ArrayList<>();
+        for (String[] c : list) {
+            if (c.length < 2) continue;
+            List<String> words = new ArrayList<>();
+            for (int i = 1; i < c.length; i++) {
+                String trimmed = c[i].trim();
+                if (trimmed.isEmpty()) continue;
+                for (String w : trimmed.split("\\s+")) {
+                    if (!w.isEmpty()) words.add(w);
+                }
+            }
+            if (words.size() < 2) continue;
+            String match = words.get(0);
+            if (!recMatchValid(match)) continue;
+            List<String> set = words.subList(1, words.size());
+            boolean rowOk = true;
+            for (String kv : set) {
+                int eq = kv.indexOf('=');
+                if (eq <= 0 || eq == kv.length() - 1) { rowOk = false; break; }
+                String k = kv.substring(0, eq);
+                String v = kv.substring(eq + 1);
+                if (!recSettingValid(k, v, set.size(), row, presets, options)) { rowOk = false; break; }
+            }
+            if (rowOk) out.add(match + "|" + String.join(" ", set));
+        }
+        return out.isEmpty() ? null : String.join(";", out);
     }
 
     private static String formatSkipLayers(List<String[]> list) {

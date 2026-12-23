@@ -507,6 +507,16 @@ public final class PnkFeedClientJvmTest {
                 "title_id\t0x" + idT0 + "\nname\tSigned Kit\nstatus\tplayable\nfps_target\t60\nfps_decouple\t1\n"
                 + "drs_ctl\t1\n"
                 + "skip_layers\tlayerA\tlayerB\n"
+                + "recommend\tany\tpso_async=off\n"
+                + "recommend\tdriver.id=18\tupscaler=sgsr1\tfps_cap=45\tdrs=80\tskip_layers=on\n"
+                + "recommend\tgpu.device&0xff000000!=0x0\tdriver=18\n"
+                + "recommend\tdriver.name=bad\tpso_async=off\n"
+                + "recommend\tany\tdriver=18\tpso_async=off\n"
+                + "recommend\tany\tupscaler=gsr2\n"
+                + "recommend\tany\tfps_cap=own\n"
+                + "recommend\tany\tres_preset=high\n"
+                + "recommend\tany\toption.NOPE=on\n"
+                + "recommend\tany\tunknown_key=1\n"
                 + "variant\t43\texefs_43\t4:3\n"
                 + "variant\t219\texefs_219\t21:9\n"
                 + "aspect\t21:9\naspect\t4:3\n"
@@ -531,6 +541,7 @@ public final class PnkFeedClientJvmTest {
         apkT2[14] = "";
         apkT2[21] = "scene_keep";
         apkT2[22] = "preset_keep";
+        apkT2[24] = "any|pso_async=off";
         apkT2[28] = "16:9";
         apkT2[42] = "40,45";
         apkT2[48] = "1";
@@ -539,8 +550,8 @@ public final class PnkFeedClientJvmTest {
         check(ovRows.length == 2, "1 superseded + 1 added row");
         String[] c2 = ovRows[0].split("\t", -1);
         check("42".equals(c2[2]) && "1".equals(c2[48]), "superseded APK keeps shader count and code flag");
-        check("scene_keep".equals(c2[21]) && "preset_keep".equals(c2[22]) && "40,45".equals(c2[42]),
-                "complex APK columns preserved on supersede");
+        check("scene_keep".equals(c2[21]) && "preset_keep".equals(c2[22]) && "any|pso_async=off".equals(c2[24]) && "40,45".equals(c2[42]),
+                "complex APK columns and absent recommend preserved on supersede");
         check("60".equals(c2[41]), "Tier 2 updates safe fps_target");
         check(c2[13].isEmpty() && c2[14].isEmpty() && "16:9".equals(c2[28]) && c2[25].isEmpty() && c2[49].isEmpty(),
                 "Tier 2 blocks decouple, drs, aspect, variant, ue_malloc on supersede");
@@ -548,7 +559,54 @@ public final class PnkFeedClientJvmTest {
         String[] c0 = ovRows[1].split("\t", -1);
         check("1".equals(c0[13]) && "1".equals(c0[14]), "Tier 0 sets decouple and drs");
         check("layerA,layerB".equals(c0[23]), "Tier 0 comma-joins skip_layers: " + c0[23]);
+        check("any|pso_async=off;driver.id=18|upscaler=sgsr1 fps_cap=45 drs=80 skip_layers=on;gpu.device&0xff000000!=0x0|driver=18".equals(c0[24]),
+                "Tier 0 packs profile-valid recommend rows and skips invalid ones: " + c0[24]);
         check("43=4:3,219=21:9".equals(c0[25]), "Tier 0 packs variant as id=label: " + c0[25]);
+
+        // 8b. Tier 2 recommend: allowed safe settings, profile-dependent rejection, and supersede preserve/replace.
+        File pnkRec = root.resolve("pnk_rec").toFile();
+        String idT2Valid = "0100EEEE00005000";
+        String idT2Bad = "0100FFFF00006000";
+        writeFile(PnkStore.kitDir(pnkRec, idT2Valid), ".installed.json",
+                "{\"title_id\":\"" + idT2Valid + "\",\"id\":\"local/t2v\",\"name\":\"T2 Rec\",\"version\":\"1.0.0\","
+                + "\"tier\":\"local_unsigned\",\"tier_level\":2,\"signature_state\":\"unsigned\",\"engine_baseline\":3,"
+                + "\"compat_status\":\"playable\"}");
+        writeFile(PnkStore.kitDir(pnkRec, idT2Valid), "profile/game.tsv",
+                "title_id\t0x" + idT2Valid + "\nname\tT2 Rec\nstatus\tplayable\n"
+                + "drs_ctl\t1\n"
+                + "recommend\tany\tpso_async=off\tfps_cap=own\n"
+                + "recommend\tany\tfps_cap=45\n"
+                + "recommend\tany\tdrs=80\n"
+                + "recommend\tany\tres_preset=perf\toption.DM_FOO=on\n");
+        writeFile(PnkStore.kitDir(pnkRec, idT2Bad), ".installed.json",
+                "{\"title_id\":\"" + idT2Bad + "\",\"id\":\"local/t2b\",\"name\":\"T2 BadRec\",\"version\":\"1.0.0\","
+                + "\"tier\":\"local_unsigned\",\"tier_level\":2,\"signature_state\":\"unsigned\",\"engine_baseline\":3,"
+                + "\"compat_status\":\"playable\"}");
+        writeFile(PnkStore.kitDir(pnkRec, idT2Bad), "profile/game.tsv",
+                "title_id\t0x" + idT2Bad + "\nname\tT2 BadRec\nstatus\tplayable\n"
+                + "recommend\tany\tfps_cap=45\n"
+                + "recommend\tdriver.name=bad\tpso_async=off\n");
+        String[] apkRecValid = new String[57];
+        Arrays.fill(apkRecValid, "");
+        apkRecValid[0] = idT2Valid;
+        apkRecValid[1] = "APK Valid";
+        apkRecValid[20] = "DM_FOO|Foo|1|0";
+        apkRecValid[22] = "perf|Perf|720p";
+        apkRecValid[24] = "any|upscaler=bilinear";
+        String[] apkRecBad = new String[57];
+        Arrays.fill(apkRecBad, "");
+        apkRecBad[0] = idT2Bad;
+        apkRecBad[1] = "APK Bad";
+        apkRecBad[24] = "any|pso_async=off";
+        String ovRec = PnkStore.overlayIndex(pnkRec, String.join("\t", apkRecValid) + "\n" + String.join("\t", apkRecBad), row -> true);
+        String[] ovRecRows = ovRec.split("\n", -1);
+        check(ovRecRows.length == 2, "2 superseded rows in recommend test");
+        String[] crv = ovRecRows[0].split("\t", -1);
+        check("any|pso_async=off fps_cap=own;any|res_preset=perf option.DM_FOO=on".equals(crv[24]),
+                "Tier 2 supersede replaces recommend with profile-valid rows and drops blocked/invalid ones: " + crv[24]);
+        String[] crb = ovRecRows[1].split("\t", -1);
+        check("any|pso_async=off".equals(crb[24]),
+                "Tier 2 supersede with only malformed recommend rows preserves APK recommend: " + crb[24]);
         check("21:9,4:3".equals(c0[28]), "Tier 0 comma-joins aspects: " + c0[28]);
         check(("Thor|" + b32).equals(c0[46]), "thread tuning packed as device|build: " + c0[46]);
         check((b32 + ",fps_f32,@0x100,1,60,Main").equals(c0[54]), "fps_lock packed verbatim: " + c0[54]);
