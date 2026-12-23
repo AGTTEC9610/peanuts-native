@@ -990,7 +990,7 @@ public final class PnkStore {
             row[6] = "playable".equalsIgnoreCase(kit.compatStatus) ? "playable" : "bring-up";
         }
         // Safe metadata columns matching app/build.gradle nxProfiles wire formats verbatim.
-        // Complex derived columns (scenes, presets, preset_from, aspect_untested, fps_rates, options)
+        // Complex derived columns (scenes, presets, preset_from, aspect_untested, fps_rates)
         // preserve the existing APK column value on supersede rather than risking corruption.
         String gpuTs = firstColVal(rows, "gpu_timestamps");
         if ("segment".equals(gpuTs) || "submission".equals(gpuTs)) row[11] = gpuTs;
@@ -1053,7 +1053,14 @@ public final class PnkStore {
             if (fpsLock != null) row[54] = fpsLock;
             String drsFloor = formatDrsFloor(rows.get("drs_floor"));
             if (drsFloor != null) row[55] = drsFloor;
+            // a switch sets the game's environment and may write code words, which no unsigned kit may (CODE_KEYS: game_env, option_patch)
+            String options = formatOptions(rows.get("option"), rows.get("option_patch"));
+            if (options != null) {
+                row[20] = options;
+                row[44] = formatOptionGroups(rows.get("option_group"));
+            }
         }
+        // after the columns above: a recommend row counts only for a setting the game offers
         String recommend = formatRecommend(rows.get("recommend"), row);
         if (recommend != null) row[24] = recommend;
     }
@@ -1249,6 +1256,54 @@ public final class PnkStore {
             if (rowOk) out.add(match + "|" + String.join(" ", set));
         }
         return out.isEmpty() ? null : String.join(";", out);
+    }
+
+    private static String optionText(String s) {
+        return s.replaceAll("[\\t\\n\\\\\"]", " ").replaceAll("[;|]", ",").trim();
+    }
+
+    /** game.tsv option rows with their option_patch words, as app/build.gradle optionsOf writes them (Profile.parseOptions); a row games/game.py refuses is left out. */
+    private static String formatOptions(List<String[]> list, List<String[]> patchRows) {
+        if (list == null) return null;
+        List<String> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String[] c : list) {
+            if (c.length < 4 || !c[1].matches("[A-Za-z_][A-Za-z0-9_]*") || c[2].isEmpty() || c[3].isEmpty()) continue;
+            String mode = "restart", implies = "", needs = "", group = "";
+            boolean ok = true;
+            for (int i = 4; i < c.length; i++) {
+                for (String tok : c[i].split("\\s+")) {
+                    if (tok.isEmpty()) continue;
+                    if ("restart".equals(tok) || "live".equals(tok)) mode = tok;
+                    else if (tok.matches("implies=[A-Za-z_][A-Za-z0-9_]*")) implies = tok.substring(8);
+                    else if (tok.matches("needs=[A-Za-z0-9_]+")) needs = tok.substring(6);
+                    else if (tok.matches("group=[a-z0-9_]+")) group = tok.substring(6);
+                    else ok = false;
+                }
+            }
+            List<String> patches = new ArrayList<>();
+            if (patchRows != null) for (String[] p : patchRows) {
+                if (p.length < 2 || !p[1].equals(c[1])) continue;
+                if (p.length != 6 || !p[2].matches("[0-9a-f]{32}") || !p[3].matches("0x[0-9a-f]+") || !p[4].matches("[0-9a-f]{8}")
+                        || !p[5].matches("[0-9a-f]{8}") || "live".equals(mode)) { ok = false; break; }
+                patches.add(p[2] + ",m" + p[3] + "," + p[4] + "," + p[5]);
+            }
+            if (!ok || !seen.add(c[1])) continue;
+            out.add(String.join("|", c[1], optionText(c[2]), optionText(c[3]), mode, implies, needs, String.join("~", patches))
+                    + (group.isEmpty() ? "" : "|group=" + group));
+        }
+        return out.isEmpty() ? null : String.join(";", out);
+    }
+
+    /** game.tsv option_group rows, as app/build.gradle optionGroupsOf writes them (Profile.parseOptionGroups). */
+    private static String formatOptionGroups(List<String[]> list) {
+        if (list == null) return "";
+        List<String> out = new ArrayList<>();
+        for (String[] c : list) {
+            if (c.length != 4 || !c[1].matches("[a-z0-9_]+") || c[2].isEmpty() || c[3].isEmpty()) continue;
+            out.add(c[1] + "|" + optionText(c[2]) + "|" + optionText(c[3]));
+        }
+        return String.join(";", out);
     }
 
     private static String formatSkipLayers(List<String[]> list) {

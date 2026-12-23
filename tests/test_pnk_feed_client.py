@@ -516,6 +516,16 @@ public final class PnkFeedClientJvmTest {
                 + "recommend\tany\tfps_cap=own\n"
                 + "recommend\tany\tres_preset=high\n"
                 + "recommend\tany\toption.NOPE=on\n"
+                + "recommend\tany\toption.DM_A=on\n"
+                + "option\tDM_A\tFix; one\tDraws it | right.\trestart\tgroup=look\n"
+                + "option\tDM_B\tFix two\tDraws it.\trestart needs=MARK group=look\n"
+                + "option\tDM_C\tLive one\tNow.\tlive\timplies=DM_D\n"
+                + "option\tDM_BAD\tBad words\tNo.\trestart\n"
+                + "option\tDM_ODD\tOdd\tNo.\tsurprise\n"
+                + "option_patch\tDM_B\t" + b32 + "\t0x10\t00000001\t00000002\n"
+                + "option_patch\tDM_B\t" + b32 + "\t0x14\t00000003\t00000004\n"
+                + "option_patch\tDM_BAD\t" + b32 + "\t0x18\tnope\t00000004\n"
+                + "option_group\tlook\tLook\tHow it looks\n"
                 + "recommend\tany\tunknown_key=1\n"
                 + "variant\t43\texefs_43\t4:3\n"
                 + "variant\t219\texefs_219\t21:9\n"
@@ -529,6 +539,7 @@ public final class PnkFeedClientJvmTest {
                 + "\"compat_status\":\"playable\"}");
         writeFile(PnkStore.kitDir(pnkRoot, idT2), "profile/game.tsv",
                 "title_id\t0x" + idT2 + "\nname\tUnsigned Kit\nstatus\tplayable\nfps_target\t60\n"
+                + "option\tDM_EVIL\tEvil\tNo.\trestart\noption_group\tevil\tEvil\tNo\n"
                 + "fps_decouple\t1\ndrs_ctl\t1\naspect\t21:9\nvariant\tevil\td\tEvil\nue_malloc\t" + b32 + "\tUE5\t0x1\t0x2\t0x3\t0x4\n");
 
         String[] apkT2 = new String[57];
@@ -539,6 +550,7 @@ public final class PnkFeedClientJvmTest {
         apkT2[6] = "playable";
         apkT2[13] = "";
         apkT2[14] = "";
+        apkT2[20] = "DM_KEEP|Keep|Kept.|restart|||";
         apkT2[21] = "scene_keep";
         apkT2[22] = "preset_keep";
         apkT2[24] = "any|pso_async=off";
@@ -552,6 +564,7 @@ public final class PnkFeedClientJvmTest {
         check("42".equals(c2[2]) && "1".equals(c2[48]), "superseded APK keeps shader count and code flag");
         check("scene_keep".equals(c2[21]) && "preset_keep".equals(c2[22]) && "any|pso_async=off".equals(c2[24]) && "40,45".equals(c2[42]),
                 "complex APK columns and absent recommend preserved on supersede");
+        check("DM_KEEP|Keep|Kept.|restart|||".equals(c2[20]) && c2[44].isEmpty(), "an unsigned kit adds no switches: " + c2[20]);
         check("60".equals(c2[41]), "Tier 2 updates safe fps_target");
         check(c2[13].isEmpty() && c2[14].isEmpty() && "16:9".equals(c2[28]) && c2[25].isEmpty() && c2[49].isEmpty(),
                 "Tier 2 blocks decouple, drs, aspect, variant, ue_malloc on supersede");
@@ -559,8 +572,12 @@ public final class PnkFeedClientJvmTest {
         String[] c0 = ovRows[1].split("\t", -1);
         check("1".equals(c0[13]) && "1".equals(c0[14]), "Tier 0 sets decouple and drs");
         check("layerA,layerB".equals(c0[23]), "Tier 0 comma-joins skip_layers: " + c0[23]);
-        check("any|pso_async=off;driver.id=18|upscaler=sgsr1 fps_cap=45 drs=80 skip_layers=on;gpu.device&0xff000000!=0x0|driver=18".equals(c0[24]),
+        check("any|pso_async=off;driver.id=18|upscaler=sgsr1 fps_cap=45 drs=80 skip_layers=on;gpu.device&0xff000000!=0x0|driver=18;any|option.DM_A=on".equals(c0[24]),
                 "Tier 0 packs profile-valid recommend rows and skips invalid ones: " + c0[24]);
+        check(("DM_A|Fix, one|Draws it , right.|restart||||group=look;DM_B|Fix two|Draws it.|restart||MARK|" + b32 + ",m0x10,00000001,00000002~"
+                + b32 + ",m0x14,00000003,00000004|group=look;DM_C|Live one|Now.|live|DM_D||").equals(c0[20]),
+                "a signed kit's own switches, as build.gradle writes them, without the malformed ones: " + c0[20]);
+        check("look|Look|How it looks".equals(c0[44]), "a signed kit's option groups: " + c0[44]);
         check("43=4:3,219=21:9".equals(c0[25]), "Tier 0 packs variant as id=label: " + c0[25]);
 
         // 8b. Tier 2 recommend: allowed safe settings, profile-dependent rejection, and supersede preserve/replace.
