@@ -73,6 +73,18 @@ jobs:
             -PnxPackStage="$RUNNER_TEMP/peanuts-android/stage" \
             apk
 
+      - name: Sign APK with a stable key
+        env:
+          KS_B64: ${{ secrets.PEANUTS_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "::error::PEANUTS_KEYSTORE_B64 is not set"; exit 1; fi
+          printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/ks.jks"
+          APK="$(find android/app/out -maxdepth 1 -type f -name '*.apk' | head -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort | tail -n 1)"
+          "$APKSIGNER" sign --ks "$RUNNER_TEMP/ks.jks" --ks-pass pass:peanutstest --key-pass pass:peanutstest "$APK"
+          "$APKSIGNER" verify --print-certs "$APK" | head -4
+          rm -f "$RUNNER_TEMP/ks.jks"
+
       - name: Find APK and calculate checksum
         id: apk
         shell: bash
