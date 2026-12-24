@@ -35,6 +35,9 @@ fpslocker_plan	7e1df8e08d60544bbdca1e333c153c97	c0x0	-	p8:0x0
 fpslocker_plan	7e1df8e08d60544bbdca1e333c153c97	c0x4	-	000140bd
 fpslocker_plan	7e1df8e08d60544bbdca1e333c153c97	c0x8	-	c0035fd6
 fpslocker_plan	7e1df8e08d60544bbdca1e333c153c97	m0x5bcad8	00013fd6	l0x0
+# The same two cutscene rows as 1.1.2, at this build's roots (see the kit PR for the walk-through).
+fpslocker	7e1df8e08d60544bbdca1e333c153c97	flag_cap_u8	0x12d3210/0x39e8	1	1:30
+fpslocker	7e1df8e08d60544bbdca1e333c153c97	flag_cap_u8	0xba83d0/0x8/0x0/0x680/0x1b8	1	1:30
 # The game sets NVN depth mode near = -w (gl): stated so the first launch prepares its shader parts for it (#1537; 10,681 of 10,681 built, 0 discarded, on the Odin 2)
 depth_mode	gl
 # PEANUTS: Android: about one boot in four corrupted the heap 1-4 s into nnMain (README): the game's own race between CPU(3) on core 2 and core 0's threads; this lock slows core 0 at boot, a timing guard: 0 of 60 boots crashed with it (the first 20 s)
