@@ -104,8 +104,12 @@ fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	c0x24	-	480000b4
 fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	c0x28	-	008100bd
 fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	c0x2c	-	08348452
 fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	c0x30	-	c0035fd6
-# effectSpeed cave: the effect system is fed a layer speed of 1.0 once a frame, so write the frame time at [x20,#4] times 30 in its place. 2.1.0 has no
-# such patch and its auras and fires run at frame rate above 30 fps.
+# The Warehouse entry's effectSpeed patch is deliberately left out, so the cave page starts at c0x48. It would replace the layer speed the effect
+# system is fed once a frame with the float at [x20,#4] times 30, but this build's own code never reads [x20,#4] -- ldr w8,[x20,#8] at main+0x17794c is
+# the only use of that parameter in the function -- so there is nothing here to confirm it holds a frame time. It is also the only one of the entry's
+# new patches that runs during ordinary field play, and it tracks a repeating crash: three crashes in seven sessions with it, all
+# sig=11 addr=0x4 pc=main+0x8a5724, against none in 25 unbroken minutes without it and none in 25 minutes of Game owned. Game speed does not depend on
+# it; the time_ratio_f32 @0xea538c row above is what corrects that.
 # menuWaitFrames cave: a menu sequence's "wait" step counts frames, so divide the count in w8 by frame time * 30 and round. Returns w0 = 0, the
 # instruction the hook displaces. Used by both quest log sequences below.
 fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	c0x48	-	p0:0x0
@@ -127,7 +131,6 @@ fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	m0x74865c	064941bd	060140bd
 # Dynamic resolution base frame time (main+0x6aaabc): read (1/60)*0.96 (0x3c83126f) from aux+0x4 in place of a call through [x8,#0xd0]
 fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	m0x6aaabc	086940f9	p8:0x4
 fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	m0x6aaac0	00013fd6	000540bd
-# Effects speed hook (main+0x17794c): ldr w8,[x20,#8] / str w8,[x27,#856] becomes bl effectSpeed / nop
 # Quest log wait, first sequence (main+0x46e1d4, quest title / "Received" / completed): the bl takes the str's slot and the three instructions after it
 # shift down one; the leading ldr w8,[x19,#392] and the trailing strb stay where they are.
 fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	m0x46e1d8	68b603b9	l0x48
