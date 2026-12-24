@@ -80,7 +80,7 @@ fpslocker_plan	f77f1559371c0ec6d50e78774ac59d95	d0x4	-	8988883c
 # The time step's ceiling is the Warehouse's max_delta, 2 / FPS_TARGET, written for this profile's default 30 fps cap: a frame slower than 1/30 s still
 # advances the game by the time it really took, so a dip to the low 20s runs at the right speed instead of in slow motion. The floor stays 1 / cap.
 fpslocker	4f5c96e2d97f45ac288bc67613ebef0a	vsync_u32	@0xb75c40	2	0
-fpslocker	4f5c96e2d97f45ac288bc67613ebef0a	time_ratio_f32	%0x0	1	1:0.0666666666
+fpslocker	4f5c96e2d97f45ac288bc67613ebef0a	time_ratio_f32	%0x0	1	2:0.2
 fpslocker	4f5c96e2d97f45ac288bc67613ebef0a	flag_cap_u8	@0xbd8f40	1	1:30
 # dynamicSpeed cave hooked at main+0x7009e4: load host-computed game_speed from aux+0x0, write [main+0xb900d0]+0x78/+0x7c and [main+0xc232c8]+0x80
 # (null-guarded), run mov w8,#0x21a0, ret. 3.0.1 moved both pointers one page up from 2.1.0's main+0xb8f0d0 and main+0xc222c8.
