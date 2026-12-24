@@ -88,7 +88,9 @@ fpslocker	4f5c96e2d97f45ac288bc67613ebef0a	time_ratio_f32	%0x0	1	1:0.0666666666
 fpslocker	4f5c96e2d97f45ac288bc67613ebef0a	time_ratio_f32	@0xea538c	1	1:0.0666666666
 fpslocker	4f5c96e2d97f45ac288bc67613ebef0a	flag_cap_u8	@0xbd8f40	1	1:30
 # dynamicSpeed cave hooked at main+0x7009e4: load host-computed game_speed from aux+0x0, write [main+0xb900d0]+0x78/+0x7c and [main+0xc232c8]+0x80
-# (null-guarded), run mov w8,#0x21a0, ret. 3.0.1 moved both pointers one page up from 2.1.0's main+0xb8f0d0 and main+0xc222c8.
+# (null-guarded), run mov w8,#0x21a0, ret. 3.0.1 moved both pointers one page up from 2.1.0's main+0xb8f0d0 and main+0xc222c8. This cave is not what
+# sets game speed on this build: +0x78 and +0x7c have no readers here, and only +0x80 is read, by six effect-scale call sites. The row above,
+# time_ratio_f32 @0xea538c, is what the simulation reads. The cave is kept as the Warehouse entry writes it.
 fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	c0x0	-	p8:0x0
 fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	c0x4	-	000140bd
 fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	c0x8	-	q8:0xb90000
@@ -104,11 +106,6 @@ fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	c0x2c	-	08348452
 fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	c0x30	-	c0035fd6
 # effectSpeed cave: the effect system is fed a layer speed of 1.0 once a frame, so write the frame time at [x20,#4] times 30 in its place. 2.1.0 has no
 # such patch and its auras and fires run at frame rate above 30 fps.
-fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	c0x34	-	800640bd
-fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	c0x38	-	01d0271e
-fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	c0x3c	-	0008211e
-fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	c0x40	-	605b03bd
-fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	c0x44	-	c0035fd6
 # menuWaitFrames cave: a menu sequence's "wait" step counts frames, so divide the count in w8 by frame time * 30 and round. Returns w0 = 0, the
 # instruction the hook displaces. Used by both quest log sequences below.
 fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	c0x48	-	p0:0x0
@@ -131,8 +128,6 @@ fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	m0x74865c	064941bd	060140bd
 fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	m0x6aaabc	086940f9	p8:0x4
 fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	m0x6aaac0	00013fd6	000540bd
 # Effects speed hook (main+0x17794c): ldr w8,[x20,#8] / str w8,[x27,#856] becomes bl effectSpeed / nop
-fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	m0x17794c	880a40b9	l0x34
-fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	m0x177950	685b03b9	1f2003d5
 # Quest log wait, first sequence (main+0x46e1d4, quest title / "Received" / completed): the bl takes the str's slot and the three instructions after it
 # shift down one; the leading ldr w8,[x19,#392] and the trailing strb stay where they are.
 fpslocker_plan	4f5c96e2d97f45ac288bc67613ebef0a	m0x46e1d8	68b603b9	l0x48
