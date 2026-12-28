@@ -59,6 +59,15 @@ jobs:
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
+      - name: Set up Rust for Android
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add aarch64-linux-android
+          cargo --version && rustc --version
+
+      - name: Get the large tables of the games in this APK
+        run: python3 scripts/tables.py get --only 0100E95004038000 --only 0100FF500E34A000 --only 010067300059A000
+
       - name: Build native on-device stage
         run: zsh scripts/ondevice-stage.sh "$RUNNER_TEMP/peanuts-android"
 
@@ -71,6 +80,7 @@ jobs:
             -PnxAppId=peanutstest \
             -PnxLabel="Peanuts Native 0.2.3 (tbuf fix)" \
             -PnxGenericHost=true \
+            -PnxGames=0100E95004038000,0100FF500E34A000,010067300059A000 \
             -PnxPackStage="$RUNNER_TEMP/peanuts-android/stage" \
             apk
 
