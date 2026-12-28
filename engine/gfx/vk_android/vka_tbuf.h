@@ -153,4 +153,57 @@ static inline vktb_static *vktb_static_get(vktb_stable *t, uint64_t addr, uint64
     *fresh = vktb_static_start(e, addr, n, sub); t->n++;
     return e;
 }
+// PEANUTS begin: a compute shader's storage texel buffer at an offset the device cannot view (vka_draw.c tbuf_view: offset % minTexelBufferOffsetAlignment != 0, 64 on Adreno) was
+// refused: the shader's stores were dropped. Mario + Rabbids Kingdom Battle: the sky's compute shader 38c757aa0b2d5dea binds a 208-byte R32_SFLOAT buffer 32 bytes off the
+// alignment (a sun colour: 17.4 13.4 8.3), and 6df283f716e87420 a 32-byte RGBA32F one; neither was ever written, the sun and the shadows it casts were lost. With the profile key
+// the copy on (every game; DM_VK_TBUF_STORE_COPY=0, live, turns it off) the dispatch gets the bytes through an aligned scratch buffer instead: copied in before the dispatch,
+// viewed there, and copied back after it (only for a binding the shader may store into: DMSH_VK_BF_RW / ATOMIC). Pure logic below, as the unit test (t_android_tbuf.c) sees it
+enum { VKTB_STORE_N = 8, VKTB_STORE_VIEWS = 64 };   // bindings one dispatch may keep; views one submission slot may keep
+#define VKTB_STORE_MAX (64u << 10)                   // the largest buffer texture one binding copies
+#define VKTB_STORE_SLOT (256u << 10)                 // the scratch buffer of one submission slot
+// The switch's value: env_set / env_val are DM_VK_TBUF_STORE_COPY; unset is on (every game), a set variable decides (0 off, any other value on). The same rule as
+// VKA_ENV("DM_VK_TBUF_STORE_COPY", 1) != 0, which vka_draw.c reads live; written out for the test
+static inline int vka_tbuf_store_eff(int env_set, double env_val) { return env_set ? env_val != 0 : 1; }
+// 1 = this binding takes the scratch copy. Only where it would otherwise be refused: a storage texel buffer (storage) of a dispatch (in_disp), all of it in placed guest memory
+// (placed), at an offset the device cannot view (!aligned), a multiple of its texel (texel) in size, of 1 .. VKTB_STORE_MAX bytes; and the switch is on (sw)
+static inline int vka_tbuf_store_choice(int sw, int storage, int in_disp, int placed, int aligned, uint64_t bytes, uint32_t texel) {
+    return sw && storage && in_disp && placed && !aligned && bytes && bytes <= VKTB_STORE_MAX && texel && bytes % texel == 0;
+}
+// 1 = the refusal the copy cannot help: a storage texel buffer at an offset the device cannot view (!aligned), all in placed guest memory (placed), in a graphics draw (!in_disp).
+// The copy runs only in a dispatch, so this binding reads as an empty texel buffer. vka_draw.c tbuf_view logs the first one of a run, so the next game that hits it is easy to spot
+static inline int vka_tbuf_store_gfx_refused(int storage, int in_disp, int placed, int aligned) { return storage && !in_disp && placed && !aligned; }
+// How another binding of the same dispatch (bytes [oa, oa + on), view format ofmt or -1 when it is no texel buffer view, orw: it may store, ostore: a storage texel buffer, the
+// kind that takes this same copy) relates to this one ([a, a + n), format fmt, rw: it may store): NONE: they do not overlap; SAME: the same bytes in the same format, which
+// share one copy (only between two storage texel buffers); REFUSE: another format of the same bytes, or an overlap where either may store (the copy-back would race or
+// overwrite the other's stores); NOTE: a read-only overlap, which reads the bytes as they were before the dispatch
+enum { VKTB_AL_NONE, VKTB_AL_SAME, VKTB_AL_NOTE, VKTB_AL_REFUSE };
+static inline int vka_tbuf_store_alias(uint64_t a, uint64_t n, int fmt, int rw, uint64_t oa, uint64_t on, int ofmt, int orw, int ostore) {
+    if (!n || !on || oa >= a + n || a >= oa + on) return VKTB_AL_NONE;
+    if (oa == a && on == n && ofmt == fmt && ostore) return VKTB_AL_SAME;
+    if (oa == a && on == n && ofmt >= 0 && ofmt != fmt) return VKTB_AL_REFUSE;
+    return rw || orw ? VKTB_AL_REFUSE : VKTB_AL_NOTE;
+}
+// The bindings one dispatch took a copy for: guest bytes, view format, whether the shader may store (copied back), the copy's offset in the slot's scratch buffer
+typedef struct { int n; struct { uint64_t addr, bytes; int fmt; uint8_t rw; uint32_t soff; } e[VKTB_STORE_N]; } vktb_store;
+static inline void vktb_store_reset(vktb_store *s) { s->n = 0; }
+static inline int vktb_store_find(const vktb_store *s, uint64_t addr, uint64_t bytes, int fmt) {   // the entry of exactly these bytes and format, else -1
+    for (int i = 0; i < s->n; i++) if (s->e[i].addr == addr && s->e[i].bytes == bytes && s->e[i].fmt == fmt) return i;
+    return -1;
+}
+// A new entry's index; -1: the registry is full; -2: it overlaps an entry in a way vka_tbuf_store_alias refuses (nothing is added in either case)
+static inline int vktb_store_add(vktb_store *s, uint64_t addr, uint64_t bytes, int fmt, int rw, uint32_t soff) {
+    for (int i = 0; i < s->n; i++)
+        if (vka_tbuf_store_alias(addr, bytes, fmt, rw, s->e[i].addr, s->e[i].bytes, s->e[i].fmt, s->e[i].rw, 1) >= VKTB_AL_REFUSE) return -2;
+    if (s->n == VKTB_STORE_N) return -1;
+    s->e[s->n].addr = addr; s->e[s->n].bytes = bytes; s->e[s->n].fmt = fmt; s->e[s->n].rw = (uint8_t)(rw != 0); s->e[s->n].soff = soff;
+    return s->n++;
+}
+// The offset of the next copy in a scratch buffer of cap bytes of which used are taken: a multiple of al (and 16), 1 = it fits (*off), 0 = it does not (nothing changes)
+static inline int vka_tbuf_store_off(uint32_t used, uint32_t al, uint64_t bytes, uint32_t cap, uint32_t *off) {
+    if (al < 16) al = 16;
+    uint64_t o = ((uint64_t)used + al - 1) / al * al;
+    if (!bytes || o + bytes > cap) return 0;
+    *off = (uint32_t)o; return 1;
+}
+// PEANUTS end
 #endif

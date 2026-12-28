@@ -98,6 +98,7 @@ static void drv_memo_reset(void);
 static void rp_miss_reset(void);   // g_miss_n, below: a submission's draws start the render-area miss count again
 static void tbc_reset(void);   // (below)
 static int g_tbs_on; static uint64_t g_tbs_sub = 1;   // static texel buffers (tbuf_static): DM_VK_TBUF_STATIC as this submission read it, and the submissions recorded with it on
+static void tbuf_store_slot_reset(unsigned slot);   // PEANUTS: (below, beside tbuf_view)
 void vka_draw_sub_begin(VkCommandBuffer cb, unsigned slot) {
     g_cb = cb; g_slot = slot % NSLOT; vka_dyn_invalidate();
     rp_miss_reset();
@@ -105,6 +106,7 @@ void vka_draw_sub_begin(VkCommandBuffer cb, unsigned slot) {
     drv_memo_reset();   // the last submission's scratch spans go with its fence
     tbc_reset();   // so do the copies of read-only texel buffers (tbuf_view)
     if ((g_tbs_on = VKA_ENV("DM_VK_TBUF_STATIC", 1) != 0)) g_tbs_sub++;   // static texel buffers look at each range once a submission (tbuf_static); live, from this submission
+    tbuf_store_slot_reset(g_slot);   // PEANUTS: and the views of this slot's scratch copies of storage texel buffers (tbuf_store_view)
     g_prof_all = VKA_ENV("DM_VK_PROF", 0) != 0; g_prof = g_prof_all; g_prof_every = VKA_ENV("DM_VK_PACE_LOG", 5000) > 0 ? VKA_ENV("DM_VK_PACE_PROF", 16) : 0; g_dyn_filter = VKA_ENV("DM_VK_DYN_FILTER", !V.qcom_old); g_pass_keep = VKA_ENV("DM_VK_PASS_KEEP", 1); g_vb_filter = VKA_ENV("DM_VK_VB_FILTER", 1); g_inst_on = VKA_ENV("DM_VK_INSTANCE", 0);   // live: from this submission; !V.qcom_old
     g_vin_skip = VKA_ENV("DM_VK_VIN_SKIP", 1);
     g_vattr_clear = VKA_ENV("DM_VK_VATTR_CLEAR", 1);
@@ -1584,6 +1586,10 @@ static int tbuf_img_make(int tid, uint8_t dim, int dry) {
     vktb_memo_fresh(&g_tig, tid, dim); return 0;
 }
 
+// PEANUTS begin: tbuf_store_copy: the switch and the branch's function (below, after walk_all: it reads the dispatch's other bindings)
+#define TBUF_STORE_SW() (VKA_ENV("DM_VK_TBUF_STORE_COPY", 1) != 0)   // every game: it only reaches bindings that were refused before
+static VkBufferView tbuf_store_view(const vka_shader *sh, const vka_res *r, int tid, uint64_t addr, uint64_t bytes, VkFormat f, uint32_t texel, VkBuffer b, VkDeviceSize o, uint32_t al);
+// PEANUTS end
 static VkBufferView tbuf_view(const vka_shader *sh, int tid, const vka_res *r, int storage) {
     uint64_t addr, bytes; VkFormat f; uint32_t texel; int want = r->dim & DMSH_VK_DIM_SINT ? 2 : r->dim & DMSH_VK_DIM_UINT ? 1 : 0;
     if (!vka_tex_id_tbuf_rec(tid, want, storage, &addr, &bytes, &f, &texel)) {   // recording-thread memo
@@ -1656,6 +1662,11 @@ static VkBufferView tbuf_view(const vka_shader *sh, int tid, const vka_res *r, i
             }
         }
 
+    }
+    if (storage && g_tbuf_disp && run >= bytes && (o % al) && TBUF_STORE_SW()) { VkBufferView sv = tbuf_store_view(sh, r, tid, addr, bytes, f, texel, b, o, al); if (sv) return sv; }   // PEANUTS: a dispatch's storage texel buffer the device cannot view where it is: an aligned scratch copy (below), else refused as before
+    if (vka_tbuf_store_gfx_refused(storage, g_tbuf_disp, run >= bytes, !(o % al))) {   // PEANUTS: tbuf_store_copy runs in a dispatch only (in_disp): once a run, a storage texel buffer refused in a graphics draw
+        static _Atomic int ng; if (!atomic_exchange(&ng, 1)) VRED("shader %016llx binding %u: the storage texel buffer at %#llx (%llu bytes) is not aligned to the device's texel buffer offset (%u) in a graphics draw: tbuf_store_copy (%s) copies in compute dispatches only, so its stores are dropped (logged once)",
+            (unsigned long long)sh->key, r->binding, (unsigned long long)addr, (unsigned long long)bytes, al, TBUF_STORE_SW() ? "on" : "off");
     }
     if (run < bytes || (o % al)) {
         static _Atomic int nm; if (atomic_fetch_add(&nm, 1) < 8) VRED("shader %016llx binding %u: the buffer texture at %#llx (%llu bytes) is %s: it reads as an empty texel buffer", (unsigned long long)sh->key, r->binding,
@@ -1915,6 +1926,149 @@ static void cs_img_alias_prep(const vka_shader *cs) {
     }
 }
 
+// PEANUTS begin: tbuf_store_copy: a compute shader's storage texel buffer at an offset the device cannot view (tbuf_view below refuses it: offset % minTexelBufferOffsetAlignment) through an
+// aligned scratch copy: the bytes are copied in before the dispatch, viewed there, and copied back after it when the shader may store into the binding (DMSH_VK_BF_RW /
+// ATOMIC). On for every game; DM_VK_TBUF_STORE_COPY=0 (live) turns it off for a diagnostic run. A game that never binds such a buffer pays nothing: the branch in tbuf_view
+// is reached only for a binding that was refused anyway (its stores dropped), the scratch buffer is made on first use, and the rest is a test of an empty registry (vka_tbuf.h has the choice and the alias rule as pure logic)
+// Mario + Rabbids Kingdom Battle: the sky's compute shader 38c757aa0b2d5dea binds a 208-byte buffer 32 bytes off the alignment (a sun colour), 6df283f716e87420 a 32-byte one.
+// Each submission slot has its own scratch buffer (STORAGE_TEXEL_BUFFER usage, which vka_scratch's blocks lack), made when first needed, VKTB_STORE_SLOT bytes; its views
+// are destroyed, and its offset taken from the start again, when the slot is recorded again (the slot's last submission is done then: tbuf_store_slot_reset, as for the
+// descriptor pools), not by vka_fence_last() + 1, which is not the submission being recorded when the worker has reserved fences ahead. At most VKTB_STORE_VIEWS views a
+// slot, VKTB_STORE_N bindings a dispatch, VKTB_STORE_MAX bytes a binding; a binding past a cap, an alias the copy cannot honour or a failed allocation is refused as before
+// (a null texel buffer), with a [RED] tbuf store line of its own (once)
+static vktb_store g_tws;   // this dispatch's copies (reset where its bindings are resolved, copied back or dropped after)
+static VkBuffer g_tws_src[VKTB_STORE_N]; static VkDeviceSize g_tws_srco[VKTB_STORE_N]; static VkBufferView g_tws_view[VKTB_STORE_N];   // each one's guest bytes (the placed buffer and the offset in it) and its view
+static VkBuffer g_tws_buf[NSLOT]; static VkDeviceMemory g_tws_mem[NSLOT]; static uint32_t g_tws_used[NSLOT], g_tws_nv[NSLOT]; static uint8_t g_tws_bad[NSLOT];
+static VkBufferView g_tws_v[NSLOT][VKTB_STORE_VIEWS];
+static uint64_t g_tws_in, g_tws_back, g_tws_bytes, g_tws_ref;   // bindings copied in, copied back, bytes copied in, bindings refused (the periodic line)
+static int tbuf_store_buf(unsigned s) {
+    if (g_tws_buf[s]) return 1;
+    if (g_tws_bad[s]) return 0;   // (one try a slot)
+    g_tws_bad[s] = 1;
+    VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = VKTB_STORE_SLOT, .usage = VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT};
+    VkBuffer buf; if (vk.vkCreateBuffer(V.dev, &bi, NULL, &buf)) return 0;
+    VkMemoryRequirements mr; vk.vkGetBufferMemoryRequirements(V.dev, buf, &mr);
+    uint32_t t = vka_mem_type(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0); if (t == UINT32_MAX) t = vka_mem_type(mr.memoryTypeBits, 0, 0);
+    VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = mr.size, .memoryTypeIndex = t};
+    VkDeviceMemory mem = VK_NULL_HANDLE;
+    if (t == UINT32_MAX || vk.vkAllocateMemory(V.dev, &ai, NULL, &mem) || vk.vkBindBufferMemory(V.dev, buf, mem, 0)) {
+        if (mem) vk.vkFreeMemory(V.dev, mem, NULL);
+        vk.vkDestroyBuffer(V.dev, buf, NULL); return 0; }
+    g_tws_buf[s] = buf; g_tws_mem[s] = mem; g_tws_bad[s] = 0; return 1;
+}
+// The other bindings of the dispatch (g_wk, filled before bind_sets) that overlap [addr, addr + n): VKTB_AL_REFUSE if one cannot be honoured, VKTB_AL_NOTE for a read-only overlap
+// (*who: its binding), else NONE / SAME (vka_tbuf.h vka_tbuf_store_alias)
+static int tbuf_store_alias_scan(const vka_res *self, uint64_t addr, uint64_t n, VkFormat f, int rw, unsigned *who) {
+    int res = VKTB_AL_NONE;
+    for (int i = 0; i < g_wk.n[5]; i++) {
+        const vka_res *x = &g_wk.r[5][i]; if (x == self) continue;
+        uint64_t xa = 0, xn = 0; int xf = -1, xs = 0, xw = (x->flags & (DMSH_VK_BF_RW | DMSH_VK_BF_ATOMIC)) != 0;
+        if (x->what == VKA_R_BUF) {
+            if (!x->addr) continue;
+            xa = x->addr; xn = x->size; xw = xw && x->desc == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            if (!xn) { VkBuffer bb; VkDeviceSize oo; xn = vka_addr_run(xa, 1ull << 32, &bb, &oo); }   // (size 0: to the end of its placed chunk)
+        } else if ((x->what == VKA_R_TBUF || x->what == VKA_R_IMG || x->what == VKA_R_TEX) && x->tid) {
+            if (x->desc == VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER || x->desc == VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER) {
+                VkFormat vf; uint32_t tx; xs = x->desc == VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER; xw = xw && xs;
+                if (!vka_tex_id_tbuf(x->tid, x->dim & DMSH_VK_DIM_SINT ? 2 : x->dim & DMSH_VK_DIM_UINT ? 1 : 0, xs, &xa, &xn, &vf, &tx)) continue;
+                xf = (int)vf;
+            } else if (vka_tex_id_is_buffer(x->tid)) {   // a buffer texture read or written through an image binding
+                uint32_t el; int fm; vka_fmt vf;
+                if (!vka_tex_id_buffer(x->tid, &xa, &el, &fm) || !vka_fmt_of(fm, &vf) || !vf.bpb) continue;
+                xn = (uint64_t)el * vf.bpb; xw = xw && x->desc == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+            } else continue;
+        } else continue;
+        int a = vka_tbuf_store_alias(addr, n, (int)f, rw, xa, xn, xf, xw, xs);
+        if (a == VKTB_AL_REFUSE) { *who = x->binding; return a; }
+        if (a == VKTB_AL_NOTE) { res = a; *who = x->binding; }
+    }
+    return res;
+}
+// The log line of a binding's first use (per shader and binding, 32 at most), when the switch is on
+static void tbuf_store_note(const vka_shader *sh, const vka_res *r, int tid, uint64_t addr, uint64_t n, uint32_t off, uint32_t al, int rw) {
+    static uint64_t seen[32]; static int cnt; uint64_t h = sh->key ^ ((uint64_t)r->binding << 8);
+    for (int i = 0; i < cnt; i++) if (seen[i] == h) return;
+    if (cnt == 32) return;
+    seen[cnt++] = h;
+    uint64_t vka_frame(void);
+    VLOG("tbuf store: frame %llu shader %016llx binding %u texture ID %d at %#llx (%llu bytes, offset %% %u = %u): through an aligned scratch copy, %s", (unsigned long long)vka_frame(),
+         (unsigned long long)sh->key, r->binding, tid, (unsigned long long)addr, (unsigned long long)n, al, off, rw ? "copied back after the dispatch" : "read only (flags without RW / ATOMIC): not copied back");
+}
+// tbuf_view's branch: the view of a scratch copy of the binding, or VK_NULL_HANDLE (refused: the caller goes on as without the switch)
+static VkBufferView tbuf_store_view(const vka_shader *sh, const vka_res *r, int tid, uint64_t addr, uint64_t bytes, VkFormat f, uint32_t texel, VkBuffer b, VkDeviceSize o, uint32_t al) {
+    int rw = (r->flags & (DMSH_VK_BF_RW | DMSH_VK_BF_ATOMIC)) != 0; unsigned long long ka = (unsigned long long)sh->key;
+    if (!vka_tbuf_store_choice(1, 1, g_tbuf_disp, 1, 0, bytes, texel)) {
+        g_tws_ref++; VRED_ONCE("tbuf store: shader %016llx binding %u: the buffer texture at %#llx (%llu bytes, texel %u) is not copied: it must be a multiple of its texel and at most %u bytes: it reads as an empty texel buffer", ka, r->binding,
+                               (unsigned long long)addr, (unsigned long long)bytes, texel, (unsigned)VKTB_STORE_MAX);
+        return VK_NULL_HANDLE; }
+    uint64_t mx = (uint64_t)V.props.limits.maxTexelBufferElements, n = texel && bytes / texel > mx ? mx * texel : bytes;
+    int k = vktb_store_find(&g_tws, addr, n, (int)f);   // (this dispatch's copy of the same bytes in the same format, for another binding of the same texture)
+    if (k < 0) {
+        unsigned who = 0; int a = tbuf_store_alias_scan(r, addr, n, f, rw, &who);
+        if (a == VKTB_AL_REFUSE) {
+            g_tws_ref++; VRED_ONCE("tbuf store: shader %016llx binding %u: the buffer texture at %#llx (%llu bytes) overlaps binding %u of the dispatch in another format or where either may store: not copied (an alias): it reads as an empty texel buffer", ka, r->binding,
+                                   (unsigned long long)addr, (unsigned long long)n, who);
+            return VK_NULL_HANDLE; }
+        if (a == VKTB_AL_NOTE) { static _Atomic int nn; if (atomic_fetch_add(&nn, 1) < 4) VLOG("tbuf store: shader %016llx binding %u: the copy overlaps binding %u of the dispatch, which only reads: it reads the bytes as they were before the dispatch", ka, r->binding, who); }
+        uint32_t so;
+        if (g_tws_nv[g_slot] == VKTB_STORE_VIEWS || g_tws.n == VKTB_STORE_N || !tbuf_store_buf(g_slot) || !vka_tbuf_store_off(g_tws_used[g_slot], al, n, VKTB_STORE_SLOT, &so)) {
+            g_tws_ref++; VRED_ONCE("tbuf store: shader %016llx binding %u: no room for a copy of the buffer texture at %#llx (%llu bytes: this submission slot has %u of %u views and %u of %u scratch bytes taken, the dispatch %d of %d copies, or the scratch buffer is not made): it reads as an empty texel buffer", ka,
+                                   r->binding, (unsigned long long)addr, (unsigned long long)n, g_tws_nv[g_slot], (unsigned)VKTB_STORE_VIEWS, g_tws_used[g_slot], (unsigned)VKTB_STORE_SLOT, g_tws.n, (int)VKTB_STORE_N);
+            return VK_NULL_HANDLE; }
+        k = vktb_store_add(&g_tws, addr, n, (int)f, rw, so);
+        if (k < 0) { g_tws_ref++; VRED_ONCE("tbuf store: shader %016llx binding %u: the copy of the buffer texture at %#llx cannot be registered (%d): it reads as an empty texel buffer", ka, r->binding, (unsigned long long)addr, k); return VK_NULL_HANDLE; }
+        VkBufferViewCreateInfo ci = {VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO, .buffer = g_tws_buf[g_slot], .format = f, .offset = so, .range = n};
+        VkBufferView v = VK_NULL_HANDLE;
+        if (vk.vkCreateBufferView(V.dev, &ci, NULL, &v)) { g_tws.n--; g_tws_ref++; VRED_ONCE("tbuf store: vkCreateBufferView failed (shader %016llx binding %u)", ka, r->binding); return VK_NULL_HANDLE; }
+        g_tws_used[g_slot] = so + (uint32_t)n; g_tws_v[g_slot][g_tws_nv[g_slot]++] = v;
+        g_tws_src[k] = b; g_tws_srco[k] = o; g_tws_view[k] = v; g_tws_in++; g_tws_bytes += n;
+        if (!g_tbuf_gcopy) vka_barrier(g_cb);   // (the copy-in as tbuf_view's GPU copy: after everything recorded so far, and tbuf_gcopy_end after the dispatch's bindings)
+        VkBufferCopy c = {o, so, n}; vk.vkCmdCopyBuffer(g_cb, b, g_tws_buf[g_slot], 1, &c); g_tbuf_gcopy = 1;
+        tbuf_store_note(sh, r, tid, addr, n, (uint32_t)(o % al), al, rw);
+        if (rw && VKA_ENV("DM_VK_TBUF_GW", 1)) vka_tex_gw_tbuf(addr, n);   // as the in-place path: the shader stores into it, the CPU does not have those bytes until this submission is done
+        return v;
+    }
+    // another binding of the same bytes and format: the same copy; a binding that stores makes it copied back, and the stores pending
+    if (rw && !g_tws.e[k].rw) { g_tws.e[k].rw = 1; if (VKA_ENV("DM_VK_TBUF_GW", 1)) vka_tex_gw_tbuf(addr, n); }
+    return g_tws_view[k];
+}
+// After the dispatch was recorded: the bindings the shader may store into are copied back to guest memory. A full barrier first orders the dispatch's stores before the copy (and
+// settles the one the replay leaves pending after a dispatch), one after it orders the copy before whatever comes next, a later dispatch included. Nothing is recorded for a dispatch
+// without a copy (a single test): the skipped ones call tbuf_store_drop
+static void tbuf_store_back(void) {
+    if (!g_tws.n) return;
+    int nb = 0; for (int i = 0; i < g_tws.n; i++) nb += g_tws.e[i].rw;
+    if (nb) {
+        vka_barrier(g_cb);
+        for (int i = 0; i < g_tws.n; i++) if (g_tws.e[i].rw) {
+            VkBufferCopy c = {g_tws.e[i].soff, g_tws_srco[i], g_tws.e[i].bytes}; vk.vkCmdCopyBuffer(g_cb, g_tws_buf[g_slot], g_tws_src[i], 1, &c); g_tws_back++; }
+        vka_barrier(g_cb);
+    }
+    vktb_store_reset(&g_tws);
+}
+static void tbuf_store_drop(void) { vktb_store_reset(&g_tws); }
+// vka_draw_sub_begin's step: this slot's last submission is done, so its views go and its scratch buffer starts again. Also the switch's start-up line (the first time it is on or
+// the variable is set, and at each change after) and the periodic line (the counts per frame, every 300 frames while they move)
+static void tbuf_store_slot_reset(unsigned s) {
+    for (uint32_t i = 0; i < g_tws_nv[s]; i++) vk.vkDestroyBufferView(V.dev, g_tws_v[s][i], NULL);
+    g_tws_nv[s] = 0; g_tws_used[s] = 0;
+    static int last_sw, last_set; static uint64_t fr0, in0, back0, bytes0, ref0;
+    int sw = TBUF_STORE_SW(), ev = VKA_ENV("DM_VK_TBUF_STORE_COPY", -1), set = ev != -1;
+    uint64_t vka_frame(void);
+    if (sw != last_sw || set != last_set) {
+        last_sw = sw; last_set = set;
+        char es[24]; if (set) snprintf(es, sizeof es, "=%d", ev); else snprintf(es, sizeof es, " unset");
+        VLOG("tbuf store: aligned scratch copy of unaligned storage texel buffers %s (DM_VK_TBUF_STORE_COPY%s; default on)", sw ? "on" : "off", es);
+        fr0 = vka_frame(); in0 = g_tws_in; back0 = g_tws_back; bytes0 = g_tws_bytes; ref0 = g_tws_ref;
+    }
+    if (g_tws_in + g_tws_ref != in0 + ref0 && vka_frame() >= fr0 + 300) {
+        double fr = (double)(vka_frame() - fr0);
+        VLOG("tbuf store: frames %llu-%llu: %.2f aligned copies in, %.2f copied back, %.0f bytes copied in, %.2f refused per frame (%llu, %llu, %llu, %llu in all)", (unsigned long long)fr0, (unsigned long long)vka_frame(), (g_tws_in - in0) / fr,
+             (g_tws_back - back0) / fr, (g_tws_bytes - bytes0) / fr, (g_tws_ref - ref0) / fr, (unsigned long long)g_tws_in, (unsigned long long)g_tws_back, (unsigned long long)g_tws_bytes, (unsigned long long)g_tws_ref);
+        fr0 = vka_frame(); in0 = g_tws_in; back0 = g_tws_back; bytes0 = g_tws_bytes; ref0 = g_tws_ref;
+    }
+}
+// PEANUTS end
 // A graphics stage's float textures and images bound to texture views of an integer format (an R16G16_UINT, R32_UINT or RGBA8_UINT view): on the Switch the shader gets the
 // integers' bits in its registers; the translator types them float (no shader facts), and a float view of the same size in their place (vka_tex.c class_twin) converts
 // them (as half floats, as normalized bytes; an R32 float view may flush denormal or NaN patterns). So the draw's pipeline takes the stage's module with those bindings
@@ -4042,13 +4196,14 @@ void vka_dispatch(vka_dstate *d, const p_dispatch *dp) {
         }
       } }
   ndsr_net:
+    tbuf_store_drop();   // PEANUTS: no copy of an earlier dispatch is kept (tbuf_store_view, tbuf_store_back)
     vktb_memo_reset(&g_tig);   // this dispatch's answers (tbuf_img_gpu)
     for (int i = 0; i < g_wk.n[5]; i++) if (g_wk.r[5][i].what == VKA_R_TEX && g_wk.r[5][i].tid && g_wk.r[5][i].desc != VK_DESCRIPTOR_TYPE_STORAGE_IMAGE && vka_tex_id_is_buffer(g_wk.r[5][i].tid)
                                             && tbuf_img_gpu(g_wk.r[5][i].tid, g_wk.r[5][i].dim))   // only where the choice is upstream's copy (tbuf_img_gpu)
         tbuf_img_make(g_wk.r[5][i].tid, g_wk.r[5][i].dim, 0);   // buffer textures read as images: their copies (vka_tbuf.c; no pass is open)   // tbuf_img_make (upstream: vka_tbuf_refresh when vka_tbuf_pending)
     cs_img_alias_prep(sh[5]);   // cross-format compute storage image alias copy
     { g_tbuf_disp = 1; int ok = bind_sets(d, sh, &lay, VK_PIPELINE_BIND_POINT_COMPUTE, &c0); g_tbuf_disp = 0; g_csa_n = 0; tbuf_gcopy_end(); if (V.fb_loop) vka_tex_fb_loop_take();   // + the barrier after the texel buffer copies the GPU makes for this dispatch (tbuf_view), whether it is recorded or not
-      if (!ok) { g_skipped++; return; } }
+      if (!ok) { tbuf_store_drop(); g_skipped++; return; } }   // PEANUTS: tbuf_store_drop: no copy back of a dispatch that is not recorded
     if (dp->ind && c0.buf) {   // the group counts the GPU wrote, into c0's dispatch words before the dispatch reads them (nvn_mtl.m g_c0_dim_buf); NVN2 reads them at c0 + 4 too
         vka_disp_settle(g_cb);   // (a copy: after the dispatches before it, as before; "Dispatch order")
         VkBufferCopy c[2] = {{io, c0.off + DMSH_C0_DISPATCH, 12}, {io, c0.off + DMSH_C0_DISPATCH_NVN2, 12}};
@@ -4066,7 +4221,7 @@ void vka_dispatch(vka_dstate *d, const p_dispatch *dp) {
     for (const char *p = sks; !skip && p && *p;) { char *e; unsigned long long k = strtoull(p, &e, 16); if (e == p) break; skip = k == sh[5]->key; p = *e == ',' ? e + 1 : e; }
     if (lg) VLOG("dispatch %llu: %016llx groups %d,%d,%d%s local %u,%u,%u shared %u flags %#x%s", di, (unsigned long long)sh[5]->key, dp->x, dp->y, dp->z, dp->ind ? " (indirect)" : "",
                  sh[5]->e->local[0], sh[5]->e->local[1], sh[5]->e->local[2], sh[5]->e->shared, sh[5]->e->flags, skip ? " SKIPPED" : "");
-    if (skip) { vka_barrier(g_cb); g_dispatches++; return; }
+    if (skip) { tbuf_store_drop(); vka_barrier(g_cb); g_dispatches++; return; }   // PEANUTS: tbuf_store_drop
     if (vka_gp_active) vka_gp_note('c', sh[5]->key, 0, dp->ind ? 0 : (uint64_t)(dp->x > 0 ? dp->x : 0) * (uint64_t)(dp->y > 0 ? dp->y : 0) * (uint64_t)(dp->z > 0 ? dp->z : 0));
     vka_rw_pre(g_cb);   // DM_VK_RANGE_WATCH
     vka_rcg_begin();   // DM_VK_RC_GPU: under the render condition the GPU decides (ended after the dispatch by vka_exec.c)
@@ -4082,6 +4237,7 @@ void vka_dispatch(vka_dstate *d, const p_dispatch *dp) {
         VkCommandBuffer was = atomic_exchange(&vka_disp_pend, g_cb);
         if (was == g_cb) g_disp_saved++;   // the one the dispatch before this one left: never recorded
     }
+    tbuf_store_back();   // PEANUTS: the stores into scratch copies of unaligned storage texel buffers go back to guest memory (nothing recorded without such a copy)
     vka_rw_point(g_cb, 'd', sh[5]->key, 0, 0);
     if (vka_nan_on()) {   // DM_VK_NANSCAN: the storage images this dispatch wrote
         vka_img *ims[32]; int m = 0;
