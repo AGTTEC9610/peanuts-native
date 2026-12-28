@@ -60,7 +60,7 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
       - name: Build native on-device stage
-        run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/peanuts-android"
+        run: zsh scripts/ondevice-stage.sh "$RUNNER_TEMP/peanuts-android"
 
       - name: Build APK
         working-directory: app
