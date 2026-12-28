@@ -476,7 +476,7 @@ public final class KitsPage extends Activity {
             words[i] = keys[i].equals("mine") ? "My games" : keys[i].equals("all") ? "All " + items.size()
                     : (keys[i].equals("up") ? "Updates " : keys[i].equals("wait") ? "Waiting " : wide ? "From a file " : "Files ") + n(keys[i]);
         }
-        PUi.Segmented s = new PUi.Segmented(this, words, sel, k -> { filter = keys[k]; show(); });
+        PUi.Segmented s = new PUi.Segmented(this, words, sel, k -> { filter = keys[k]; show(); filters(); });   // PEANUTS: filters() too, so the row of chips under All comes and goes with the tab
         if (!wide && keys.length > 4) {   // held upright five do not fit with their words: they move sideways, the chosen one in sight
             android.widget.HorizontalScrollView move = new android.widget.HorizontalScrollView(this);
             move.setHorizontalScrollBarEnabled(false);
