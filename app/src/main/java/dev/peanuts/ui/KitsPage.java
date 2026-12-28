@@ -501,7 +501,7 @@ public final class KitsPage extends Activity {
             int fs = 0;
             for (int i = 0; i < fk.length; i++) if (fk[i].equals(fit)) fs = i;
             PUi.Segmented g = new PUi.Segmented(this, fw, fs, k -> { fit = fk[k]; show(); filters(); });
-            LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(wide ? PUi.dp(this, fk.length * 116) : ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);   // the whole width: "On my GPU 238" does not fit in a third of a narrow strip
             gp.topMargin = PUi.dp(this, 8);
             both.addView(g, gp);
             filters.addView(both, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
