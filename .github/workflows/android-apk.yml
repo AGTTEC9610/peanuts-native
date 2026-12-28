@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - build-tbuf-odin
+      - v023-tbuf
 
 permissions:
   contents: read
