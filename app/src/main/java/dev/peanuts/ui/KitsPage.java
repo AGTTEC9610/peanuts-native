@@ -61,6 +61,7 @@ public final class KitsPage extends Activity {
     private View tiles;
     private ScrollView scroll;
     private FrameLayout filters;
+    private String fit = "any";   // PEANUTS: how far it was tried on a phone like this one: any, here, tested
     private ImageView bin;
     private String said;   // what the banner says now
     private int built;   // the list's build: rows of an older one are not added any more
@@ -430,6 +431,16 @@ public final class KitsPage extends Activity {
         }
     }
 
+    // PEANUTS: how far a row was tried on a phone like this one, to narrow the list by it. "here": somebody ran it on this GPU or its family;
+    // "tested": and got the furthest word of all. A row nothing says anything about (says == null) is left out of both, since it promises nothing
+    private boolean gpuOk(KitShelf.Item i) {
+        if (!filter.equals("all") || fit.equals("any")) return true;   // the row of chips is only under the whole catalogue: it never narrows a tab that cannot show it
+        if (i.says == null || !i.says.here()) return false;
+        return !fit.equals("tested") || i.says.stage == dev.peanuts.build.KitStage.VERIFIED;
+    }
+
+    private int nFit(String f) { int n = 0; String was = fit; fit = f; for (KitShelf.Item i : items) if (of(filter).test(i) && gpuOk(i)) n++; fit = was; return n; }
+
     private int n(String f) { int n = 0; for (KitShelf.Item i : items) if (of(f).test(i)) n++; return n; }
 
     private void filters() {
@@ -477,6 +488,24 @@ public final class KitsPage extends Activity {
             move.post(() -> move.scrollTo(chosen.getLeft() - PUi.dp(this, 60), 0));
         } else filters.addView(s, new FrameLayout.LayoutParams(wide ? PUi.dp(this, keys.length * 104) : ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         if (focused) s.getChildAt(sel).requestFocus();
+        // PEANUTS: on the whole catalogue, a second row narrows it to what somebody ran on a GPU like this one. The counts are of the games the tab
+        // above already shows, so the three always add up to what is on screen
+        if (filter.equals("all")) {
+            View first = filters.getChildAt(0);
+            filters.removeAllViews();
+            LinearLayout both = new LinearLayout(this);
+            both.setOrientation(LinearLayout.VERTICAL);
+            both.addView(first, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            String[] fk = {"any", "here", "tested"};
+            String[] fw = {"Any " + nFit("any"), "On my GPU " + nFit("here"), "Tested " + nFit("tested")};
+            int fs = 0;
+            for (int i = 0; i < fk.length; i++) if (fk[i].equals(fit)) fs = i;
+            PUi.Segmented g = new PUi.Segmented(this, fw, fs, k -> { fit = fk[k]; show(); filters(); });
+            LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(wide ? PUi.dp(this, fk.length * 116) : ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            gp.topMargin = PUi.dp(this, 8);
+            both.addView(g, gp);
+            filters.addView(both, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
         int here = 0;
         for (KitShelf.Item i : items) if (i.have != null || i.here) here++;
         count.setText(items.isEmpty() ? "" : here + " of " + items.size() + " on this device");
@@ -497,7 +526,7 @@ public final class KitsPage extends Activity {
         list.removeAllViews();
         banner();
         List<KitShelf.Item> l = new ArrayList<>();
-        for (KitShelf.Item i : items) if (searching ? i.name.toLowerCase(Locale.ROOT).contains(find) : of(filter).test(i)) l.add(i);
+        for (KitShelf.Item i : items) if (searching ? i.name.toLowerCase(Locale.ROOT).contains(find) : of(filter).test(i) && gpuOk(i)) l.add(i);
         if (l.isEmpty()) { nothing(); if (focus != null) filters.requestFocus(); return; }
         if (focus != null) {
             int k = 0;
